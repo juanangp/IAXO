@@ -193,7 +193,9 @@ rest-for-physics-toolkit (a first tuning, to be done again with the whole run):
 | `noise` | 4.7 ADC | baseline sigma after the common noise reduction (data 4.3 ADC; 4.55 with 5) |
 
 Pending: the same tuning with the whole run 229 (8 files, 69727 events), also of the number of strips per
-event (14 / 16: diffusion, thresholds); the gain of the vetoes (per photoelectron) and their light and PMT
+event (14 / 16: diffusion, thresholds). The widths of the 55Fe events (transverse and longitudinal) and the
+X/Y charge asymmetry from electric field simulations of the drift volume and of the Micromegas cell
+(drift and amplification responses of restGarfield, as AlphaCAMM), not yet made. The gain of the vetoes (per photoelectron) and their light and PMT
 values, placeholders to be adjusted to the data.
 
 The readout of the vetoes (a channel per scintillator, read at its light guide) is generated from the
