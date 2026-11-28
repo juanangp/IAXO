@@ -27,6 +27,7 @@ rest-common-readouts.
 | `simulations/Geant4ToRawVetoes.yaml` | Response of the vetoes: raw signals of the vetoes. |
 | `analysis/RawToTracks.yaml` | Micromegas: raw signals (data of FEMDAQ, feminos-daq, MultiFEMINOS or simulation) to tracks and their analysis. |
 | `analysis/VetoAnalysis.yaml` | Vetoes: amplitude and time of each veto signal. |
+| `analysis/DAQViewer.yaml` | Event display of the data files of femclient (restDAQ): the Micromegas and the vetoes. |
 | `analysis/VetoAccidentals.yaml` | Vetoes: accidental coincidences, the fraction of events with veto peaks at the trigger and in a control window. |
 | `analysis/datasets/` | Datasets of the Micromegas and of the vetoes, their combination, energy calibration (and gain map, for special runs), log odds, BDT, signal selection and background plots. |
 | `analysis/datasets/CompareSimData.C` | Comparison of a simulated dataset with one of data (spectrum, observables of the log odds, efficiency of a selection). |
@@ -60,4 +61,6 @@ restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_fe55_calibration_I
     --set input=simulation 2>&1 | tee ana.log
 ```
 
-Data: `RawToTracks.yaml` with `--set input=femdaq` (`feminos`, `aqs`) on the raw files of the DAQ.
+Data: `RawToTracks.yaml` with `--set input=femdaq` (`feminos`, `aqs`) on the raw files of the DAQ. Event
+display of the data, while it is taken or afterwards: `restRoot` and
+`REST_DAQViewer("IAXO/analysis/DAQViewer.yaml", "Run00012_..._000.root")`.

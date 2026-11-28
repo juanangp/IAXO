@@ -1,0 +1,48 @@
+# Configuration of the DAQ event display (TRestDAQViewer), e.g. for the files of femclient (package restDAQ),
+# while they are taken or afterwards, from the parent folder of the repository:
+#   restRoot
+#   REST_DAQViewer("IAXO/analysis/DAQViewer.yaml", "Run00012_..._000.root")
+# The viewer only takes the parameters and these two sections (at any depth, so the YAML of an analysis with
+# restManager can be given instead); each readout is drawn in its own column: spectrum, hit map and signals of
+# the event (the Micromegas and the vetoes of IAXO-D1). The readout files are read by URL (downloaded once and
+# cached in $REST_HOME/.rest/download).
+# After editing this file, "Reload Config" in the viewer applies it.
+
+# Binning of the amplitude spectra: spectrumBins, spectrumMin, spectrumMax for all the readouts (default 2048,
+# 0, 100000), and spectrumBins_<instanceName>, spectrumMin_<instanceName>, spectrumMax_<instanceName> for one
+# readout. A parameter not used (e.g. a readout misspelt) is warned.
+# - Micromegas: the sum of the amplitudes of the strips, the 55Fe peak at ~5800 ADC (run 229).
+# - Vetoes: the sum of the amplitudes of the vetoes, a muon gives up to ~3800 ADC (the ADC saturation) in
+#   each of the ~4 to 6 vetoes it crosses.
+parameters:
+  spectrumMax_IAXO_D1_Readout: 20000
+  spectrumMax_IAXO_D1_Vetoes: 40000
+
+# Readouts and their decodings (DAQ ID -> physical channel), those of the analysis (RawToTracks.yaml,
+# VetoAnalysis.yaml). Hit map, automatic:
+# - the Micromegas, strips on two axes: amplitude-weighted mean of the strips of each axis.
+# - the vetoes (TRestGDMLReadout): XY, XZ and YZ projections of the scintillators, events with a signal in
+#   each one.
+readoutManager:
+  class: "TRestDetectorReadoutManager"
+  readouts:
+    - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.1/IAXO.root"
+      instanceName: "IAXO_D1_Readout"
+      decodingName: "nominal_decoding"
+    - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.1/IAXO.root"
+      instanceName: "IAXO_D1_Vetoes"
+      decodingName: "nominal_decoding"
+
+# Pulse parameters, one set for all the readouts: those of the strips in RawToTracks.yaml (rawToSignal). The
+# vetoes have their prompt pulses at the sample ~205 and the strips at ~240 (run 346), both after the
+# baseline range and inside the integral range. The amplitude of a signal is its AmpSgnMaxMethod; the
+# spectrum of a readout is the sum of the amplitudes of its signals in the event.
+pulseAnalysis:
+  class: "TRestRawSignalAnalysisProcess"
+  baselineRange: [20, 140]  # samples
+  baselineOption: ""  # "" (standard deviation), "robust" or "outliers"
+  integralRange: [150, 450]  # samples where the signal is searched
+  pointsThreshold: 3  # sigmas of the baseline for a point over threshold
+  signalThreshold: 7  # sigmas for a signal
+  pointsOverThreshold: 7  # minimum points over threshold of a signal
+  maxOption: "tripleMaxAverage"  # onlyMax, tripleMax, tripleMaxAverage, gaussFit, landauFit or agetFit
