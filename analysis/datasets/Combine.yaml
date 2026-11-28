@@ -25,5 +25,5 @@ manager:
     vetoCombine:
       class: "TRestDataSetCombine"
       combineFileName: "${PARAM:vetoDataSet}"
-      observables: ["vetoAna_*", "vetoToSignal_*", "vetoPeaks*", "vetoSaturatedTrigger"]
+      observables: ["veto*"]  # all the columns of VetoDataSet.yaml
       keepUnmatched: true
