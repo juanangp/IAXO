@@ -1,0 +1,92 @@
+<!-- Dimensions of IAXO-D1, in mm, common to every part. A constant can be changed with a parameter of the
+     same name in the restG4 configuration (or with the option set of restG4). Values of the IAXO-D1
+     geometry of iaxo-geometry (generator of the GDML files of REST-for-Physics). -->
+
+<define>
+    <!-- World (air) -->
+    <constant name="worldSizeX" value="1350"/>
+    <constant name="worldSizeY" value="1350"/>
+    <constant name="worldSizeZ" value="3000"/>
+
+    <!-- Chamber: copper body with a cylindrical teflon wall, 30 mm drift -->
+    <constant name="chamberHeight" value="30"/>
+    <constant name="chamberDiameter" value="102"/>
+    <constant name="chamberBackplateThickness" value="15"/>
+    <constant name="chamberSquareSide" value="134"/>
+    <constant name="chamberTeflonWallThickness" value="1"/>
+
+    <!-- Readout: kapton plane and the copper of the 60 x 60 mm Micromegas, rotated 45 degrees -->
+    <constant name="readoutKaptonThickness" value="0.5"/>
+    <constant name="readoutCopperThickness" value="0.2"/>
+    <constant name="readoutPlaneSide" value="60"/>
+    <constant name="readoutRotation" value="45"/>
+
+    <!-- Cathode: teflon disk holding the aluminised mylar window and its copper support with a pattern -->
+    <constant name="cathodeTeflonDiskHoleRadius" value="15"/>
+    <constant name="cathodeTeflonDiskThickness" value="5"/>
+    <constant name="cathodeCopperSupportOuterRadius" value="45"/>
+    <constant name="cathodeCopperSupportInnerRadius" value="8.5"/>
+    <constant name="cathodeCopperSupportThickness" value="1"/>
+    <constant name="cathodeWindowAluminiumThickness" value="0.00004"/>
+    <constant name="cathodeWindowMylarThickness" value="0.00396"/>
+    <constant name="cathodePatternDiskRadius" value="4.25"/>
+    <constant name="cathodePatternLineWidth" value="0.3"/>
+
+    <!-- Detector pipe (towards the telescope, +z): outside -->
+    <constant name="pipeChamberFlangeThickness" value="14"/>
+    <constant name="pipeChamberFlangeRadius" value="chamberSquareSide/2"/>
+    <constant name="pipeTelescopeFlangeThickness" value="18"/>
+    <constant name="pipeTelescopeFlangeRadius" value="75"/>
+    <constant name="pipeSection1Length" value="327"/>
+    <constant name="pipeSection2Length" value="132"/>
+    <constant name="pipeOuterRadius1" value="46"/>
+    <constant name="pipeOuterRadius2" value="54"/>
+    <!-- Inside: three sections joined by cones -->
+    <constant name="pipeInsideRadius1" value="21.5"/>
+    <constant name="pipeInsideRadius2" value="34"/>
+    <constant name="pipeInsideRadius3" value="42.5"/>
+    <constant name="pipeInsideRadiusTelescope" value="54"/>
+    <constant name="pipeInsideCone1Length" value="21.65"/>
+    <constant name="pipeInsideCone2Length" value="14.72"/>
+    <constant name="pipeInsideCone3Length" value="8.5"/>
+    <constant name="pipeInsideSection1Length" value="201-pipeInsideCone1Length"/>
+    <constant name="pipeInsideSection3Length" value="115-pipeInsideCone3Length"/>
+    <constant name="pipeInsideSection2Length"
+              value="290-pipeInsideSection3Length-pipeInsideCone3Length-pipeInsideCone2Length"/>
+    <!-- Cap closing the pipe (pipe "DetectorPipeClosed") -->
+    <constant name="pipeCapThickness" value="5"/>
+    <constant name="pipeCapRadius" value="75"/>
+    <constant name="pipeCapPosition" value="487"/>
+    <!-- Position of the pipe: its chamber flange on the cathode -->
+    <constant name="pipeZ" value="pipeChamberFlangeThickness/2+chamberHeight/2+cathodeTeflonDiskThickness"/>
+
+    <!-- Electronics: four cards and their flat cables beside the pipe -->
+    <constant name="electronicsCardX" value="2.5"/>
+    <constant name="electronicsCardY" value="70"/>
+    <constant name="electronicsCardZ" value="100"/>
+    <constant name="electronicsCableX" value="1"/>
+    <constant name="electronicsCableY" value="70"/>
+    <constant name="electronicsCableZ" value="150"/>
+    <constant name="electronicsX" value="66.5"/>
+    <constant name="electronicsZ" value="235"/>
+
+    <!-- Shielding: lead box with a shaft for the chamber, lined by a copper box -->
+    <constant name="shieldingSizeXY" value="600"/>
+    <constant name="shieldingSizeZ" value="550"/>
+    <constant name="shieldingShaftXY" value="200"/>
+    <constant name="shieldingShaftZ" value="350"/>
+    <constant name="shieldingCopperThickness" value="10"/>
+    <constant name="shieldingLayerThickness" value="10"/>
+    <!-- Back face of the lead (-z) 255.5 mm behind the readout plane -->
+    <constant name="shieldingZ" value="19.5"/>
+
+    <!-- Vetoes: BC408 scintillators with neoprene wrapping, cadmium layers and a light guide -->
+    <constant name="vetoWidth" value="200"/>
+    <constant name="vetoThickness" value="50"/>
+    <constant name="vetoCaptureLayerThickness" value="1"/>
+    <constant name="vetoWrappingThickness" value="1"/>
+    <constant name="vetoLightGuide1Length" value="130"/>
+    <constant name="vetoLightGuide2Length" value="80"/>
+    <constant name="vetoLongLength" value="1500"/>
+    <constant name="vetoShortLength" value="800"/>
+</define>

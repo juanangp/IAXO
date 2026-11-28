@@ -1,0 +1,93 @@
+# Accidental coincidences of the vetoes of IAXO-D1: the fraction of the events with veto peaks in the window
+# of the trigger and in a control window of the same width far from it, on the output of VetoAnalysis.yaml
+# (vetoPeaks_*: the pulses over the noise of each veto, times in us from the trigger). The vetoes see many
+# signals not related to the event (flat in time, from almost every veto), so a veto cut also rejects good
+# events at random: it lowers the signal efficiency of a simple veto cut.
+#   - Calibration (55Fe, almost no muon at the trigger): 1 - the fraction in the window of the trigger is
+#     the signal efficiency of the veto cut, the control window checks that the loss is accidental.
+#   - Background: the window of the trigger has the muons plus the accidentals, the control window gives
+#     the accidentals of that run.
+# A simulation, whose vetoes have no accidentals (only the simulated particles), takes that efficiency as a
+# factor. The BDT of the data (datasets/TMVA.yaml) needs none: its signal efficiency is that of the
+# calibration with its vetoes, accidental peaks included:
+#   restManager --c VetoAccidentals.yaml --i R00344_001_VETO_NominalVeto_Test_Calibration.root
+#   restManager --c VetoAccidentals.yaml --i R00346_001_VETO_NominalVeto_Test_Background.root
+# (VetoAccidentals_<runNumber>_<runTag>.pdf). Windows in us from the trigger (the prompt veto signals at 0.6
+# to 2.6 us in the run 346); minAmplitude: a minimum amplitude of the peaks (ADC), 0 for all of them.
+
+parameters:
+  minAmplitude: 0
+  windowStart: -1
+  windowEnd: 3
+  controlStart: 20
+  controlEnd: 24
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  oneAtTrigger:
+    class: "TRestCut"
+    conditions:
+      peaks: "Sum(vetoPeaks_PeaksTime >= ${PARAM:windowStart} && vetoPeaks_PeaksTime < ${PARAM:windowEnd} &&
+              vetoPeaks_PeaksAmplitude > ${PARAM:minAmplitude}) >= 1"
+  twoAtTrigger:
+    class: "TRestCut"
+    conditions:
+      peaks: "Sum(vetoPeaks_PeaksTime >= ${PARAM:windowStart} && vetoPeaks_PeaksTime < ${PARAM:windowEnd} &&
+              vetoPeaks_PeaksAmplitude > ${PARAM:minAmplitude}) >= 2"
+  oneInControl:
+    class: "TRestCut"
+    conditions:
+      peaks: "Sum(vetoPeaks_PeaksTime >= ${PARAM:controlStart} && vetoPeaks_PeaksTime < ${PARAM:controlEnd} &&
+              vetoPeaks_PeaksAmplitude > ${PARAM:minAmplitude}) >= 1"
+  twoInControl:
+    class: "TRestCut"
+    conditions:
+      peaks: "Sum(vetoPeaks_PeaksTime >= ${PARAM:controlStart} && vetoPeaks_PeaksTime < ${PARAM:controlEnd} &&
+              vetoPeaks_PeaksAmplitude > ${PARAM:minAmplitude}) >= 2"
+
+  accidentals:
+    class: "TRestAnalysisPlot"
+    inputFileName: "R00344_001_VETO_NominalVeto_Test_Calibration.root"  # --i
+    previewPlot: false
+    canvasSize: [1500, 1000]
+    canvasDivisions: [3, 2]
+    save: "VetoAccidentals_{run.runNumber}_{run.runTag}.pdf"
+    panels:
+      - textSize: 0.05
+        labels:
+          - {text: "Run {run.runNumber}, {run.runTag}, {run.runType}", position: [0.05, 0.88]}
+          - {text: "{allEntries} events, {runLength|%.2f} h", position: [0.05, 0.80]}
+          - {text: "Veto peaks over ${PARAM:minAmplitude} ADC", position: [0.05, 0.72]}
+          - {text: "Trigger [${PARAM:windowStart}, ${PARAM:windowEnd}) us, control
+                    [${PARAM:controlStart}, ${PARAM:controlEnd}) us", position: [0.05, 0.64]}
+      - textSize: 0.05
+        cuts: ["oneAtTrigger"]
+        labels:
+          - {text: "Trigger window, >= 1 veto:", position: [0.05, 0.85]}
+          - {text: "{entries} events, fraction {entries/allEntries|%.4f}", position: [0.05, 0.77]}
+      - textSize: 0.05
+        cuts: ["twoAtTrigger"]
+        labels:
+          - {text: "Trigger window, >= 2 vetoes:", position: [0.05, 0.85]}
+          - {text: "{entries} events, fraction {entries/allEntries|%.4f}", position: [0.05, 0.77]}
+      - textSize: 0.05
+        cuts: ["oneInControl"]
+        labels:
+          - {text: "Control window, >= 1 veto:", position: [0.05, 0.85]}
+          - {text: "{entries} events, fraction {entries/allEntries|%.4f}", position: [0.05, 0.77]}
+      - textSize: 0.05
+        cuts: ["twoInControl"]
+        labels:
+          - {text: "Control window, >= 2 vetoes:", position: [0.05, 0.85]}
+          - {text: "{entries} events, fraction {entries/allEntries|%.4f}", position: [0.05, 0.77]}
+    plots:
+      - name: "PeakTimes"
+        xLabel: "Peak time from the trigger (us)"
+        yLabel: "Peaks"
+        logY: true
+        variables:
+          - name: "vetoPeaks_PeaksTime[vetoPeaks_PeaksAmplitude > ${PARAM:minAmplitude}]"
+            range: [-40, 63]
+            nBins: 206

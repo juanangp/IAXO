@@ -1,0 +1,80 @@
+# Background of IAXO-D1: the calibrated spectrum of a background dataset, data or simulation, in the whole
+# readout (120 strips of 0.5 mm per axis: 6 x 6 cm, 36 cm2), as a rate (counts / keV / cm2 / s), and the
+# counts and the mean rate in the energy window of the background (cuts.yaml: backgroundWindow, 1 to 7 keV);
+# for a dataset combined with its vetoes (Combine.yaml), also with a simple veto cut (cuts.yaml: vetoes).
+# The input is a dataset of any step of the chain, e.g. the calibrated one or the one selected by the BDT
+# (Selection.yaml) or by the log odds (LogOddsSelection.yaml), given by `sample`: the input is
+# Dataset_<sample>.root and the output BackgroundPlots_<sample>.pdf:
+#   restManager --c BackgroundPlots.yaml --set sample=Background-Vetoes_Selected
+#   restManager --c BackgroundPlots.yaml --set sample=Background-Vetoes_Calibrated
+# time: the time of the rates, in hours: runLength for the data (the length of the runs), exposureTime for
+#   the simulations of cosmic rays (their exposure: the real time they represent, not their computing
+#   time, written by restG4 for the cosmic and cry generators and kept by the chain):
+#   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_LogOddsSelected --set time=exposureTime
+#   The simulations of contaminations have no time: their rate is given by the activity of each volume.
+# vetoes: true for a dataset combined with its vetoes, false without them (no veto cut).
+
+parameters:
+  sample: "Background-Vetoes_Selected"
+  time: "runLength"
+  vetoes: "true"
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  backgroundWindow: {include: "cuts.yaml:backgroundWindow"}
+  vetoes: {include: "cuts.yaml:vetoes"}
+
+  backgroundPlots:
+    class: "TRestAnalysisPlot"
+    inputFileName: "Dataset_${PARAM:sample}.root"
+    previewPlot: false
+    canvasSize: [1500, 600]
+    canvasDivisions: [3, 1]
+    save: "BackgroundPlots_${PARAM:sample}.pdf"
+    panels:
+      select: "${PARAM:vetoes}"
+      cases:
+        "true":
+          - textSize: 0.05
+            cuts: ["backgroundWindow"]
+            labels:
+              - {text: "Run {run.runNumber}, {run.runTag}", position: [0.1, 0.85]}
+              - {text: "Time: {${PARAM:time}|%.3g} h, readout 36 cm^{2}", position: [0.1, 0.75]}
+              - {text: "1-7 keV: {entries} counts", position: [0.1, 0.65]}
+              - {text: "Rate: {entries/(${PARAM:time}*3600*36*6)|3} c/keV/cm^{2}/s", position: [0.1, 0.55]}
+          - textSize: 0.05
+            cuts: ["backgroundWindow", "vetoes"]
+            labels:
+              - {text: "Veto cut (no veto peak at the trigger)", position: [0.1, 0.85]}
+              - {text: "1-7 keV: {entries} counts", position: [0.1, 0.65]}
+              - {text: "Rate: {entries/(${PARAM:time}*3600*36*6)|3} c/keV/cm^{2}/s", position: [0.1, 0.55]}
+        "false":
+          - textSize: 0.05
+            cuts: ["backgroundWindow"]
+            labels:
+              - {text: "Run {run.runNumber}, {run.runTag}", position: [0.1, 0.85]}
+              - {text: "Time: {${PARAM:time}|%.3g} h, readout 36 cm^{2}", position: [0.1, 0.75]}
+              - {text: "1-7 keV: {entries} counts", position: [0.1, 0.65]}
+              - {text: "Rate: {entries/(${PARAM:time}*3600*36*6)|3} c/keV/cm^{2}/s", position: [0.1, 0.55]}
+    plots:
+      - name: "Spectrum"
+        xLabel: "Energy (keV)"
+        yLabel: "Rate (c/keV/cm^{2}/s)"
+        logY: true
+        legend: true
+        scale: "binSize*${PARAM:time}*3600*36"
+        histos:
+          select: "${PARAM:vetoes}"
+          cases:
+            "true":
+              - name: "Whole readout"
+                variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
+              - name: "Whole readout, veto cut"
+                variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
+                cuts: ["vetoes"]
+                lineColor: "kRed+1"
+            "false":
+              - name: "Whole readout"
+                variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]

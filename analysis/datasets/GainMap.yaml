@@ -1,0 +1,52 @@
+# Calibration by segments of the readout (TRestDataSetGainMap), for special runs: the reference is a
+# calibration with a large statistics over the whole readout (each segment needs its peaks). The peaks are
+# fitted in each segment of the readout of the dataset (its TRestDetectorReadoutManager) in the reference
+# dataset, and gainMap_Energy and gainMap_EnergyNoSegmentation are added to the dataset processed. The usual
+# chain (Calibration.yaml) does not compute it, as the legacy IAXO analysis (a single factor per run, 5.9 keV
+# over the 55Fe peak of the energy of the main track); no legacy gain map of IAXO-D1 exists (the legacy
+# example of TRestDataSetGainMap, framework/examples/calibrationCorrection.rml, is of TREX-DM):
+#   restManager --c GainMap.yaml --i Dataset_Calibration.root
+# (output Dataset_Calibration_GainMap.root and GainMap.pdf). The same configuration with another dataset
+# (--i) applies the map of the reference (referenceFileName, or restManager --r gainMap=<dataset>).
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Calibration.root"  # --i
+    inputFormat: "Dataset_[sample].root"
+    outputFileName: "Dataset_[sample]_GainMap.root"  # --o
+
+    gainMap:
+      class: "TRestDataSetGainMap"
+      referenceFileName: "Dataset_Calibration.root"
+      observable: "trackAnalysis_MaxTrackEnergy"
+      spatialObservableX: "trackAnalysis_MaxTrack_XZ_MeanX"
+      spatialObservableY: "trackAnalysis_MaxTrack_YZ_MeanY"
+      readout: ""  # the data readout of the dataset (its manager); its extent is divided in segments
+      segments: [4, 4]
+      range: [0, 20000]
+      peaks:
+        - {energy: "5.9 keV"}  # decreasing energy
+        - {energy: "2.9 keV", range: [4000, 7000]}
+
+  # Spectra of the output dataset (no inputFileName)
+  gainMapPlots:
+    class: "TRestAnalysisPlot"
+    previewPlot: false
+    canvasSize: [800, 600]
+    canvasDivisions: [1, 1]
+    save: "GainMap.pdf"
+    plots:
+      - name: "GainMap"
+        xLabel: "Energy (keV)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          - name: "Segments"
+            variables: [{name: "gainMap_Energy", range: [0, 10], nBins: 200}]
+          - name: "No segmentation"
+            variables: [{name: "gainMap_EnergyNoSegmentation", range: [0, 10], nBins: 200}]
+            lineColor: "kRed+1"

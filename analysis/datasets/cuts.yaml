@@ -1,0 +1,31 @@
+# Cuts of the dataset chain of IAXO-D1, included by its files (e.g. `energy: {include: "cuts.yaml:energy"}`)
+
+# The calibrated energy of the X-rays of the calibration (calib_Energy of Calibration.yaml), in keV
+energy:
+  class: "TRestCut"
+  conditions:
+    range: "calib_Energy > 4 && calib_Energy < 8"
+
+# The energy window of the background (calib_Energy, keV): the background is given from 1 to 7 keV
+backgroundWindow:
+  class: "TRestCut"
+  conditions:
+    range: "calib_Energy > 1 && calib_Energy < 7"
+
+# The fiducial region: the main track within 1 cm of the centre of the readout (r < 10 mm)
+fiducial:
+  class: "TRestCut"
+  conditions:
+    inside: "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
+             trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY < 100"
+
+# A simple veto cut (on a dataset combined with the vetoes, Combine.yaml): no veto peak (over the noise of
+# its veto, ../VetoAnalysis.yaml: no threshold in ADC, the gains of the vetoes differ) at the trigger, -1 to
+# 3 us (vetoPeaks_PeaksTime, us from the trigger: the prompt veto signals at 0.6 to 2.6 us in the run 346
+# and in the simulations, Geant4ToRawVetoes.yaml). It also rejects the events with an accidental veto peak
+# (~0.1 per us, ../VetoAccidentals.yaml); the BDT (TMVA.yaml) uses the vetoes instead. The events without
+# veto peaks pass (empty vectors).
+vetoes:
+  class: "TRestCut"
+  conditions:
+    noVeto: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3) == 0"

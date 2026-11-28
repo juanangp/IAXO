@@ -1,0 +1,70 @@
+# Boosted decision tree (TRestDataSetTMVA, ROOT TMVA) of the Micromegas and the vetoes, on datasets of the
+# Micromegas combined with their vetoes (Combine.yaml) and calibrated (Calibration.yaml). It is trained
+# with the calibration as signal (cuts on the calibrated energy, calib_Energy, and the fiducial region) and
+# a background (in the whole readout), and its score is added to the dataset processed (bdt_score):
+#   restManager --c TMVA.yaml --i Dataset_Calibration-Vetoes_Calibrated.root
+#   restManager --c TMVA.yaml --i Dataset_Background-Vetoes_Calibrated.root
+# (outputs Dataset_<sample>-Vetoes_TMVA.root, from the tag of inputFormat); then Selection.yaml. The signal
+# is the calibration with its vetoes: their accidental peaks are learnt as signal-like.
+# The output dataset keeps the trained BDT (weights): as referenceFileName of another pipeline, it classifies
+# other datasets without training again. The references are used as they are: they must have the columns of
+# the cuts (calib_Energy).
+#
+# Input variables:
+#   - Micromegas: the observables of the main track of the legacy IAXO analysis (those of LogOdds.yaml).
+#   - Vetoes (VetoDataSet.yaml), independent of the gain of each veto: the number of veto peaks in time
+#     windows from the trigger: before it (vetoPeaksBefore*, the accidental peaks of the event and a veto
+#     signal followed by a delayed event of the Micromegas), at it
+#     (vetoPeaksTrigger, and vetoSaturatedTrigger those saturating the ADC) and after it
+#     (vetoPeaksDelayed*, e.g. neutron captures).
+# vetoes: true, the BDT of the Micromegas and the vetoes; false, of the Micromegas alone (its 8 observables),
+#   for the datasets without vetoes: trained with the data (the 55Fe of the run 229 as signal, the background
+#   of the run 228), it classifies the simulations of the background without muons (contaminations,
+#   environmental gammas) as the data, given as reference (signal) the dataset of the training, which keeps
+#   the BDT, e.g.:
+#     restManager --c TMVA.yaml --i Dataset_Run229_Calibrated.root --set vetoes=false \
+#         --set signal=Dataset_Run229_Calibrated.root --set background=Dataset_Run228_Calibrated.root
+#     restManager --c TMVA.yaml --i Dataset_U238Body_Calibrated.root --set vetoes=false \
+#         --set signal=Dataset_Run229_TMVA.root
+#   The simulations do not reproduce the vetoes of the data: they are not classified by the BDT with vetoes.
+
+parameters:
+  signal: "Dataset_Calibration-Vetoes_Calibrated.root"
+  background: "Dataset_Background-Vetoes_Calibrated.root"
+  vetoes: "true"
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  energy: {include: "cuts.yaml:energy"}
+  fiducial: {include: "cuts.yaml:fiducial"}
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Background-Vetoes_Calibrated.root"  # --i
+    inputFormat: "Dataset_[sample]_Calibrated.root"
+    outputFileName: "Dataset_[sample]_TMVA.root"  # --o
+
+    bdt:
+      class: "TRestDataSetTMVA"
+      referenceFileName: "${PARAM:signal}"
+      cuts: ["energy", "fiducial"]
+      backgroundFileName: "${PARAM:background}"
+      backgroundCuts: []  # the background in the whole readout
+      method: "BDT"
+      options: "NTrees=800:MinNodeSize=2.5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"
+      observables:
+        select: "${PARAM:vetoes}"
+        cases:
+          "true": ["MaxTrackSigmaZ2", "trackAnalysis_EnergyBalance_XZ_YZ",
+                   "trackAnalysis_MaxTrack_XZ_NHits", "trackAnalysis_MaxTrack_YZ_NHits",
+                   "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
+                   "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ",
+                   "vetoPeaksBefore28to10us", "vetoPeaksBefore10to1us", "vetoPeaksTrigger",
+                   "vetoSaturatedTrigger",
+                   "vetoPeaksDelayed3to10us", "vetoPeaksDelayed10to30us", "vetoPeaksDelayed30to60us"]
+          "false": ["MaxTrackSigmaZ2", "trackAnalysis_EnergyBalance_XZ_YZ",
+                    "trackAnalysis_MaxTrack_XZ_NHits", "trackAnalysis_MaxTrack_YZ_NHits",
+                    "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
+                    "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ"]

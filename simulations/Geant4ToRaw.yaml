@@ -1,0 +1,114 @@
+# Response of the Micromegas of IAXO-D1 (legacy iaxo-simulations analysis/analysis.rml, simulation part):
+# from the Geant4 events of a simulation (Contamination.yaml, Cosmics.yaml...) to raw signals, as the data:
+# quenching of the nuclear recoils, ionization electrons drifted and diffused to the readout, energy
+# resolution, signals of the strips, shaping of the electronics, sampling and noise. The output is the input
+# of ../analysis/RawToTracks.yaml (--set input=simulation), the same analysis as the data:
+#   restManager --c Geant4ToRaw.yaml --i Run00001_U238_chamberBodyVolume_IAXO.root
+# (output R00001_RAW_U238_chamberBodyVolume_IAXO.root). The vetoes are another run on the same restG4 file
+# (Geant4ToRawVetoes.yaml); their datasets are combined by event (../analysis/datasets/Combine.yaml).
+# The observables of the Geant4 truth (g4Ana, quenching) are kept in the analysis tree.
+# The readout is IAXO.root of rest-common-readouts (plane at z = -15 mm, rotated 45 degrees, as the geometry
+# of the simulations) and the gas a medium of ArIso.root of rest-common-transport (the tables at 1 bar,
+# scaled with E/p to the pressure).
+# Parameters: the conditions of the data to compare with (defaults of the legacy background model: Ar + 2%
+# iC4H10 at 1.4 bar, (750 - 355) V / 3 cm, sampling 40 ns); gain (ADC per keV) to be adjusted to the pulses
+# of the data (e.g. the 55Fe peak of a calibration).
+
+parameters:
+  medium: "Ar98_iC4H10_2"              # Ar99_iC4H10_1 for Ar + 1% iC4H10
+  pressure: 1.4 bar
+  driftField: 131.67 V/cm
+  sampling: 40 ns
+  shapingTime: 1014 ns                 # AGET/AFTER shaping 0xF
+  triggerDelay: 6.4 us                 # first electrons at the sample 160 (of 40 ns): the pulses in the
+                                       # integral range of ../analysis/RawToTracks.yaml (samples 150-450)
+  gain: 1050                           # ADC per keV: 55Fe peak of trackAnalysis_MaxTrackEnergy at ~5750 and
+                                       # largest pulse ~825 ADC, as in the data (Run00229)
+  noise: 4.7                           # ADC, white noise (rms): baseline sigma 4.3 ADC after the common noise
+                                       # reduction, as in the data (Run00229)
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  run:
+    class: "TRestRun"
+    inheritInputRun: true
+    runUser: "${ENV:USER}"
+    experimentName: "IAXO"
+    inputFormat: "Run[runNumber]_[runTag]_[experimentName].root"
+    inputFileName: ""
+    outputFileName: "R[runNumber]_RAW_[runTag]_[experimentName].root"
+    entriesSaved: 0
+
+  readoutManager:
+    class: "TRestDetectorReadoutManager"
+    readouts:
+      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.0/IAXO.root"
+        instanceName: "IAXO_D1_Readout"
+        decodingName: "nominal_decoding"
+
+  medium:
+    class: "TRestDetectorMedium"
+    name: "${PARAM:medium}"
+    mediumFile: "https://github.com/rest-for-physics-toolkit/rest-common-transport/releases/download/v1.0/ArIso.root"
+    pressure: "${PARAM:pressure}"
+    temperature: 293.15
+    charge:
+      wValue: 26.2 eV
+      fanoFactor: 0.2
+      driftField: "${PARAM:driftField}"
+
+  pipeline:
+    class: "TRestEventProcessManager"
+    name: "pipeline"
+    eventsToProcess: 0
+    outputEventStorage: true           # every event of the chain, for the event display; false: only the
+    inputEventStorage: false           # raw signals (smaller files)
+    quenching:                         # the energy of the nuclear recoils (e.g. of neutrons) in the gas
+      class: "TRestGeant4QuenchingProcess"
+      volume:
+        - name: "gasVolumeAboveReadout"
+          model: lindhard
+      observables: ["all"]
+    g4Ana:                             # the Geant4 truth, g4Ana_<selection>_<observable>
+      class: "TRestGeant4AnalysisProcess"
+      observables: ["all"]
+      selections:
+        - name: "gas"
+          volumes: ["gasVolumeAboveReadout"]
+    geant4ToHits:
+      class: "TRestGeant4ToDetectorHitsProcess"
+      volumes: ["gasVolumeAboveReadout"]
+    hitsDrift:                         # electrons on the readout plane at their arrival time
+      class: "TRestDetectorHitsDriftProcess"
+      fluctuations: "fano"
+      maxHits: 2000
+    hitsSmearing:                      # energy resolution of the amplification: 21% FWHM at 5.9 keV, for the
+      class: "TRestDetectorHitsSmearingProcess"   # 23% of the 55Fe peak of the data (Run00229)
+      energyReference: 5.9 keV
+      resolutionReference: 21
+      subtractFano: true               # hitsDrift already applies the Fano fluctuations
+    hitsToSignal:                      # hits without channel (out of the 60 x 60 mm strips) removed
+      class: "TRestDetectorHitsToSignalProcess"
+      observables: ["NHitsRejected"]
+    signalShaping:
+      class: "TRestDetectorSignalShapingProcess"
+      shapingType: "shaperSin"
+      shapingTime: "${PARAM:shapingTime}"
+    signalToRaw:
+      class: "TRestDetectorSignalToRawSignalProcess"
+      sampling: "${PARAM:sampling}"
+      nPoints: 512
+      mode: "sample"
+      triggerMode: "firstDeposit"
+      triggerDelay: "${PARAM:triggerDelay}"
+      gain: "${PARAM:gain}"
+      offset: 250
+      maxValue: 4095                   # 12 bits
+      observables: ["TriggerTime", "NSaturatedSignals"]
+    addNoise:
+      class: "TRestRawSignalAddNoiseProcess"
+      noise:
+        - method: "white"
+          amplitude: "${PARAM:noise}"

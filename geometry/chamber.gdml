@@ -1,0 +1,307 @@
+<!-- IAXO-D1 chamber (assembly "Chamber"), centred on its drift volume: the readout plane at
+     z = -chamberHeight/2 and the cathode window at z = +chamberHeight/2, the pipe towards +z.
+
+     Two assemblies, placed according to the parameter "chamberAssembly" of setup.gdml, differ in the gas
+     (material &gas;, parameter "gas"):
+     - Chamber: the gas split in two volumes, gasVolumeAboveReadout, the prism above the 60 x 60 mm readout
+       (rotated readoutRotation), the active volume of the simulations, and gasVolumeNotAboveReadout, the
+       rest of the gas;
+     - ChamberGasNotSplit: the gas as one volume, gasVolume (e.g. to generate decays in the whole gas). -->
+
+<solids>
+    <!-- Body -->
+    <box name="chamberBodyBaseSolid" x="chamberSquareSide" y="chamberSquareSide" z="chamberHeight"
+         lunit="mm"/>
+    <tube name="chamberBodyHoleSolid" rmin="0" rmax="chamberDiameter/2" z="chamberHeight" startphi="0"
+          deltaphi="360" aunit="deg" lunit="mm"/>
+    <subtraction name="chamberBodySolid">
+        <first ref="chamberBodyBaseSolid"/>
+        <second ref="chamberBodyHoleSolid"/>
+    </subtraction>
+    <box name="chamberBackplateSolid" x="chamberSquareSide" y="chamberSquareSide"
+         z="chamberBackplateThickness" lunit="mm"/>
+    <tube name="chamberTeflonWallSolid" rmin="chamberDiameter/2-chamberTeflonWallThickness"
+          rmax="chamberDiameter/2" z="chamberHeight" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+
+    <!-- Readout -->
+    <box name="kaptonReadoutSolid" x="chamberSquareSide" y="chamberSquareSide" z="readoutKaptonThickness"
+         lunit="mm"/>
+    <box name="copperReadoutSolid" x="readoutPlaneSide" y="readoutPlaneSide" z="readoutCopperThickness"
+         lunit="mm"/>
+
+    <!-- Cathode: teflon disk with the copper support embedded on its gas side -->
+    <tube name="cathodeTeflonDiskBaseSolid" rmin="cathodeTeflonDiskHoleRadius" rmax="chamberSquareSide/2"
+          z="cathodeTeflonDiskThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="cathodeCopperDiskSolid" rmin="cathodeCopperSupportInnerRadius"
+          rmax="cathodeCopperSupportOuterRadius" z="cathodeCopperSupportThickness" startphi="0" deltaphi="360"
+          aunit="deg" lunit="mm"/>
+    <subtraction name="cathodeTeflonDiskSolid">
+        <first ref="cathodeTeflonDiskBaseSolid"/>
+        <second ref="cathodeCopperDiskSolid"/>
+        <position name="cathodeTeflonDiskSolidPosition"
+                  z="-cathodeTeflonDiskThickness/2+cathodeCopperSupportThickness/2" unit="mm"/>
+    </subtraction>
+    <tube name="cathodeWindowMylarSolid" rmin="0" rmax="cathodeTeflonDiskHoleRadius"
+          z="cathodeWindowMylarThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="cathodeWindowAluminiumSolid" rmin="0" rmax="cathodeTeflonDiskHoleRadius"
+          z="cathodeWindowAluminiumThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+
+    <!-- Pattern of the copper support in the window: four lines (every 45 degrees) and a central ring -->
+    <box name="cathodePatternLineAux" x="cathodePatternLineWidth" y="2*cathodeCopperSupportInnerRadius"
+         z="cathodeCopperSupportThickness" lunit="mm"/>
+    <tube name="cathodePatternCentralHole" rmin="0" rmax="cathodePatternDiskRadius"
+          z="1.1*cathodeCopperSupportThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <subtraction name="cathodePatternLine">
+        <first ref="cathodePatternLineAux"/>
+        <second ref="cathodePatternCentralHole"/>
+    </subtraction>
+    <tube name="cathodePatternDisk" rmin="cathodePatternDiskRadius-cathodePatternLineWidth"
+          rmax="cathodePatternDiskRadius" z="cathodeCopperSupportThickness" startphi="0" deltaphi="360"
+          aunit="deg" lunit="mm"/>
+    <union name="cathodeCopperDiskSolidAux0">
+        <first ref="cathodeCopperDiskSolid"/>
+        <second ref="cathodePatternLine"/>
+    </union>
+    <union name="cathodeCopperDiskSolidAux1">
+        <first ref="cathodeCopperDiskSolidAux0"/>
+        <second ref="cathodePatternLine"/>
+        <rotation name="cathodeCopperDiskSolidAux1Rotation" z="45" unit="deg"/>
+    </union>
+    <union name="cathodeCopperDiskSolidAux2">
+        <first ref="cathodeCopperDiskSolidAux1"/>
+        <second ref="cathodePatternLine"/>
+        <rotation name="cathodeCopperDiskSolidAux2Rotation" z="90" unit="deg"/>
+    </union>
+    <union name="cathodeCopperDiskSolidAux3">
+        <first ref="cathodeCopperDiskSolidAux2"/>
+        <second ref="cathodePatternLine"/>
+        <rotation name="cathodeCopperDiskSolidAux3Rotation" z="135" unit="deg"/>
+    </union>
+    <union name="cathodeCopperDiskFinalSolid">
+        <first ref="cathodeCopperDiskSolidAux3"/>
+        <second ref="cathodePatternDisk"/>
+    </union>
+    <!-- Vacuum of the pipe inside the hole of the teflon disk -->
+    <tube name="cathodeFillingBaseSolid" rmin="0" rmax="cathodeTeflonDiskHoleRadius"
+          z="cathodeTeflonDiskThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <subtraction name="cathodeFillingSolid">
+        <first ref="cathodeFillingBaseSolid"/>
+        <second ref="cathodeCopperDiskFinalSolid"/>
+        <position name="cathodeFillingSolidPosition"
+                  z="-cathodeTeflonDiskThickness/2+cathodeCopperSupportThickness/2" unit="mm"/>
+    </subtraction>
+
+    <!-- Gas: the cylinder inside the teflon wall without the readout copper and the window -->
+    <tube name="gasSolidOriginal" rmin="0" rmax="chamberDiameter/2-chamberTeflonWallThickness"
+          z="chamberHeight" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <subtraction name="gasSolidAux1">
+        <first ref="gasSolidOriginal"/>
+        <second ref="copperReadoutSolid"/>
+        <position name="gasSolidAux1Position" z="-chamberHeight/2+readoutCopperThickness/2" unit="mm"/>
+        <rotation name="gasSolidAux1Rotation" z="readoutRotation" unit="deg"/>
+    </subtraction>
+    <subtraction name="gasSolidAux2">
+        <first ref="gasSolidAux1"/>
+        <second ref="cathodeWindowAluminiumSolid"/>
+        <position name="gasSolidAux2Position"
+                  z="chamberHeight/2-cathodeWindowMylarThickness-cathodeWindowAluminiumThickness/2"
+                  unit="mm"/>
+    </subtraction>
+    <subtraction name="gasSolid">
+        <first ref="gasSolidAux2"/>
+        <second ref="cathodeWindowMylarSolid"/>
+        <position name="gasSolidPosition" z="chamberHeight/2-cathodeWindowMylarThickness/2" unit="mm"/>
+    </subtraction>
+    <!-- The prism above the readout (in the frame of the readout, placed rotated) -->
+    <box name="gasSolidAboveReadoutOriginal" x="readoutPlaneSide" y="readoutPlaneSide" z="chamberHeight"
+         lunit="mm"/>
+    <subtraction name="gasSolidAboveReadoutAux">
+        <first ref="gasSolidAboveReadoutOriginal"/>
+        <second ref="copperReadoutSolid"/>
+        <position name="gasSolidAboveReadoutAuxPosition" z="-chamberHeight/2+readoutCopperThickness/2"
+                  unit="mm"/>
+    </subtraction>
+    <subtraction name="gasSolidAboveReadoutAux2">
+        <first ref="gasSolidAboveReadoutAux"/>
+        <second ref="cathodeWindowAluminiumSolid"/>
+        <position name="gasSolidAboveReadoutAux2Position"
+                  z="chamberHeight/2-cathodeWindowMylarThickness-cathodeWindowAluminiumThickness/2"
+                  unit="mm"/>
+    </subtraction>
+    <subtraction name="gasSolidAboveReadoutSolid">
+        <first ref="gasSolidAboveReadoutAux2"/>
+        <second ref="cathodeWindowMylarSolid"/>
+        <position name="gasSolidAboveReadoutSolidPosition" z="chamberHeight/2-cathodeWindowMylarThickness/2"
+                  unit="mm"/>
+    </subtraction>
+    <subtraction name="gasSolidWithHole">
+        <first ref="gasSolid"/>
+        <second ref="gasSolidAboveReadoutSolid"/>
+        <rotation name="gasSolidWithHoleRotation" z="readoutRotation" unit="deg"/>
+    </subtraction>
+</solids>
+
+<structure>
+    <volume name="gasVolume">
+        <materialref ref="&gas;"/>
+        <solidref ref="gasSolid"/>
+    </volume>
+    <volume name="gasVolumeNotAboveReadout">
+        <materialref ref="&gas;"/>
+        <solidref ref="gasSolidWithHole"/>
+    </volume>
+    <volume name="gasVolumeAboveReadout">
+        <materialref ref="&gas;"/>
+        <solidref ref="gasSolidAboveReadoutSolid"/>
+    </volume>
+    <volume name="chamberBackplateVolume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="chamberBackplateSolid"/>
+    </volume>
+    <volume name="chamberBodyVolume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="chamberBodySolid"/>
+    </volume>
+    <volume name="chamberTeflonWallVolume">
+        <materialref ref="G4_TEFLON"/>
+        <solidref ref="chamberTeflonWallSolid"/>
+    </volume>
+    <volume name="kaptonReadoutVolume">
+        <materialref ref="G4_KAPTON"/>
+        <solidref ref="kaptonReadoutSolid"/>
+    </volume>
+    <volume name="copperReadoutVolume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="copperReadoutSolid"/>
+    </volume>
+    <volume name="cathodeWindowMylarVolume">
+        <materialref ref="G4_MYLAR"/>
+        <solidref ref="cathodeWindowMylarSolid"/>
+    </volume>
+    <volume name="cathodeWindowAluminiumVolume">
+        <materialref ref="G4_Al"/>
+        <solidref ref="cathodeWindowAluminiumSolid"/>
+    </volume>
+    <volume name="cathodeTeflonDiskVolume">
+        <materialref ref="G4_TEFLON"/>
+        <solidref ref="cathodeTeflonDiskSolid"/>
+    </volume>
+    <volume name="cathodeFillingVolume">
+        <materialref ref="G4_Galactic"/>
+        <solidref ref="cathodeFillingSolid"/>
+    </volume>
+    <volume name="cathodeCopperDiskFinal">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="cathodeCopperDiskFinalSolid"/>
+    </volume>
+
+    <assembly name="Chamber">
+        <physvol name="gasNotAboveReadout">
+            <volumeref ref="gasVolumeNotAboveReadout"/>
+        </physvol>
+        <physvol name="gasAboveReadout">
+            <volumeref ref="gasVolumeAboveReadout"/>
+            <rotation name="gasAboveReadoutRotation" z="readoutRotation" unit="deg"/>
+        </physvol>
+        <physvol name="chamberBackplate">
+            <volumeref ref="chamberBackplateVolume"/>
+            <position name="chamberBackplatePosition"
+                      z="-chamberHeight/2-readoutKaptonThickness-chamberBackplateThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="chamberBody">
+            <volumeref ref="chamberBodyVolume"/>
+        </physvol>
+        <physvol name="chamberTeflonWall">
+            <volumeref ref="chamberTeflonWallVolume"/>
+        </physvol>
+        <physvol name="kaptonReadout">
+            <volumeref ref="kaptonReadoutVolume"/>
+            <position name="kaptonReadoutPosition" z="-chamberHeight/2-readoutKaptonThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="copperReadout">
+            <volumeref ref="copperReadoutVolume"/>
+            <position name="copperReadoutPosition" z="-chamberHeight/2+readoutCopperThickness/2" unit="mm"/>
+            <rotation name="copperReadoutRotation" z="readoutRotation" unit="deg"/>
+        </physvol>
+        <physvol name="cathodeWindowMylar">
+            <volumeref ref="cathodeWindowMylarVolume"/>
+            <position name="cathodeWindowMylarPosition" z="chamberHeight/2-cathodeWindowMylarThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="cathodeWindowAluminium">
+            <volumeref ref="cathodeWindowAluminiumVolume"/>
+            <position name="cathodeWindowAluminiumPosition"
+                      z="chamberHeight/2-cathodeWindowMylarThickness-cathodeWindowAluminiumThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="cathodeTeflonDisk">
+            <volumeref ref="cathodeTeflonDiskVolume"/>
+            <position name="cathodeTeflonDiskPosition" z="chamberHeight/2+cathodeTeflonDiskThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="cathodeFilling">
+            <volumeref ref="cathodeFillingVolume"/>
+            <position name="cathodeFillingPosition" z="chamberHeight/2+cathodeTeflonDiskThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="cathodeCopperDiskPattern">
+            <volumeref ref="cathodeCopperDiskFinal"/>
+            <position name="cathodeCopperDiskPatternPosition"
+                      z="chamberHeight/2+cathodeCopperSupportThickness/2" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="ChamberGasNotSplit">
+        <physvol name="gas">
+            <volumeref ref="gasVolume"/>
+        </physvol>
+        <physvol name="chamberBackplate">
+            <volumeref ref="chamberBackplateVolume"/>
+            <position name="chamberBackplateGasNotSplitPosition"
+                      z="-chamberHeight/2-readoutKaptonThickness-chamberBackplateThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="chamberBody">
+            <volumeref ref="chamberBodyVolume"/>
+        </physvol>
+        <physvol name="chamberTeflonWall">
+            <volumeref ref="chamberTeflonWallVolume"/>
+        </physvol>
+        <physvol name="kaptonReadout">
+            <volumeref ref="kaptonReadoutVolume"/>
+            <position name="kaptonReadoutGasNotSplitPosition" z="-chamberHeight/2-readoutKaptonThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="copperReadout">
+            <volumeref ref="copperReadoutVolume"/>
+            <position name="copperReadoutGasNotSplitPosition" z="-chamberHeight/2+readoutCopperThickness/2"
+                      unit="mm"/>
+            <rotation name="copperReadoutGasNotSplitRotation" z="readoutRotation" unit="deg"/>
+        </physvol>
+        <physvol name="cathodeWindowMylar">
+            <volumeref ref="cathodeWindowMylarVolume"/>
+            <position name="cathodeWindowMylarGasNotSplitPosition"
+                      z="chamberHeight/2-cathodeWindowMylarThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="cathodeWindowAluminium">
+            <volumeref ref="cathodeWindowAluminiumVolume"/>
+            <position name="cathodeWindowAluminiumGasNotSplitPosition"
+                      z="chamberHeight/2-cathodeWindowMylarThickness-cathodeWindowAluminiumThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="cathodeTeflonDisk">
+            <volumeref ref="cathodeTeflonDiskVolume"/>
+            <position name="cathodeTeflonDiskGasNotSplitPosition"
+                      z="chamberHeight/2+cathodeTeflonDiskThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="cathodeFilling">
+            <volumeref ref="cathodeFillingVolume"/>
+            <position name="cathodeFillingGasNotSplitPosition"
+                      z="chamberHeight/2+cathodeTeflonDiskThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="cathodeCopperDiskPattern">
+            <volumeref ref="cathodeCopperDiskFinal"/>
+            <position name="cathodeCopperDiskPatternGasNotSplitPosition"
+                      z="chamberHeight/2+cathodeCopperSupportThickness/2" unit="mm"/>
+        </physvol>
+    </assembly>
+</structure>

@@ -1,0 +1,136 @@
+# Environmental radiation on IAXO-D1 (legacy iaxo-simulations montecarlo/background/environmental/sphere):
+# particles from a sphere around the setup towards its inside (angular distribution Sin2theta around the
+# direction to the centre):
+#   restG4 Environmental.yaml                                     (gammas of the laboratory)
+#   restG4 Environmental.yaml --set particle=neutron
+#   restG4 Environmental.yaml --set particle=electron --set shieldingAssembly=None --set vetoAssembly=None
+# particle:
+#   gamma:    the environmental gammas (formula EnvironmentalGammas, 250 keV to 10 MeV), sphere of 5 m
+#   neutron:  the environmental neutrons (formula EnvironmentalNeutrons, up to 10 MeV), sphere of 5 m
+#   electron: electrons of 10 MeV, sphere of 0.5 m, on the chamber and the pipe alone (as the legacy, with
+#             the parameters shieldingAssembly=None and vetoAssembly=None)
+# The world (worldSizeX, Y, Z of geometry/dimensions.xml) is enlarged here to contain the sphere of 5 m:
+# the legacy simulations started the particles outside the world of the geometry.
+# The geometry parameters (geometry/setup.gdml): by default the whole setup with the pipe closed by its cap,
+# as the legacy simulations of gammas and neutrons.
+# sensitive: gas (events with energy in the gas above the readout) or all (also in the scintillators of the
+#   vetoes, as the legacy simulation_vetoes.rml).
+# biasing (gammas only): almost no gamma of the sphere reaches the gas (none in 5e7 with the shielding), so
+#   the gammas are simulated in stages through five nested virtual cubes centred on the chamber (restG4
+#   biasingVolumes): of side 600 mm (the outer faces of the lead), 500 mm and 400 mm (15 and 10 cm of lead
+#   left on the sides), 250 mm (2.5 cm) and 160 mm (inside the copper box, around the chamber). Each particle
+#   entering a cube is stopped and simulated again biasingFactor times from it (20, 20, 5, 5 and 10: about
+#   the inverse of the fraction of the replays reaching the next cube, 1/20 per 5 cm of lead, so that each
+#   stage has about as many events); the output events have the weight 1e-5 and represent nEvents x 1e5
+#   gammas of the sphere (TRestGeant4Metadata::GetEquivalentNumberOfEvents). It needs the number of gammas,
+#   -n (not -e); about 10 events in the gas per 1e6 gammas:
+#     restG4 Environmental.yaml -n 20000000                        (2e7 gammas, 2e12 equivalent)
+#   biasing=false: without biasing (the neutrons and the electrons never have it).
+# flux: the omnidirectional flux of the particles in the laboratory (counts / s / cm2, in the energy range
+#   of their formula), to normalize to a time: the exposure, the real time the simulation represents, is
+#   the equivalent number of particles (with the biasing) over flux x pi r^2, the cross section of the
+#   sphere (r 5 m, 0.5 m for electrons; exposureTime of the run, BackgroundPlots.yaml with
+#   --set time=exposureTime); 0 (default): not computed:
+#     restG4 Environmental.yaml -n 20000000 --set flux=1.5
+# Output: Run<runNumber>_<particle>_environmental_IAXO.root.
+
+parameters:
+  particle: "gamma"
+  sensitive: "gas"
+  biasing: "true"
+  flux: "0"
+  # Geometry (geometry/setup.gdml)
+  worldSizeX: 10.2 m
+  worldSizeY: 10.2 m
+  worldSizeZ: 10.2 m
+  gas: "Argon2%Isobutane1.4bar"
+  chamberAssembly: "Chamber"
+  pipeAssembly: "DetectorPipeClosed"
+  electronicsAssembly: "ElectronicsBox"
+  shieldingAssembly: "Shielding"
+  vetoAssembly: "VetoSystem"
+
+g4Manager:
+  class: "TRestGeant4Manager"
+
+  run:
+    class: "TRestRun"
+    mainDataPath: ""
+    verbose: "info"
+    experimentName: "IAXO"
+    runType: "simulation"
+    runNumber: "1"
+    runTag: "${PARAM:particle}_environmental"
+    outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
+    runDescription: ""
+    runUser: "${ENV:USER}"
+
+  geant4Metadata:
+    class: "TRestGeant4Metadata"
+    gdmlFilename: "../geometry/setup.gdml"
+    nRequestedEntries: 1000            # events with energy in the sensitive volumes (-e)
+    saveAllEvents: false
+    storeHadronicTargetInfo: true
+    fullChain: true
+    removeUnwantedTracks: true
+    removeUnwantedTracksKeepZeroEnergyTracks: true
+    activateAllVolumes: true
+
+    activeVolumes:
+      select: "${PARAM:sensitive}"
+      cases:
+        gas:
+          - {name: "gasVolumeAboveReadout", maxStep: 0.05 mm, sensitive: true}
+        all:
+          - {name: "gasVolumeAboveReadout", maxStep: 0.05 mm, sensitive: true}
+          - {name: "scintillatorVolume", maxStep: 0.05 mm, sensitive: true}
+
+    # Nested virtual cubes centred on the chamber (the origin), from the outermost to the innermost
+    biasingVolumes:
+      select: "${PARAM:particle}_${PARAM:biasing}"
+      cases:
+        gamma_true:
+          - {type: "virtualBox", position: [0, 0, 0], size: 600 mm, biasingFactor: 20,
+             energyRange: [1 keV, 10 MeV]}
+          - {type: "virtualBox", position: [0, 0, 0], size: 500 mm, biasingFactor: 20,
+             energyRange: [1 keV, 10 MeV]}
+          - {type: "virtualBox", position: [0, 0, 0], size: 400 mm, biasingFactor: 5,
+             energyRange: [1 keV, 10 MeV]}
+          - {type: "virtualBox", position: [0, 0, 0], size: 250 mm, biasingFactor: 5,
+             energyRange: [1 keV, 10 MeV]}
+          - {type: "virtualBox", position: [0, 0, 0], size: 160 mm, biasingFactor: 10,
+             energyRange: [1 keV, 10 MeV]}
+        default: []
+
+    generator:
+      select: "${PARAM:particle}"
+      type: "surface"
+      shape: "sphere"
+      position: [0, 0, 0]
+      flux: "${PARAM:flux}"
+      source:
+        angular:
+          type: "formula"
+          formula: "Sin2theta"
+      cases:
+        gamma:
+          size: [5 m, 0, 0]
+          source:
+            particle: "gamma"
+            energy: {type: "formula", formula: "EnvironmentalGammas"}
+        neutron:
+          size: [5 m, 0, 0]
+          source:
+            particle: "neutron"
+            energy: {type: "formula", formula: "EnvironmentalNeutrons"}
+        electron:
+          size: [500 mm, 0, 0]
+          source:
+            particle: "e-"
+            energy: {type: "mono", energy: 10 MeV}
+
+  physicsG4:
+    select: "${PARAM:particle}"
+    cases:
+      neutron: {include: "physics.yaml:neutrons"}
+      default: {include: "physics.yaml:decays"}

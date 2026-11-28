@@ -1,0 +1,81 @@
+# X-rays on IAXO-D1 from the pipe (legacy iaxo-simulations montecarlo/background/xray-cuts): photons from a
+# point on the axis of the pipe, 85 mm from the cathode, towards the detector, to obtain the efficiency of
+# the X-ray selection:
+#   restG4 Calibration.yaml                                       (the 55Fe calibration source)
+#   restG4 Calibration.yaml --set source=uniform -e 50000
+#   restG4 Calibration.yaml --set gas=Argon1%Isobutane1.4bar
+# source:
+#   fe55:    the X-rays of 55Fe (5.9 and 6.5 keV, calibration/Fe55.root), isotropic in a cone of 15 degrees
+#   uniform: photons of 0 to 12 keV (flat), parallel to the axis
+# The geometry parameters (geometry/setup.gdml): by default the chamber, the pipe and the electronics,
+# without shielding and vetoes (the legacy ChamberAndPipe.gdml), with the gas of the parameter gas.
+# Output: Run<runNumber>_<source>_calibration_IAXO.root.
+
+parameters:
+  source: "fe55"
+  # Geometry (geometry/setup.gdml)
+  gas: "Argon2%Isobutane1.4bar"
+  chamberAssembly: "Chamber"
+  pipeAssembly: "DetectorPipe"
+  electronicsAssembly: "ElectronicsBox"
+  shieldingAssembly: "None"
+  vetoAssembly: "None"
+
+g4Manager:
+  class: "TRestGeant4Manager"
+
+  run:
+    class: "TRestRun"
+    mainDataPath: ""
+    verbose: "info"
+    experimentName: "IAXO"
+    runType: "simulation"
+    runNumber: "1"
+    runTag: "${PARAM:source}_calibration"
+    outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
+    runDescription: ""
+    runUser: "${ENV:USER}"
+
+  geant4Metadata:
+    class: "TRestGeant4Metadata"
+    gdmlFilename: "../geometry/setup.gdml"
+    nRequestedEntries: 10000           # events with energy in the gas (-e)
+    saveAllEvents: false
+    storeHadronicTargetInfo: true      # for the quenching of Geant4ToRaw.yaml (Lindhard model)
+    removeUnwantedTracks: true
+    removeUnwantedTracksKeepZeroEnergyTracks: true
+    activateAllVolumes: true
+
+    activeVolumes:
+      - name: "gasVolumeAboveReadout"
+        maxStep: 10 um
+        sensitive: true
+
+    generator:
+      select: "${PARAM:source}"
+      type: "point"
+      position: [0, 0, 100 mm]         # on the axis of the pipe (+z), 85 mm from the cathode window
+      source:
+        particle: "gamma"
+      cases:
+        fe55:
+          source:
+            energy:
+              type: "TH1D"
+              filename: "calibration/Fe55.root"
+              nameInFile: "Fe55"
+            angular:
+              type: "isotropic"
+              direction: [0, 0, -1]
+              isotropicConeHalfAngle: 15 deg
+        uniform:
+          source:
+            energy:
+              type: "flat"
+              range: [0 keV, 12 keV]
+            angular:
+              type: "flux"
+              direction: [0, 0, -1]
+
+  physicsG4:
+    include: "physics.yaml:neutrons"

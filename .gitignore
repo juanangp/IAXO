@@ -1,0 +1,10 @@
+*.root
+*.log
+*.pdf
+# Inputs of the simulations (spectra)
+!simulations/cosmics/*.root
+!simulations/calibration/*.root
+# Legacy CRY spectra, not used (CRY is called by restG4)
+simulations/cosmics/cry.root
+# Files of TMVA (TMVA.yaml)
+analysis/datasets/bdt/

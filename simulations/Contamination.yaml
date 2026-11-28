@@ -1,0 +1,119 @@
+# Radioactive contamination of IAXO-D1 (legacy iaxo-simulations montecarlo/background/contamination and
+# radon): the decay of `isotope`, at rest, uniformly in the geometry volume `volume`, with its whole chain:
+#   restG4 Contamination.yaml                                                 (U238 in the copper body)
+#   restG4 Contamination.yaml --set isotope=K40 --set volume=detectorPipeVolume -e 20000
+#   restG4 Contamination.yaml --set isotope=Rn222 --set volume=gasVolume --set fullChain=false \
+#       --set chamberAssembly=ChamberGasNotSplit
+# isotope: the Geant4 name of the ion (element and mass number), e.g. U238, U235, Th232, Th228, Ra226, K40,
+#   Co60, Cs137, Pb210, Ar39, Rn222, Po218; or fissionNeutronsU238: neutrons of the spontaneous fission of
+#   U238 (Watt spectrum), e.g. from the lead (volume shieldingVolume).
+# volume: a logical volume of the geometry (geometry/*.gdml) with a single placement, e.g.
+#   copper:       chamberBackplateVolume, chamberBodyVolume, copperReadoutVolume, cathodeCopperDiskFinal,
+#                 detectorPipeVolume, copperBoxVolume, electronicsCard<n>Volume, flatCable<n>Volume (n 1-4)
+#   kapton:       kaptonReadoutVolume
+#   mylar:        cathodeWindowMylarVolume
+#   aluminium:    cathodeWindowAluminiumVolume (the radon progeny on the cathode window)
+#   teflon:       chamberTeflonWallVolume, cathodeTeflonDiskVolume
+#   lead:         shieldingVolume, or shieldingVolumeLayer<n> (n 1-20, 1 the innermost) with
+#                 shieldingAssembly=ShieldingLayers
+#   gas:          gasVolume, with chamberAssembly=ChamberGasNotSplit
+#   or chamberWallSurface: the inner surface of the teflon wall of the chamber (e.g. the radon progeny
+#   on it), 1 um inside the gas.
+# fullChain: true, the isotope and all its daughters decay; false, only the isotope (e.g. Rn222 until
+#   Po218). stopIsotope: an isotope where the chain stops (not decayed), e.g. Pb210 (22 years) from Po218;
+#   none to follow the whole chain.
+# activity: of the isotope in the volume (decays per time, e.g. 10 mBq: the specific activity times the mass
+#   of the volume), to normalize the simulation to a time: the exposure, the real time it represents, is the
+#   decays simulated over the activity (exposureTime of the run, BackgroundPlots.yaml with
+#   --set time=exposureTime); 0 (default): not computed (the background per decay, scaled later by the
+#   activity):
+#   restG4 Contamination.yaml --set isotope=K40 --set volume=detectorPipeVolume --set activity="2 mBq"
+# The geometry parameters (geometry/setup.gdml): by default as the legacy contamination simulations,
+# without vetoes (only the gas is sensitive).
+# Output: Run<runNumber>_<isotope>_<volume>_IAXO.root, input of the detector response.
+
+parameters:
+  isotope: "U238"
+  volume: "chamberBodyVolume"
+  fullChain: "true"
+  stopIsotope: "none"
+  activity: "0"
+  # Geometry (geometry/setup.gdml)
+  gas: "Argon2%Isobutane1.4bar"
+  chamberAssembly: "Chamber"
+  pipeAssembly: "DetectorPipe"
+  electronicsAssembly: "ElectronicsBox"
+  shieldingAssembly: "Shielding"
+  vetoAssembly: "None"
+
+g4Manager:
+  class: "TRestGeant4Manager"
+
+  run:
+    class: "TRestRun"
+    mainDataPath: ""
+    verbose: "info"
+    experimentName: "IAXO"
+    runType: "simulation"
+    runNumber: "1"
+    runTag: "${PARAM:isotope}_${PARAM:volume}"
+    outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
+    runDescription: ""
+    runUser: "${ENV:USER}"
+
+  geant4Metadata:
+    class: "TRestGeant4Metadata"
+    gdmlFilename: "../geometry/setup.gdml"
+    nRequestedEntries: 1000            # events with energy in the gas (-e)
+    saveAllEvents: false
+    storeHadronicTargetInfo: true
+    fullChain: "${PARAM:fullChain}"
+    fullChainStopIsotopes:
+      select: "${PARAM:stopIsotope}"
+      cases: {none: [], default: ["${PARAM:stopIsotope}"]}
+    removeUnwantedTracks: true
+    removeUnwantedTracksKeepZeroEnergyTracks: true
+    activateAllVolumes: true
+
+    activeVolumes:
+      - name:                          # the gas above the readout, or the whole gas when it is not split
+          select: "${PARAM:chamberAssembly}"
+          cases: {ChamberGasNotSplit: "gasVolume", default: "gasVolumeAboveReadout"}
+        maxStep: 0.05 mm
+        sensitive: true
+      - name: "shieldingVolume"
+        maxStep: 5 mm
+
+    generator:
+      select: "${PARAM:volume}"
+      activity: "${PARAM:activity}"
+      source:
+        select: "${PARAM:isotope}"
+        angular:
+          type: "isotropic"
+        cases:
+          fissionNeutronsU238:
+            particle: "neutron"
+            energy:
+              type: "formula"
+              formula: "FissionNeutronsU238"
+          default:                     # the ion at rest, it decays
+            particle: "${PARAM:isotope}"
+            energy:
+              type: "mono"
+              energy: 0 keV
+      cases:
+        chamberWallSurface:            # the inner surface of the teflon wall (radius 50 mm), in the gas 1 um
+          type: "surface"              # from it, along the drift volume (30 mm, centred at z = 0). The legacy
+          shape: "cylinder"            # vessel_Pb210_simulation.rml had radius and length swapped (30, 51)
+          size: [49.999 mm, 30 mm, 0]
+          position: [0, 0, 0]
+        default:
+          type: "volume"
+          from: "${PARAM:volume}"
+
+  physicsG4:
+    select: "${PARAM:isotope}"
+    cases:
+      fissionNeutronsU238: {include: "physics.yaml:neutrons"}
+      default: {include: "physics.yaml:decays"}

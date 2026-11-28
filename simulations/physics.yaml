@@ -1,0 +1,75 @@
+# Physics lists of the IAXO-D1 simulations (those of the background model of iaxo-simulations), included
+# by the simulation files as `include: "physics.yaml:<section>"`:
+#   decays:   radioactive decays, gammas and electrons, with G4NeutronTrackingCut (neutrons stopped after
+#             10 us, they cannot reach the gas then)
+#   neutrons: neutrons and cosmic rays, without G4NeutronTrackingCut (thermal neutrons followed until they
+#             are captured, e.g. in the cadmium of the vetoes)
+# High precision neutron models (HP) with the photon evaporation of Geant4 for the gammas after a neutron
+# capture (usePhotoEvaporation) and the isotopes without HP data skipped (skipMissingIsotopes).
+
+decays:
+  class: "TRestGeant4PhysicsLists"
+  cutForGamma: 1 mm
+  cutForElectron: 1 mm
+  cutForPositron: 1 mm
+  cutForMuon: 1 mm
+  cutForNeutron: 1 mm
+  minEnergyRangeProductionCuts: 1 keV
+  maxEnergyRangeProductionCuts: 1 GeV
+
+  physicsList:
+    - name: "G4EmLivermorePhysics"
+      option:
+        - name: "pixe"
+          value: "false"
+    - name: "G4HadronElasticPhysicsHP"
+    - name: "G4IonBinaryCascadePhysics"
+    - name: "G4HadronPhysicsQGSP_BIC_HP"
+      option:
+        - name: "usePhotoEvaporation"
+          value: "true"
+        - name: "skipMissingIsotopes"
+          value: "true"
+    - name: "G4EmExtraPhysics"
+    - name: "G4DecayPhysics"
+    - name: "G4RadioactiveDecayPhysics"
+    - name: "G4RadioactiveDecay"
+      option:
+        - name: "ICM"
+          value: "true"
+        - name: "ARM"
+          value: "true"
+    - name: "G4NeutronTrackingCut"
+
+neutrons:
+  class: "TRestGeant4PhysicsLists"
+  cutForGamma: 1 mm
+  cutForElectron: 1 mm
+  cutForPositron: 1 mm
+  cutForMuon: 1 mm
+  cutForNeutron: 1 mm
+  minEnergyRangeProductionCuts: 1 keV
+  maxEnergyRangeProductionCuts: 1 GeV
+
+  physicsList:
+    - name: "G4EmLivermorePhysics"
+      option:
+        - name: "pixe"
+          value: "false"
+    - name: "G4HadronElasticPhysicsHP"
+    - name: "G4IonBinaryCascadePhysics"
+    - name: "G4HadronPhysicsQGSP_BIC_HP"
+      option:
+        - name: "usePhotoEvaporation"
+          value: "true"
+        - name: "skipMissingIsotopes"
+          value: "true"
+    - name: "G4EmExtraPhysics"
+    - name: "G4DecayPhysics"
+    - name: "G4RadioactiveDecayPhysics"
+    - name: "G4RadioactiveDecay"
+      option:
+        - name: "ICM"
+          value: "true"
+        - name: "ARM"
+          value: "true"

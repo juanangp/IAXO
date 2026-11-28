@@ -1,0 +1,155 @@
+# Reconstruction and analysis of the events of the Micromegas of IAXO-D1 (legacy iaxo-analysis
+# IAXO/rawToTrackIAXO and iaxo-simulations analysis/analysis.rml; rest-for-physics-toolkit
+# examples/FemDAQToTracks.yaml): raw signals of the strips (the vetoes removed), common noise reduction,
+# signal analysis, detector signals, hits (gauss fit of each pulse), drift distance, tracks and their
+# analysis. The same for the data and for the simulations (../simulations/Geant4ToRaw.yaml):
+#   restManager --c RawToTracks.yaml --i Run00229_Nominal_Test_Calibration_008.root --set sampling=20ns
+#   restManager --c RawToTracks.yaml --i "R01353_Ar2Iso_Background_57Vetos_*.aqs" --set input=aqs
+#   restManager --c RawToTracks.yaml --i R00001_RAW_U238_chamberBodyVolume_IAXO.root --set input=simulation
+# input: the format of the input files:
+#   femdaq:     the old FEMDAQ (restDAQ), Run<run>_<tag>_<experiment>_<type>_<subrun>.root
+#   feminos:    feminos-daq ROOT files (from September 2024)
+#   aqs:        the MultiFEMINOS (TCM) .aqs files, R<run>_<tag>_Vm_..._Clock_...-<subrun>.aqs
+#   simulation: raw signals of ../simulations/Geant4ToRaw.yaml (the observables of the Geant4 truth are
+#               copied to the analysis tree)
+# sampling: of the electronics (40 ns in the legacy analysis and the simulations; 20 ns in the FEMDAQ runs
+#   228 and 229 of rest-for-physics-toolkit). The gas (medium, pressure, driftField): the drift velocity of
+#   timeProjection, as in ../simulations/Geant4ToRaw.yaml.
+# Output: R<run>_<subrun>_ANA_<tag>_<description>_<type>.root (data) or R<run>_ANA_<tag>_IAXO.root
+# (simulation), with the observables of trackAnalysis used by the datasets (datasets/DataSet.yaml).
+
+parameters:
+  input: "femdaq"
+  sampling: 40 ns
+  medium: "Ar98_iC4H10_2"
+  pressure: 1.4 bar
+  driftField: 131.67 V/cm
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  run:
+    select: "${PARAM:input}"
+    class: "TRestRun"
+    name: "restRun"
+    runUser: "${ENV:USER}"
+    experimentName: "IAXO"
+    inputFileName: ""
+    entriesSaved: 0
+    cases:
+      femdaq:
+        runDescription: "Test"
+        inputFormat: "Run[runNumber]_[runTag]_[experimentName]_[runType]_[subRunNumber].root"
+        outputFileName: "R[runNumber]_[subRunNumber]_ANA_[runTag]_[runDescription]_[runType].root"
+      feminos:
+        runDescription: "IAXOD1"
+        outputFileName: "R[runNumber]_[subRunNumber]_ANA_[runTag]_[runDescription]_[runType].root"
+      aqs:                             # e.g. R01353_Ar2Iso_Background_57Vetos_Vm_320_Vd_95_Pr_1.4_...-000.aqs
+        inputFormat: "R[runNumber]_[runTag]_[runType]_[runDescription]_Vm_[runInfo.meshVoltage]_Vd_\
+          [runInfo.driftVoltage]_Pr_[runInfo.pressure]_Gain_[runInfo.gain]_Shape_[runInfo.shaping]_Clock_\
+          [runInfo.clock]-[subRunNumber].aqs"
+        outputFileName: "R[runNumber]_[subRunNumber]_ANA_[runTag]_[runDescription]_[runType].root"
+      simulation:
+        inheritInputRun: true
+        inputFormat: "R[runNumber]_RAW_[runTag]_[experimentName].root"
+        outputFileName: "R[runNumber]_ANA_[runTag]_[experimentName].root"
+
+  readoutManager:
+    class: "TRestDetectorReadoutManager"
+    readouts:
+      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.0/IAXO.root"
+        instanceName: "IAXO_D1_Readout"
+        decodingName: "nominal_decoding"
+
+  medium:
+    class: "TRestDetectorMedium"
+    name: "${PARAM:medium}"
+    mediumFile: "https://github.com/rest-for-physics-toolkit/rest-common-transport/releases/download/v1.0/ArIso.root"
+    pressure: "${PARAM:pressure}"
+    temperature: 293.15
+    charge:
+      wValue: 26.2 eV
+      fanoFactor: 0.2
+      driftField: "${PARAM:driftField}"
+
+  pipeline:
+    class: "TRestEventProcessManager"
+    name: "pipeline"
+    verbose: "silent"
+    eventsToProcess: 0
+    outputEventStorage: true
+
+    # The raw signals of the data (a simulation is read as it is: the selection of its channels, the strips,
+    # is the first process)
+    daqToSignal:
+      select: "${PARAM:input}"
+      cases:
+        femdaq:
+          class: "TRestRawFemDAQToSignalProcess"
+          useFeminosDaqRunInfo: true
+          setRunStartEndFromEvents: true
+        feminos:
+          class: "TRestRawFeminosRootToSignalProcess"
+          useFeminosDaqRunInfo: true
+        aqs:
+          class: "TRestRawMultiFEMINOSToSignalProcess"
+        simulation:
+          class: "TRestRawSignalChannelSelectionProcess"
+          keepChannelRange: [[4320, 4607]]
+    # The strips of the Micromegas (DAQ channels 4320 to 4607): the vetoes are analysed apart
+    # (VetoAnalysis.yaml)
+    micromegasChannels:
+      class: "TRestRawSignalChannelSelectionProcess"
+      keepChannelRange: [[4320, 4607]]
+    commonNoiseReduction:              # by groups of 72 channels (the AFTER chips)
+      class: "TRestRawCommonNoiseReductionProcess"
+      channels:
+        - channelRange: [[4320, 4391]]
+          mode: 0
+          centerWidth: 10
+        - channelRange: [[4392, 4463]]
+          mode: 0
+          centerWidth: 10
+        - channelRange: [[4464, 4535]]
+          mode: 0
+          centerWidth: 10
+        - channelRange: [[4536, 4607]]
+          mode: 0
+          centerWidth: 10
+
+    rawAna:
+      class: "TRestRawSignalAnalysisProcess"
+      observables:
+        - "all"
+    rawToSignal:
+      class: "TRestRawToDetectorSignalProcess"
+      sampling: "${PARAM:sampling}"
+      triggerStarts: 0
+      gain: 1
+      zeroSuppression: true
+      baselineRange: [20, 140]
+      integralRange: [150, 450]
+      pointsThreshold: 3
+      signalThreshold: 7
+      pointsOverThreshold: 7
+      observables:
+        - "all"
+    signalToHits:
+      class: "TRestDetectorSignalToHitsProcess"
+      method: "gaussFit"
+    timeProjection:                    # drift velocity of the medium at its drift field
+      class: "TRestDetectorHitsTimeProjectionProcess"
+    hitsToTrack:
+      class: "TRestDetectorHitsToTrackProcess"
+      clusterDistance: "2.5mm"
+      attachEnergy: 500
+      attachDistance: [2.5mm, 2.5mm, 4mm]
+    trackAnalysis:
+      class: "TRestTrackAnalysisProcess"
+      cutsEnabled: true
+      projections: ["XZ", "YZ"]
+      nTracksCut: [1, 10]
+      gaussFit: false                  # GaussSigma*: not used by the datasets (datasets/DataSet.yaml)
+      observables:
+        - "all"

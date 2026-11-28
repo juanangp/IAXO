@@ -1,0 +1,41 @@
+# Readout of the vetoes of IAXO-D1, from the geometry of the simulations (TRestGDMLReadout): a channel per
+# scintillator (vetoSystem<Side>/vetoLayer<Side><layer>/veto<n>/scintillator of geometry/vetoes.gdml),
+# physical channel <side offset> + 10 * <layer> + <n> (offset + multiplier * first number + second number of
+# the expression), read at its light guide (readoutVolume: the one of the same veto; the PMT is at its end,
+# not in the geometry). The DAQ channels of the data are those of vetoes.dec.
+# Generated from this directory (the paths are relative to the working directory) with:
+#   restRoot -l -b -q -e 'gSystem->Exit(REST_Detector_GenerateGDMLReadout("Vetoes.yaml", "IAXO_Vetoes.root",
+#                        "veto_decoding"))'
+# IAXO_Vetoes.root is not committed: it is generated again when the geometry of the vetoes changes.
+
+readout:
+  class: "TRestGDMLReadout"
+  name: "IAXO_D1_Vetoes"
+  decodingFile: "vetoes.dec"
+  readoutParameters:
+    gdmlFileName: "../../geometry/setup.gdml"
+    readoutInfo:
+      - volume: "vetoSystemTop/vetoLayerTop([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 0
+        multiplier: 10
+      - volume: "vetoSystemBottom/vetoLayerBottom([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 100
+        multiplier: 10
+      - volume: "vetoSystemRight/vetoLayerRight([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 200
+        multiplier: 10
+      - volume: "vetoSystemLeft/vetoLayerLeft([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 300
+        multiplier: 10
+      - volume: "vetoSystemBack/vetoLayerBack([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 400
+        multiplier: 10
+      - volume: "vetoSystemFront/vetoLayerFront([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 500
+        multiplier: 10

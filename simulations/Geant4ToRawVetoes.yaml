@@ -1,0 +1,125 @@
+# Response of the vetoes of IAXO-D1 (legacy iaxo-simulations analysis/analysis.rml, veto part): from the
+# Geant4 events of a simulation with the vetoes (e.g. Cosmics.yaml) to raw signals of the vetoes, with the
+# DAQ channels of the data (../analysis/readouts/vetoes.dec):
+#   restManager --c Geant4ToRawVetoes.yaml --i Run00001_cryShowers_all_IAXO.root
+# (output R00001_VETORAW_cryShowers_all_IAXO.root, the input of ../analysis/VetoAnalysis.yaml). The
+# Micromegas is another run on the same restG4 file (Geant4ToRaw.yaml), so this one has no Micromegas
+# signals: the window of the vetoes is placed with the time of the first energy deposit in the gas
+# (g4Ana_gas_FirstHitTime, the trigger of the Micromegas). Events without energy in the gas or without veto
+# signals are rejected.
+# The readout of the vetoes, IAXO_Vetoes.root, is generated from ../analysis/readouts/Vetoes.yaml (see
+# there): --set vetoReadout=<path> if it is not in the launch directory.
+# The light: the energy of the nuclear recoils is quenched (Birks), each deposit gives scintillation
+# photons (lightYield of BC408), attenuated and delayed along the scintillator to its light guide
+# (attenuationLength: 215 cm as the legacy analysis, 400 cm according to the manufacturer); the PMT gives
+# photoelectrons (quantumEfficiency) and its response (photosensor); hitsToSignal collects them in the
+# channels and signalShaping gives the response of the electronics. The values of the light and of the PMT
+# are placeholders to be measured (gain: ADC per photoelectron).
+
+parameters:
+  vetoReadout: "IAXO_Vetoes.root"
+  sampling: 200 ns                     # sca wckdiv 0x14 of the FEM of the vetoes (run 346)
+  attenuationLength: 215 cm
+  gain: 4                              # ADC per photoelectron
+  noise: 5                             # ADC, white noise (rms): baseline sigma of most vetoes in the run 346
+                                       # (3 to 8 ADC, a few noisy ones up to 90)
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  run:
+    class: "TRestRun"
+    inheritInputRun: true
+    runUser: "${ENV:USER}"
+    experimentName: "IAXO"
+    inputFormat: "Run[runNumber]_[runTag]_[experimentName].root"
+    inputFileName: ""
+    outputFileName: "R[runNumber]_VETORAW_[runTag]_[experimentName].root"
+    entriesSaved: 0
+
+  readoutManager:
+    class: "TRestDetectorReadoutManager"
+    readout: "IAXO_D1_Vetoes"
+    readouts:
+      - inputFileName: "${PARAM:vetoReadout}"
+        instanceName: "IAXO_D1_Vetoes"
+        decodingName: "veto_decoding"
+
+  medium:
+    class: "TRestDetectorMedium"
+    name: "BC408"
+    state: "solid"
+    light:
+      lightYield: 10                   # photons per keV
+      attenuationLength: "${PARAM:attenuationLength}"
+      effectiveLightSpeed: 150 mm/ns
+      scintillation:
+        - components:
+            - {fraction: 1, riseTime: 0.9 ns, decayTime: 2.1 ns}
+
+  pipeline:
+    class: "TRestEventProcessManager"
+    name: "pipeline"
+    eventsToProcess: 0
+    outputEventStorage: false
+    quenching:
+      class: "TRestGeant4QuenchingProcess"
+      volume:
+        - name: "scintillatorVolume"
+          model: birks
+      observables: ["all"]
+    g4Ana:
+      class: "TRestGeant4AnalysisProcess"
+      observables: ["gas_FirstHitTime", "vetoes_Energy"]
+      selections:
+        - name: "gas"
+          volumes: ["gasVolumeAboveReadout"]
+        - name: "vetoes"
+          volumes: ["scintillatorVolume"]
+    geant4ToHits:
+      class: "TRestGeant4ToDetectorHitsProcess"
+      volumes: ["scintillatorVolume"]
+    scintillation:
+      class: "TRestDetectorScintillationProcess"
+      observables: ["NPhotons"]
+    lightCollection:
+      class: "TRestDetectorLightCollectionProcess"
+      model: "attenuation"
+      quantumEfficiency: 0.25          # PMT
+      observables: ["NPhotoelectrons", "NHitsWithoutChannel"]
+    photosensor:
+      class: "TRestDetectorPhotosensorProcess"
+      timeJitter: 0.5 ns               # PMT transit time spread
+      gainSpread: 0.35                 # PMT single photoelectron resolution
+      darkCountRate: 1 kHz
+      darkCountWindow: [-40 us, 63 us] # the raw signal window around the trigger
+      afterpulseProbability: 0.01
+      afterpulseDelay: 1.5 us
+      afterpulseSpread: 0.2 us
+      observables: ["NAvalanches", "NDarkCounts", "NAfterpulses"]
+    hitsToSignal:
+      class: "TRestDetectorHitsToSignalProcess"
+      sampling: 1 ns
+    signalShaping:
+      class: "TRestDetectorSignalShapingProcess"
+      shapingType: "shaperSin"
+      shapingTime: 1014 ns
+    signalToRaw:
+      class: "TRestDetectorSignalToRawSignalProcess"
+      sampling: "${PARAM:sampling}"
+      nPoints: 512
+      mode: "sample"
+      triggerMode: "observable"
+      triggerObservable: "g4Ana_gas_FirstHitTime"
+      triggerDelay: 40 us              # 200 samples of 200 ns: the prompt veto signals peak at the
+                                       # sample ~205, as in the data (run 346)
+      gain: "${PARAM:gain}"
+      offset: 250
+      maxValue: 4095
+      observables: ["TriggerTime", "NSaturatedSignals"]
+    addNoise:                          # the veto peaks have a threshold in sigmas of this noise
+      class: "TRestRawSignalAddNoiseProcess"
+      noise:
+        - method: "white"
+          amplitude: "${PARAM:noise}"

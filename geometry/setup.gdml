@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+
+<!DOCTYPE gdml [
+<!ENTITY materials SYSTEM "https://github.com/rest-for-physics-toolkit/rest-common-materials/releases/download/v1.0/materials.xml">
+<!ENTITY dimensions SYSTEM "dimensions.xml">
+<!ENTITY chamber SYSTEM "chamber.gdml">
+<!ENTITY pipe SYSTEM "pipe.gdml">
+<!ENTITY electronics SYSTEM "electronics.gdml">
+<!ENTITY shielding SYSTEM "shielding.gdml">
+<!ENTITY vetoes SYSTEM "vetoes.gdml">
+<!-- Variants of the setup, parameters of the restG4 configuration (or the option set of restG4):
+       gas:                 material of the gas of the chamber (rest-common-materials), e.g.
+                            Argon1%Isobutane1.4bar, XenonNeon2.3%Isobutane1.05bar
+       chamberAssembly:     Chamber (the gas split: gasVolumeAboveReadout and gasVolumeNotAboveReadout)
+                            or ChamberGasNotSplit (the gas as one volume, gasVolume)
+       pipeAssembly:        DetectorPipe (open towards the telescope) or DetectorPipeClosed (copper cap)
+       electronicsAssembly: ElectronicsBox or None
+       shieldingAssembly:   Shielding (lead block), ShieldingLayers (lead in 1 cm layers),
+                            ShieldingLayersNoCopperBox or None
+       vetoAssembly:        VetoSystem or None
+     None is a 1 mm cube of air: the part is not in the setup (e.g. the legacy ChamberAndPipe.gdml, the
+     chamber, the pipe and the electronics, is None for the shielding and the vetoes). -->
+<!ENTITY gas "Argon2%Isobutane1.4bar">
+<!ENTITY chamberAssembly "Chamber">
+<!ENTITY pipeAssembly "DetectorPipe">
+<!ENTITY electronicsAssembly "ElectronicsBox">
+<!ENTITY shieldingAssembly "Shielding">
+<!ENTITY vetoAssembly "VetoSystem">
+]>
+
+<!-- IAXO-D1, the Micromegas detector of BabyIAXO, in the IAXOLab: chamber, pipe to the telescope,
+     electronics, lead shielding and veto system. The origin is the centre of the drift volume, with the
+     readout plane at z = -15 mm and the pipe towards +z (the axis of the telescope); +y is up. -->
+
+<gdml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="http://service-spi.web.cern.ch/service-spi/app/releases/GDML/schema/gdml.xsd">
+
+    &dimensions;
+
+    &materials;
+
+    &chamber;
+
+    &pipe;
+
+    &electronics;
+
+    &shielding;
+
+    &vetoes;
+
+    <solids>
+        <box name="worldSolid" x="worldSizeX" y="worldSizeY" z="worldSizeZ" lunit="mm"/>
+        <box name="noneSolid" x="1" y="1" z="1" lunit="mm"/>
+    </solids>
+
+    <structure>
+        <!-- A part not in the setup -->
+        <volume name="noneVolume">
+            <materialref ref="G4_AIR"/>
+            <solidref ref="noneSolid"/>
+        </volume>
+        <assembly name="None">
+            <physvol name="none">
+                <volumeref ref="noneVolume"/>
+            </physvol>
+        </assembly>
+
+        <volume name="World">
+            <materialref ref="G4_AIR"/>
+            <solidref ref="worldSolid"/>
+            <physvol name="Chamber">
+                <volumeref ref="&chamberAssembly;"/>
+            </physvol>
+            <physvol name="DetectorPipe">
+                <volumeref ref="&pipeAssembly;"/>
+                <position name="DetectorPipePosition" z="pipeZ" unit="mm"/>
+            </physvol>
+            <physvol name="ElectronicsBox">
+                <volumeref ref="&electronicsAssembly;"/>
+                <position name="ElectronicsBoxPosition" x="electronicsX" z="electronicsZ" unit="mm"/>
+            </physvol>
+            <physvol name="Shielding">
+                <volumeref ref="&shieldingAssembly;"/>
+                <position name="ShieldingPosition" z="shieldingZ" unit="mm"/>
+            </physvol>
+            <physvol name="VetoSystem">
+                <volumeref ref="&vetoAssembly;"/>
+                <position name="VetoSystemPosition" y="40" z="400" unit="mm"/>
+            </physvol>
+        </volume>
+    </structure>
+
+    <setup name="Default" version="1.0">
+        <world ref="World"/>
+    </setup>
+</gdml>

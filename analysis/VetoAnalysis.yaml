@@ -1,0 +1,130 @@
+# Analysis of the signals of the vetoes of IAXO-D1 (legacy iaxo-analysis rawToTrackIAXO, rawAnaVeto and
+# rawPeaksVETO; rest-for-physics-toolkit libraries/raw/examples/VetoAnalysis.yaml): the veto signals (DAQ
+# channels 4612 to 4907, readouts/vetoes.dec), their baseline and, for each veto signal, its amplitude and
+# time in samples (vetoAna_SignalsID, vetoAna_AmpSgnMaxMethod, vetoAna_PeakTime, vetoAna_PointsOverThr).
+# Then the veto signals in time (TRestDetectorSignalEvent, us from the trigger: sampling 200 ns, the trigger
+# at the sample 200, triggerDelay of the DAQ and of the simulations) with only their pulses over the noise
+# of each veto (zero suppression: points over 3 sigmas of the baseline of the signal, pulses of 3 points and
+# a maximum over 5 sigmas, the baseline subtracted), the physical channel of each signal
+# (vetoToSignal_*), and all their peaks with their coincidence windows (vetoPeaks_PeaksSignalID,
+# vetoPeaks_PeaksTime in us, vetoPeaks_PeaksAmplitude in ADC, vetoPeaks_WindowTime...). The vetoes have
+# different gains (run 346: a muon gives from ~300 to ~3300 ADC depending on the veto), so the threshold is
+# relative to the noise of each veto, not in ADC, and the amplitudes keep the whole range of the ADC. The
+# Micromegas of the same files is analysed by RawToTracks.yaml; both datasets are combined by event
+# (datasets/Combine.yaml):
+#   restManager --c VetoAnalysis.yaml --i Run00346_NominalVeto_Test_Background_001.root \
+#       --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root
+#   restManager --c VetoAnalysis.yaml --i "R01353_Ar2Iso_Background_57Vetos_*.aqs" --set input=aqs
+#   restManager --c VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_all_IAXO.root --set input=simulation
+# input: femdaq (the old FEMDAQ, with the vetoes from the run 346: FEM 0 the strips, FEM 1 the vetoes),
+#   feminos, aqs or simulation (../simulations/Geant4ToRawVetoes.yaml), as RawToTracks.yaml.
+# vetoReadout: the readout of the vetoes (IAXO_Vetoes.root, generated from readouts/Vetoes.yaml, see the
+#   README), for the physical channel (side, layer and position, readouts/vetoes.dec) of each signal.
+# The legacy gains of the veto bases (ADC per energy, legacy channelIDToADCtoEnergyFactor) are not applied:
+# the amplitudes are in ADC.
+# Observables as expressions (in a TRestCut or a TRestAnalysisPlot; vetoPeaks times in us from the trigger):
+#   vetoes at the trigger:           Sum(vetoPeaks_PeaksTime > -1 && vetoPeaks_PeaksTime < 3)
+#   legacy veto above threshold:     Any(vetoAna_AmpSgnMaxMethod > 300)
+# The veto cut of the datasets (a veto peak coincident with the trigger): datasets/cuts.yaml.
+# Output: R<run>_<subrun>_VETO_<tag>_<description>_<type>.root (data) or R<run>_VETO_<tag>_IAXO.root
+# (simulation).
+
+parameters:
+  input: "femdaq"
+  vetoReadout: "IAXO_Vetoes.root"
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  run:
+    select: "${PARAM:input}"
+    class: "TRestRun"
+    name: "restRun"
+    runUser: "${ENV:USER}"
+    experimentName: "IAXO"
+    inputFileName: ""
+    entriesSaved: 0
+    cases:
+      femdaq:
+        runDescription: "Test"
+        inputFormat: "Run[runNumber]_[runTag]_[experimentName]_[runType]_[subRunNumber].root"
+        outputFileName: "R[runNumber]_[subRunNumber]_VETO_[runTag]_[runDescription]_[runType].root"
+      feminos:
+        runDescription: "IAXOD1"
+        outputFileName: "R[runNumber]_[subRunNumber]_VETO_[runTag]_[runDescription]_[runType].root"
+      aqs:                             # e.g. R01353_Ar2Iso_Background_57Vetos_Vm_320_Vd_95_Pr_1.4_...-000.aqs
+        inputFormat: "R[runNumber]_[runTag]_[runType]_[runDescription]_Vm_[runInfo.meshVoltage]_Vd_\
+          [runInfo.driftVoltage]_Pr_[runInfo.pressure]_Gain_[runInfo.gain]_Shape_[runInfo.shaping]_Clock_\
+          [runInfo.clock]-[subRunNumber].aqs"
+        outputFileName: "R[runNumber]_[subRunNumber]_VETO_[runTag]_[runDescription]_[runType].root"
+      simulation:
+        inheritInputRun: true
+        inputFormat: "R[runNumber]_VETORAW_[runTag]_[experimentName].root"
+        outputFileName: "R[runNumber]_VETO_[runTag]_[experimentName].root"
+
+  readoutManager:
+    class: "TRestDetectorReadoutManager"
+    readout: "IAXO_D1_Vetoes"
+    readouts:
+      - inputFileName: "${PARAM:vetoReadout}"
+        instanceName: "IAXO_D1_Vetoes"
+        decodingName: "veto_decoding"
+
+  pipeline:
+    class: "TRestEventProcessManager"
+    name: "pipeline"
+    eventsToProcess: 0
+    outputEventStorage: true
+
+    daqToSignal:
+      select: "${PARAM:input}"
+      cases:
+        femdaq:
+          class: "TRestRawFemDAQToSignalProcess"
+          useFeminosDaqRunInfo: true
+          setRunStartEndFromEvents: true
+        feminos:
+          class: "TRestRawFeminosRootToSignalProcess"
+          useFeminosDaqRunInfo: true
+        aqs:
+          class: "TRestRawMultiFEMINOSToSignalProcess"
+        simulation:                    # read as it is: the selection of its channels is the first process
+          class: "TRestRawSignalChannelSelectionProcess"
+          keepChannelRange: [[4612, 4907]]
+    keepVeto:
+      class: "TRestRawSignalChannelSelectionProcess"
+      keepChannelRange: [[4612, 4907]]
+    baseLineCorrection:
+      class: "TRestRawBaseLineCorrectionProcess"
+      smoothingWindow: 75
+    vetoAna:
+      class: "TRestRawSignalAnalysisProcess"
+      baselineRange: [5, 55]
+      baselineOption: "robust"
+      integralRange: [5, 507]
+      pointsThreshold: 1.5
+      signalThreshold: 1.5
+      pointsOverThreshold: 4
+      observables: ["SignalsID", "AmpSgnMaxMethod", "PeakTime", "PointsOverThr"]
+    vetoToSignal:                      # the pulses over the noise of each veto (different gains), in time
+      class: "TRestRawToDetectorSignalProcess"
+      sampling: 200 ns
+      triggerStarts: -40               # us: the time of the first sample, the trigger at the sample 200
+      zeroSuppression: true
+      baselineRange: [5, 55]
+      baselineOption: "robust"
+      integralRange: [55, 507]
+      pointsThreshold: 3
+      signalThreshold: 5
+      pointsOverThreshold: 3
+      readout: "IAXO_D1_Vetoes"
+      keepEmptyEvents: true            # the events without veto pulses too (combined with the Micromegas)
+      observables: ["SignalsID", "SignalsPhysicalID", "SignalsMaxAmplitude"]
+    vetoPeaks:
+      class: "TRestDetectorSignalPeaksFinderProcess"
+      threshold: 20                    # ADC: a minimum (the noise threshold is that of vetoToSignal)
+      distance: 5 us                   # one peak per pulse: the muon pulses have secondary peaks at 3-5 us
+      window: 4 us                     # the coincidence windows of the vetoes
+      halfWindow: 2                    # points of the moving average: the pulses have only their points
+      observables: ["all"]

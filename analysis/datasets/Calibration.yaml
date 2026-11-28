@@ -1,0 +1,65 @@
+# Energy calibration of datasets (TRestDataSetProcessManager) with the energy of the main track of a
+# TRestTrackAnalysisProcess named trackAnalysis (DataSet.yaml). The peaks are fitted in the
+# calibration dataset (generated with REST_GenerateDataSet), in the fiducial region; the same configuration
+# calibrates the calibration and the background datasets:
+#   restManager --c Calibration.yaml --i Dataset_Calibration.root
+#   restManager --c Calibration.yaml --i Dataset_Background.root
+# The outputs (Dataset_Calibration_Calibrated.root, Dataset_Background_Calibrated.root) are named with the
+# tag of inputFormat; [runNumber], [runInfo.key]... would be those of the first run of the input dataset.
+# With referenceFileName "Dataset_Calibration_Calibrated.root" the parameters are read from it (processed by
+# these processes) instead of fitted, e.g. after a refit of the gain map in restRoot (TRestDataSetGainMap).
+# Log odds and BDT of the calibrated datasets: LogOdds.yaml and TMVA.yaml. The calibration by segments of
+# the readout (gain map) is for special runs: GainMap.yaml.
+# calibration: the calibration dataset, e.g. that of the data combined with its vetoes, or the simulated
+# 55Fe for the simulations (their gain is that of the simulation, not of the data):
+#   restManager --c Calibration.yaml --i Dataset_U238Body.root --set calibration=Dataset_Fe55.root
+
+parameters:
+  calibration: "Dataset_Calibration.root"
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  fiducial: {include: "cuts.yaml:fiducial"}
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Calibration.root"  # --i
+    inputFormat: "Dataset_[sample].root"
+    outputFileName: "Dataset_[sample]_Calibrated.root"  # --o
+
+    # Calibration of the whole detector: calib_Energy. With a pattern, e.g. "D_*_Calibration.root", and
+    # referenceSelection: "closest", the calibration dataset closest in time is used; restManager --r
+    # calib=<dataset> forces one
+    calib:
+      class: "TRestDataSetCalibration"
+      referenceFileName: "${PARAM:calibration}"
+      cuts: ["fiducial"]
+      observable: "trackAnalysis_MaxTrackEnergy"
+      nBins: 1024
+      range: [0, 20000]
+      peaks:
+        - {energy: "5.9 keV"}  # the maximum of the spectrum
+        - {energy: "2.9 keV"}
+
+  # Energy spectrum of the output dataset (no inputFileName), one file per run, calibration or background:
+  # EnergySpectrum_<run>_<type>.pdf
+  energyPlots:
+    class: "TRestAnalysisPlot"
+    previewPlot: false
+    canvasSize: [800, 600]
+    canvasDivisions: [1, 1]
+    save: "EnergySpectrum_{run.runNumber}_{run.runType}.pdf"
+    plots:
+      - name: "Spectrum"
+        xLabel: "Energy (keV)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          - name: "All"
+            variables: [{name: "calib_Energy", range: [0, 10], nBins: 100}]
+          - name: "Fiducial (r < 1 cm)"
+            variables: [{name: "calib_Energy", range: [0, 10], nBins: 100}]
+            cuts: ["fiducial"]
+            lineColor: "kRed+1"

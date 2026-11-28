@@ -1,0 +1,378 @@
+<!-- Veto system of IAXO-D1 in the IAXOLab (assembly "VetoSystem"): six sides (Top, Bottom, Right, Left,
+     Back, Front) of three layers of vetoes around the shielding. Placed according to the parameter
+     "vetoAssembly" of setup.gdml (None: no vetoes).
+
+     A veto: a BC408 scintillator (scintillatorVolume-<length>mm, 200 x 50 mm, 1500 or 800 mm long) in a
+     neoprene wrapping, between two cadmium neutron capture layers, with a lucite light guide at its -z end
+     (the PMT is not in the geometry). Physical volumes: vetoSystem<Side>/vetoLayer<Side><layer>/veto<n>/
+     scintillator (wrapping, captureLayerTop, captureLayerBottom, lightGuide); the numbering (side, layer and
+     n) is that of the channels of the vetoes in the data. -->
+
+<define>
+    <constant name="vetoFullThickness"
+              value="vetoThickness+2*vetoWrappingThickness+2*vetoCaptureLayerThickness"/>
+    <constant name="vetoCaptureLayerY"
+              value="vetoThickness/2+vetoWrappingThickness+vetoCaptureLayerThickness/2"/>
+</define>
+
+<solids>
+    <box name="scintillatorWrappingRemoveSideSolid" x="vetoWidth+2*vetoWrappingThickness"
+         y="vetoThickness+2*vetoWrappingThickness" z="1.2*vetoWrappingThickness" lunit="mm"/>
+    <box name="scintillatorSolid-1500mm" x="vetoWidth" y="vetoThickness" z="1500" lunit="mm"/>
+    <box name="captureLayerSolid-1500mm" x="vetoWidth" y="vetoCaptureLayerThickness" z="1500" lunit="mm"/>
+    <box name="scintillatorWrappingBaseSolid-1500mm" x="vetoWidth+2*vetoWrappingThickness"
+         y="vetoThickness+2*vetoWrappingThickness" z="1500+2*vetoWrappingThickness" lunit="mm"/>
+    <subtraction name="scintillatorWrappingFullSolid-1500mm">
+        <first ref="scintillatorWrappingBaseSolid-1500mm"/>
+        <second ref="scintillatorSolid-1500mm"/>
+    </subtraction>
+    <!-- The wrapping is open at the end of the light guide -->
+    <subtraction name="scintillatorWrappingSolid-1500mm">
+        <first ref="scintillatorWrappingFullSolid-1500mm"/>
+        <second ref="scintillatorWrappingRemoveSideSolid"/>
+        <position name="scintillatorWrappingSolid-1500mmPosition" z="-1500/2-vetoWrappingThickness/2"
+                  unit="mm"/>
+    </subtraction>
+    <box name="scintillatorSolid-800mm" x="vetoWidth" y="vetoThickness" z="800" lunit="mm"/>
+    <box name="captureLayerSolid-800mm" x="vetoWidth" y="vetoCaptureLayerThickness" z="800" lunit="mm"/>
+    <box name="scintillatorWrappingBaseSolid-800mm" x="vetoWidth+2*vetoWrappingThickness"
+         y="vetoThickness+2*vetoWrappingThickness" z="800+2*vetoWrappingThickness" lunit="mm"/>
+    <subtraction name="scintillatorWrappingFullSolid-800mm">
+        <first ref="scintillatorWrappingBaseSolid-800mm"/>
+        <second ref="scintillatorSolid-800mm"/>
+    </subtraction>
+    <!-- The wrapping is open at the end of the light guide -->
+    <subtraction name="scintillatorWrappingSolid-800mm">
+        <first ref="scintillatorWrappingFullSolid-800mm"/>
+        <second ref="scintillatorWrappingRemoveSideSolid"/>
+        <position name="scintillatorWrappingSolid-800mmPosition" z="-800/2-vetoWrappingThickness/2"
+                  unit="mm"/>
+    </subtraction>
+    <!-- Light guide: from the end of the scintillator to the PMT -->
+    <trd name="scintillatorLightGuide1Solid" x1="vetoWidth" x2="vetoWidth" y1="vetoThickness+10"
+         y2="vetoThickness" z="vetoLightGuide1Length" lunit="mm"/>
+    <trd name="scintillatorLightGuide2Solid" x1="70" x2="vetoWidth" y1="70" y2="vetoThickness+10"
+         z="vetoLightGuide2Length" lunit="mm"/>
+    <union name="scintillatorLightGuideSolid">
+        <first ref="scintillatorLightGuide1Solid"/>
+        <second ref="scintillatorLightGuide2Solid"/>
+        <position name="scintillatorLightGuideSolidPosition"
+                  z="-vetoLightGuide2Length/2-vetoLightGuide1Length/2" unit="mm"/>
+    </union>
+
+</solids>
+
+<structure>
+    <volume name="scintillatorVolume-1500mm">
+        <materialref ref="BC408"/>
+        <solidref ref="scintillatorSolid-1500mm"/>
+    </volume>
+    <volume name="captureLayerVolume-1500mm">
+        <materialref ref="G4_Cd"/>
+        <solidref ref="captureLayerSolid-1500mm"/>
+    </volume>
+    <volume name="scintillatorWrappingVolume-1500mm">
+        <materialref ref="G4_RUBBER_NEOPRENE"/>
+        <solidref ref="scintillatorWrappingSolid-1500mm"/>
+    </volume>
+    <volume name="scintillatorLightGuideVolume-1500mm">
+        <materialref ref="G4_LUCITE"/>
+        <solidref ref="scintillatorLightGuideSolid"/>
+    </volume>
+
+    <volume name="scintillatorVolume-800mm">
+        <materialref ref="BC408"/>
+        <solidref ref="scintillatorSolid-800mm"/>
+    </volume>
+    <volume name="captureLayerVolume-800mm">
+        <materialref ref="G4_Cd"/>
+        <solidref ref="captureLayerSolid-800mm"/>
+    </volume>
+    <volume name="scintillatorWrappingVolume-800mm">
+        <materialref ref="G4_RUBBER_NEOPRENE"/>
+        <solidref ref="scintillatorWrappingSolid-800mm"/>
+    </volume>
+    <volume name="scintillatorLightGuideVolume-800mm">
+        <materialref ref="G4_LUCITE"/>
+        <solidref ref="scintillatorLightGuideSolid"/>
+    </volume>
+
+    <assembly name="veto-1500mm">
+        <physvol name="scintillator">
+            <volumeref ref="scintillatorVolume-1500mm"/>
+        </physvol>
+        <physvol name="wrapping">
+            <volumeref ref="scintillatorWrappingVolume-1500mm"/>
+        </physvol>
+        <physvol name="captureLayerTop">
+            <volumeref ref="captureLayerVolume-1500mm"/>
+            <position name="veto-1500mmCaptureLayerTopPosition" y="vetoCaptureLayerY" unit="mm"/>
+        </physvol>
+        <physvol name="captureLayerBottom">
+            <volumeref ref="captureLayerVolume-1500mm"/>
+            <position name="veto-1500mmCaptureLayerBottomPosition" y="-vetoCaptureLayerY" unit="mm"/>
+        </physvol>
+        <physvol name="lightGuide">
+            <volumeref ref="scintillatorLightGuideVolume-1500mm"/>
+            <position name="veto-1500mmLightGuidePosition" z="-1500/2-vetoLightGuide1Length/2" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="veto-800mm">
+        <physvol name="scintillator">
+            <volumeref ref="scintillatorVolume-800mm"/>
+        </physvol>
+        <physvol name="wrapping">
+            <volumeref ref="scintillatorWrappingVolume-800mm"/>
+        </physvol>
+        <physvol name="captureLayerTop">
+            <volumeref ref="captureLayerVolume-800mm"/>
+            <position name="veto-800mmCaptureLayerTopPosition" y="vetoCaptureLayerY" unit="mm"/>
+        </physvol>
+        <physvol name="captureLayerBottom">
+            <volumeref ref="captureLayerVolume-800mm"/>
+            <position name="veto-800mmCaptureLayerBottomPosition" y="-vetoCaptureLayerY" unit="mm"/>
+        </physvol>
+        <physvol name="lightGuide">
+            <volumeref ref="scintillatorLightGuideVolume-800mm"/>
+            <position name="veto-800mmLightGuidePosition" z="-800/2-vetoLightGuide1Length/2" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <!-- Layers of n vetoes side by side along x (adjacent vetoes 5 or 10 mm apart): veto<n> is the one at
+         -x, or veto1 in the reversed layers -->
+    <assembly name="vetoLayer4x1500">
+        <physvol name="veto4">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500Veto4Position" x="-310.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto3">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500Veto3Position" x="-103.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto2">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500Veto2Position" x="103.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto1">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500Veto1Position" x="310.5" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoLayer4x1500Reversed">
+        <physvol name="veto1">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500ReversedVeto1Position" x="-310.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto2">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500ReversedVeto2Position" x="-103.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto3">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500ReversedVeto3Position" x="103.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto4">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer4x1500ReversedVeto4Position" x="310.5" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoLayer4x800">
+        <physvol name="veto4">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer4x800Veto4Position" x="-310.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto3">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer4x800Veto3Position" x="-103.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto2">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer4x800Veto2Position" x="103.5" unit="mm"/>
+        </physvol>
+        <physvol name="veto1">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer4x800Veto1Position" x="310.5" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoLayer3x1500">
+        <physvol name="veto3">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer3x1500Veto3Position" x="-212" unit="mm"/>
+        </physvol>
+        <physvol name="veto2">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer3x1500Veto2Position" x="0" unit="mm"/>
+        </physvol>
+        <physvol name="veto1">
+            <volumeref ref="veto-1500mm"/>
+            <position name="vetoLayer3x1500Veto1Position" x="212" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoLayer3x800">
+        <physvol name="veto3">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer3x800Veto3Position" x="-212" unit="mm"/>
+        </physvol>
+        <physvol name="veto2">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer3x800Veto2Position" x="0" unit="mm"/>
+        </physvol>
+        <physvol name="veto1">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer3x800Veto1Position" x="212" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoLayer3x800Reversed">
+        <physvol name="veto1">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer3x800ReversedVeto1Position" x="-212" unit="mm"/>
+        </physvol>
+        <physvol name="veto2">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer3x800ReversedVeto2Position" x="0" unit="mm"/>
+        </physvol>
+        <physvol name="veto3">
+            <volumeref ref="veto-800mm"/>
+            <position name="vetoLayer3x800ReversedVeto3Position" x="212" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <!-- Sides: three layers each (Top and Bottom: one of 800 mm vetoes, displaced towards -z) -->
+    <assembly name="vetoSystemTopAssembly">
+        <physvol name="vetoLayerTop1">
+            <volumeref ref="vetoLayer4x1500"/>
+            <position name="vetoLayerTop1Position" y="20" unit="mm"/>
+            <rotation name="vetoLayerTop1Rotation" y="180" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerTop2">
+            <volumeref ref="vetoLayer4x1500Reversed"/>
+            <position name="vetoLayerTop2Position" y="84" unit="mm"/>
+        </physvol>
+        <physvol name="vetoLayerTop3">
+            <volumeref ref="vetoLayer4x800"/>
+            <position name="vetoLayerTop3Position" y="148" z="-350" unit="mm"/>
+            <rotation name="vetoLayerTop3Rotation" y="180" unit="deg"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoSystemBottomAssembly">
+        <physvol name="vetoLayerBottom1">
+            <volumeref ref="vetoLayer4x800"/>
+            <position name="vetoLayerBottom1Position" y="20" z="-350" unit="mm"/>
+            <rotation name="vetoLayerBottom1Rotation" y="180" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerBottom2">
+            <volumeref ref="vetoLayer4x1500Reversed"/>
+            <position name="vetoLayerBottom2Position" y="-59" unit="mm"/>
+        </physvol>
+        <physvol name="vetoLayerBottom3">
+            <volumeref ref="vetoLayer4x1500"/>
+            <position name="vetoLayerBottom3Position" y="-118" unit="mm"/>
+            <rotation name="vetoLayerBottom3Rotation" y="180" unit="deg"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoSystemRightAssembly">
+        <physvol name="vetoLayerRight1">
+            <volumeref ref="vetoLayer3x1500"/>
+            <rotation name="vetoLayerRight1Rotation" x="180" z="-90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerRight2">
+            <volumeref ref="vetoLayer3x1500"/>
+            <position name="vetoLayerRight2Position" x="-74" unit="mm"/>
+            <rotation name="vetoLayerRight2Rotation" x="180" z="-90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerRight3">
+            <volumeref ref="vetoLayer3x1500"/>
+            <position name="vetoLayerRight3Position" x="-148" unit="mm"/>
+            <rotation name="vetoLayerRight3Rotation" x="180" z="-90" unit="deg"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoSystemLeftAssembly">
+        <physvol name="vetoLayerLeft1">
+            <volumeref ref="vetoLayer3x1500"/>
+            <rotation name="vetoLayerLeft1Rotation" z="90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerLeft2">
+            <volumeref ref="vetoLayer3x1500"/>
+            <position name="vetoLayerLeft2Position" x="74" unit="mm"/>
+            <rotation name="vetoLayerLeft2Rotation" z="90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerLeft3">
+            <volumeref ref="vetoLayer3x1500"/>
+            <position name="vetoLayerLeft3Position" x="148" unit="mm"/>
+            <rotation name="vetoLayerLeft3Rotation" z="90" unit="deg"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoSystemBackAssembly">
+        <physvol name="vetoLayerBack1">
+            <volumeref ref="vetoLayer3x800Reversed"/>
+            <rotation name="vetoLayerBack1Rotation" x="-90" y="-90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerBack2">
+            <volumeref ref="vetoLayer3x800Reversed"/>
+            <position name="vetoLayerBack2Position" z="-74" unit="mm"/>
+            <rotation name="vetoLayerBack2Rotation" x="-90" y="-90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerBack3">
+            <volumeref ref="vetoLayer3x800Reversed"/>
+            <position name="vetoLayerBack3Position" z="-148" unit="mm"/>
+            <rotation name="vetoLayerBack3Rotation" x="-90" y="-90" unit="deg"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="vetoSystemFrontAssembly">
+        <physvol name="vetoLayerFront1">
+            <volumeref ref="vetoLayer3x800"/>
+            <rotation name="vetoLayerFront1Rotation" x="-90" y="90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerFront2">
+            <volumeref ref="vetoLayer3x800"/>
+            <position name="vetoLayerFront2Position" z="74" unit="mm"/>
+            <rotation name="vetoLayerFront2Rotation" x="-90" y="90" unit="deg"/>
+        </physvol>
+        <physvol name="vetoLayerFront3">
+            <volumeref ref="vetoLayer3x800"/>
+            <position name="vetoLayerFront3Position" z="148" unit="mm"/>
+            <rotation name="vetoLayerFront3Rotation" x="-90" y="90" unit="deg"/>
+        </physvol>
+    </assembly>
+
+    <!-- Positions of the sides as built in the IAXOLab, relative to the origin of the veto system (placed in
+         setup.gdml) -->
+    <assembly name="VetoSystem">
+        <physvol name="vetoSystemTop">
+            <volumeref ref="vetoSystemTopAssembly"/>
+            <position name="vetoSystemTopPosition" y="327" z="19.5" unit="mm"/>
+        </physvol>
+        <physvol name="vetoSystemBottom">
+            <volumeref ref="vetoSystemBottomAssembly"/>
+            <position name="vetoSystemBottomPosition" y="-437" z="19.5" unit="mm"/>
+        </physvol>
+        <physvol name="vetoSystemRight">
+            <volumeref ref="vetoSystemRightAssembly"/>
+            <position name="vetoSystemRightPosition" x="-387" z="119.5" unit="mm"/>
+        </physvol>
+        <physvol name="vetoSystemLeft">
+            <volumeref ref="vetoSystemLeftAssembly"/>
+            <position name="vetoSystemLeftPosition" x="387" z="-80.5" unit="mm"/>
+        </physvol>
+        <physvol name="vetoSystemBack">
+            <volumeref ref="vetoSystemBackAssembly"/>
+            <position name="vetoSystemBackPosition" x="-65" z="-692.5" unit="mm"/>
+        </physvol>
+        <physvol name="vetoSystemFront">
+            <volumeref ref="vetoSystemFrontAssembly"/>
+            <position name="vetoSystemFrontPosition" x="65" z="711.5" unit="mm"/>
+        </physvol>
+    </assembly>
+
+</structure>

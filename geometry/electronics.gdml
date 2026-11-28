@@ -1,0 +1,81 @@
+<!-- Front-end electronics beside the pipe (assembly "ElectronicsBox"): four cards and their flat cables, as
+     copper plates (the box around them is not simulated). Each card and cable is its own volume
+     (electronicsCard<n>Volume, flatCable<n>Volume, n = 1 to 4 along x), so that a decay can be generated
+     in one of them. -->
+
+<solids>
+    <box name="electronicsCardSolid" x="electronicsCardX" y="electronicsCardY" z="electronicsCardZ"
+         lunit="mm"/>
+    <box name="flatCableSolid" x="electronicsCableX" y="electronicsCableY" z="electronicsCableZ" lunit="mm"/>
+</solids>
+
+<structure>
+    <volume name="electronicsCard1Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="electronicsCardSolid"/>
+    </volume>
+    <volume name="flatCable1Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="flatCableSolid"/>
+    </volume>
+    <volume name="electronicsCard2Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="electronicsCardSolid"/>
+    </volume>
+    <volume name="flatCable2Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="flatCableSolid"/>
+    </volume>
+    <volume name="electronicsCard3Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="electronicsCardSolid"/>
+    </volume>
+    <volume name="flatCable3Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="flatCableSolid"/>
+    </volume>
+    <volume name="electronicsCard4Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="electronicsCardSolid"/>
+    </volume>
+    <volume name="flatCable4Volume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="flatCableSolid"/>
+    </volume>
+
+    <assembly name="ElectronicsBox">
+        <physvol name="electronicsCard1">
+            <volumeref ref="electronicsCard1Volume"/>
+            <position name="electronicsCard1Position" x="-15" unit="mm"/>
+        </physvol>
+        <physvol name="electronicsCard2">
+            <volumeref ref="electronicsCard2Volume"/>
+            <position name="electronicsCard2Position" x="-5" unit="mm"/>
+        </physvol>
+        <physvol name="electronicsCard3">
+            <volumeref ref="electronicsCard3Volume"/>
+            <position name="electronicsCard3Position" x="5" unit="mm"/>
+        </physvol>
+        <physvol name="electronicsCard4">
+            <volumeref ref="electronicsCard4Volume"/>
+            <position name="electronicsCard4Position" x="15" unit="mm"/>
+        </physvol>
+        <physvol name="flatCable1">
+            <volumeref ref="flatCable1Volume"/>
+            <position name="flatCable1Position" x="-15" z="-electronicsCardZ/2-electronicsCableZ/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="flatCable2">
+            <volumeref ref="flatCable2Volume"/>
+            <position name="flatCable2Position" x="-5" z="-electronicsCardZ/2-electronicsCableZ/2" unit="mm"/>
+        </physvol>
+        <physvol name="flatCable3">
+            <volumeref ref="flatCable3Volume"/>
+            <position name="flatCable3Position" x="5" z="-electronicsCardZ/2-electronicsCableZ/2" unit="mm"/>
+        </physvol>
+        <physvol name="flatCable4">
+            <volumeref ref="flatCable4Volume"/>
+            <position name="flatCable4Position" x="15" z="-electronicsCardZ/2-electronicsCableZ/2" unit="mm"/>
+        </physvol>
+    </assembly>
+</structure>

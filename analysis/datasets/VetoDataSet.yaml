@@ -1,0 +1,38 @@
+# Datasets (TRestDataSet) of the vetoes of IAXO-D1, from the outputs of ../VetoAnalysis.yaml (data or
+# simulation): the observables of each veto signal (vectors) and the number of veto peaks in time
+# windows around the trigger (vetoPeaks*Trigger, vetoPeaksDelayed*), with the TRestRun of each run. They are
+# added to the dataset of the Micromegas of the same runs by Combine.yaml:
+#   restRoot -l -b -q -e 'REST_GenerateDataSet("VetoDataSet.yaml", "dataSet",
+#                        "Dataset_Background_Veto.root", "R*_VETO_*_Background.root")'
+
+dataSet:
+  class: "TRestDataSet"
+  filePattern: "R*_VETO_*.root"  # replaced by the fourth argument of the macro
+  observables: ["vetoAna_*", "vetoToSignal_*", "vetoPeaks_*"]
+  # Observables of the vetoes for the BDT of the data (TMVA.yaml): the number of veto peaks (vetoPeaks of
+  # ../VetoAnalysis.yaml: pulses over the noise of each veto, a detection threshold, times in us from the
+  # trigger) in time windows, independent of the gain of each veto (it differs from veto to veto, and the
+  # noise is not a measure of it):
+  #   - vetoPeaksBefore28to10us, vetoPeaksBefore10to1us: before the trigger (the signals start ~29 us before
+  #     it, after the baseline range): the accidental peaks of the event (flat in time, 0.062 per us in the
+  #     runs 344 and 346), the reference of the delayed ones, and a veto signal followed by a delayed event
+  #     of the Micromegas (e.g. a muon stopped near the detector and the electron of its decay, 2.2 us;
+  #     no excess seen in the runs 344 and 346, of 7 h);
+  #   - vetoPeaksTrigger, -1 to 3 us: at the trigger (the prompt veto signals peak at 0.6 to 2.6 us): a
+  #     muon crosses several vetoes;
+  #   - vetoSaturatedTrigger: those of them saturating the ADC (12 bits, baselines of ~250-300 ADC: the
+  #     saturation at ~3800 ADC over the baseline, 3500 taken), mostly muons in the vetoes of high gain
+  #     (run 346: 52 % of the events; calibration 344: 0.8 %);
+  #   - vetoPeaksDelayed3to10us, vetoPeaksDelayed10to30us, vetoPeaksDelayed30to60us: after the trigger,
+  #     e.g. the capture of a neutron in the cadmium of the vetoes, delayed from the muon or the recoil of
+  #     the trigger (the signals end ~61 us after the trigger).
+  columns:
+    vetoPeaksBefore28to10us: "Sum(vetoPeaks_PeaksTime >= -28 && vetoPeaks_PeaksTime < -10)"
+    vetoPeaksBefore10to1us: "Sum(vetoPeaks_PeaksTime >= -10 && vetoPeaks_PeaksTime < -1)"
+    vetoPeaksTrigger: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3)"
+    vetoSaturatedTrigger: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3 &&
+      vetoPeaks_PeaksAmplitude > 3500)"
+    vetoPeaksDelayed3to10us: "Sum(vetoPeaks_PeaksTime >= 3 && vetoPeaks_PeaksTime < 10)"
+    vetoPeaksDelayed10to30us: "Sum(vetoPeaks_PeaksTime >= 10 && vetoPeaks_PeaksTime < 30)"
+    vetoPeaksDelayed30to60us: "Sum(vetoPeaks_PeaksTime >= 30 && vetoPeaks_PeaksTime < 60)"
+  outputFileName: "Dataset_Veto.root"  # replaced by the third argument of the macro

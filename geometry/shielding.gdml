@@ -1,0 +1,567 @@
+<!-- Lead shielding with a shaft for the chamber (open towards the pipe, +z), lined by a copper box. Three
+     assemblies, placed according to the parameter "shieldingAssembly" of setup.gdml:
+     - Shielding: the lead as one volume (shieldingVolume) and the copper box;
+     - ShieldingLayers: the lead as 20 layers of shieldingLayerThickness around the shaft
+       (shieldingVolumeLayer1, the innermost, to shieldingVolumeLayer20), to find where the background comes
+       from, and the copper box;
+     - ShieldingLayersNoCopperBox: the layers without the copper box.
+     The layers need the lead 200 mm thick on every side: the sizes are those of dimensions.xml. -->
+
+<define>
+    <!-- Centre of the shaft (and of the copper box) and of the layer 1, from the centre of the lead -->
+    <constant name="shieldingShaftZ0" value="shieldingSizeZ/2-shieldingShaftZ/2"/>
+    <constant name="shieldingLayerZ0" value="(shieldingSizeZ-shieldingShaftZ-shieldingLayerThickness)/2"/>
+</define>
+
+<solids>
+    <box name="copperBoxOuterSolid" x="shieldingShaftXY" y="shieldingShaftXY" z="shieldingShaftZ" lunit="mm"/>
+    <box name="copperBoxInnerSolid" x="shieldingShaftXY-2*shieldingCopperThickness"
+         y="shieldingShaftXY-5*shieldingCopperThickness" z="shieldingShaftZ" lunit="mm"/>
+    <subtraction name="copperBoxSolid">
+        <first ref="copperBoxOuterSolid"/>
+        <second ref="copperBoxInnerSolid"/>
+        <position name="copperBoxSolidPosition" z="shieldingCopperThickness" unit="mm"/>
+    </subtraction>
+
+    <box name="leadBoxSolid" x="shieldingSizeXY" y="shieldingSizeXY" z="shieldingSizeZ" lunit="mm"/>
+    <box name="leadBoxShaftSolid" x="shieldingShaftXY" y="shieldingShaftXY" z="shieldingShaftZ" lunit="mm"/>
+    <subtraction name="leadBoxWithShaftSolid">
+        <first ref="leadBoxSolid"/>
+        <second ref="leadBoxShaftSolid"/>
+        <position name="leadBoxWithShaftSolidPosition" z="shieldingShaftZ0" unit="mm"/>
+    </subtraction>
+
+    <!-- Layer i: a box larger than the shaft by i layers (on the back, -z, and on the sides) with the hole of
+         the previous one -->
+    <box name="shieldingLayerBox1" x="shieldingShaftXY+2*shieldingLayerThickness"
+         y="shieldingShaftXY+2*shieldingLayerThickness" z="shieldingShaftZ+1*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole1" x="shieldingShaftXY+0*shieldingLayerThickness"
+         y="shieldingShaftXY+0*shieldingLayerThickness" z="shieldingShaftZ+0*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole1">
+        <first ref="shieldingLayerBox1"/>
+        <second ref="shieldingLayerHole1"/>
+        <position name="shieldingLayerBoxWithHole1Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox2" x="shieldingShaftXY+4*shieldingLayerThickness"
+         y="shieldingShaftXY+4*shieldingLayerThickness" z="shieldingShaftZ+2*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole2" x="shieldingShaftXY+2*shieldingLayerThickness"
+         y="shieldingShaftXY+2*shieldingLayerThickness" z="shieldingShaftZ+1*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole2">
+        <first ref="shieldingLayerBox2"/>
+        <second ref="shieldingLayerHole2"/>
+        <position name="shieldingLayerBoxWithHole2Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox3" x="shieldingShaftXY+6*shieldingLayerThickness"
+         y="shieldingShaftXY+6*shieldingLayerThickness" z="shieldingShaftZ+3*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole3" x="shieldingShaftXY+4*shieldingLayerThickness"
+         y="shieldingShaftXY+4*shieldingLayerThickness" z="shieldingShaftZ+2*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole3">
+        <first ref="shieldingLayerBox3"/>
+        <second ref="shieldingLayerHole3"/>
+        <position name="shieldingLayerBoxWithHole3Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox4" x="shieldingShaftXY+8*shieldingLayerThickness"
+         y="shieldingShaftXY+8*shieldingLayerThickness" z="shieldingShaftZ+4*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole4" x="shieldingShaftXY+6*shieldingLayerThickness"
+         y="shieldingShaftXY+6*shieldingLayerThickness" z="shieldingShaftZ+3*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole4">
+        <first ref="shieldingLayerBox4"/>
+        <second ref="shieldingLayerHole4"/>
+        <position name="shieldingLayerBoxWithHole4Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox5" x="shieldingShaftXY+10*shieldingLayerThickness"
+         y="shieldingShaftXY+10*shieldingLayerThickness" z="shieldingShaftZ+5*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole5" x="shieldingShaftXY+8*shieldingLayerThickness"
+         y="shieldingShaftXY+8*shieldingLayerThickness" z="shieldingShaftZ+4*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole5">
+        <first ref="shieldingLayerBox5"/>
+        <second ref="shieldingLayerHole5"/>
+        <position name="shieldingLayerBoxWithHole5Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox6" x="shieldingShaftXY+12*shieldingLayerThickness"
+         y="shieldingShaftXY+12*shieldingLayerThickness" z="shieldingShaftZ+6*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole6" x="shieldingShaftXY+10*shieldingLayerThickness"
+         y="shieldingShaftXY+10*shieldingLayerThickness" z="shieldingShaftZ+5*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole6">
+        <first ref="shieldingLayerBox6"/>
+        <second ref="shieldingLayerHole6"/>
+        <position name="shieldingLayerBoxWithHole6Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox7" x="shieldingShaftXY+14*shieldingLayerThickness"
+         y="shieldingShaftXY+14*shieldingLayerThickness" z="shieldingShaftZ+7*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole7" x="shieldingShaftXY+12*shieldingLayerThickness"
+         y="shieldingShaftXY+12*shieldingLayerThickness" z="shieldingShaftZ+6*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole7">
+        <first ref="shieldingLayerBox7"/>
+        <second ref="shieldingLayerHole7"/>
+        <position name="shieldingLayerBoxWithHole7Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox8" x="shieldingShaftXY+16*shieldingLayerThickness"
+         y="shieldingShaftXY+16*shieldingLayerThickness" z="shieldingShaftZ+8*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole8" x="shieldingShaftXY+14*shieldingLayerThickness"
+         y="shieldingShaftXY+14*shieldingLayerThickness" z="shieldingShaftZ+7*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole8">
+        <first ref="shieldingLayerBox8"/>
+        <second ref="shieldingLayerHole8"/>
+        <position name="shieldingLayerBoxWithHole8Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox9" x="shieldingShaftXY+18*shieldingLayerThickness"
+         y="shieldingShaftXY+18*shieldingLayerThickness" z="shieldingShaftZ+9*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole9" x="shieldingShaftXY+16*shieldingLayerThickness"
+         y="shieldingShaftXY+16*shieldingLayerThickness" z="shieldingShaftZ+8*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole9">
+        <first ref="shieldingLayerBox9"/>
+        <second ref="shieldingLayerHole9"/>
+        <position name="shieldingLayerBoxWithHole9Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox10" x="shieldingShaftXY+20*shieldingLayerThickness"
+         y="shieldingShaftXY+20*shieldingLayerThickness" z="shieldingShaftZ+10*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole10" x="shieldingShaftXY+18*shieldingLayerThickness"
+         y="shieldingShaftXY+18*shieldingLayerThickness" z="shieldingShaftZ+9*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole10">
+        <first ref="shieldingLayerBox10"/>
+        <second ref="shieldingLayerHole10"/>
+        <position name="shieldingLayerBoxWithHole10Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox11" x="shieldingShaftXY+22*shieldingLayerThickness"
+         y="shieldingShaftXY+22*shieldingLayerThickness" z="shieldingShaftZ+11*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole11" x="shieldingShaftXY+20*shieldingLayerThickness"
+         y="shieldingShaftXY+20*shieldingLayerThickness" z="shieldingShaftZ+10*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole11">
+        <first ref="shieldingLayerBox11"/>
+        <second ref="shieldingLayerHole11"/>
+        <position name="shieldingLayerBoxWithHole11Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox12" x="shieldingShaftXY+24*shieldingLayerThickness"
+         y="shieldingShaftXY+24*shieldingLayerThickness" z="shieldingShaftZ+12*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole12" x="shieldingShaftXY+22*shieldingLayerThickness"
+         y="shieldingShaftXY+22*shieldingLayerThickness" z="shieldingShaftZ+11*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole12">
+        <first ref="shieldingLayerBox12"/>
+        <second ref="shieldingLayerHole12"/>
+        <position name="shieldingLayerBoxWithHole12Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox13" x="shieldingShaftXY+26*shieldingLayerThickness"
+         y="shieldingShaftXY+26*shieldingLayerThickness" z="shieldingShaftZ+13*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole13" x="shieldingShaftXY+24*shieldingLayerThickness"
+         y="shieldingShaftXY+24*shieldingLayerThickness" z="shieldingShaftZ+12*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole13">
+        <first ref="shieldingLayerBox13"/>
+        <second ref="shieldingLayerHole13"/>
+        <position name="shieldingLayerBoxWithHole13Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox14" x="shieldingShaftXY+28*shieldingLayerThickness"
+         y="shieldingShaftXY+28*shieldingLayerThickness" z="shieldingShaftZ+14*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole14" x="shieldingShaftXY+26*shieldingLayerThickness"
+         y="shieldingShaftXY+26*shieldingLayerThickness" z="shieldingShaftZ+13*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole14">
+        <first ref="shieldingLayerBox14"/>
+        <second ref="shieldingLayerHole14"/>
+        <position name="shieldingLayerBoxWithHole14Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox15" x="shieldingShaftXY+30*shieldingLayerThickness"
+         y="shieldingShaftXY+30*shieldingLayerThickness" z="shieldingShaftZ+15*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole15" x="shieldingShaftXY+28*shieldingLayerThickness"
+         y="shieldingShaftXY+28*shieldingLayerThickness" z="shieldingShaftZ+14*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole15">
+        <first ref="shieldingLayerBox15"/>
+        <second ref="shieldingLayerHole15"/>
+        <position name="shieldingLayerBoxWithHole15Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox16" x="shieldingShaftXY+32*shieldingLayerThickness"
+         y="shieldingShaftXY+32*shieldingLayerThickness" z="shieldingShaftZ+16*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole16" x="shieldingShaftXY+30*shieldingLayerThickness"
+         y="shieldingShaftXY+30*shieldingLayerThickness" z="shieldingShaftZ+15*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole16">
+        <first ref="shieldingLayerBox16"/>
+        <second ref="shieldingLayerHole16"/>
+        <position name="shieldingLayerBoxWithHole16Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox17" x="shieldingShaftXY+34*shieldingLayerThickness"
+         y="shieldingShaftXY+34*shieldingLayerThickness" z="shieldingShaftZ+17*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole17" x="shieldingShaftXY+32*shieldingLayerThickness"
+         y="shieldingShaftXY+32*shieldingLayerThickness" z="shieldingShaftZ+16*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole17">
+        <first ref="shieldingLayerBox17"/>
+        <second ref="shieldingLayerHole17"/>
+        <position name="shieldingLayerBoxWithHole17Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox18" x="shieldingShaftXY+36*shieldingLayerThickness"
+         y="shieldingShaftXY+36*shieldingLayerThickness" z="shieldingShaftZ+18*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole18" x="shieldingShaftXY+34*shieldingLayerThickness"
+         y="shieldingShaftXY+34*shieldingLayerThickness" z="shieldingShaftZ+17*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole18">
+        <first ref="shieldingLayerBox18"/>
+        <second ref="shieldingLayerHole18"/>
+        <position name="shieldingLayerBoxWithHole18Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox19" x="shieldingShaftXY+38*shieldingLayerThickness"
+         y="shieldingShaftXY+38*shieldingLayerThickness" z="shieldingShaftZ+19*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole19" x="shieldingShaftXY+36*shieldingLayerThickness"
+         y="shieldingShaftXY+36*shieldingLayerThickness" z="shieldingShaftZ+18*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole19">
+        <first ref="shieldingLayerBox19"/>
+        <second ref="shieldingLayerHole19"/>
+        <position name="shieldingLayerBoxWithHole19Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+    <box name="shieldingLayerBox20" x="shieldingShaftXY+40*shieldingLayerThickness"
+         y="shieldingShaftXY+40*shieldingLayerThickness" z="shieldingShaftZ+20*shieldingLayerThickness"
+         lunit="mm"/>
+    <box name="shieldingLayerHole20" x="shieldingShaftXY+38*shieldingLayerThickness"
+         y="shieldingShaftXY+38*shieldingLayerThickness" z="shieldingShaftZ+19*shieldingLayerThickness"
+         lunit="mm"/>
+    <subtraction name="shieldingLayerBoxWithHole20">
+        <first ref="shieldingLayerBox20"/>
+        <second ref="shieldingLayerHole20"/>
+        <position name="shieldingLayerBoxWithHole20Position" z="shieldingLayerThickness/2" unit="mm"/>
+    </subtraction>
+</solids>
+
+<structure>
+    <volume name="copperBoxVolume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="copperBoxSolid"/>
+    </volume>
+    <volume name="shieldingVolume">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="leadBoxWithShaftSolid"/>
+    </volume>
+    <volume name="shieldingVolumeLayer1">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole1"/>
+    </volume>
+    <volume name="shieldingVolumeLayer2">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole2"/>
+    </volume>
+    <volume name="shieldingVolumeLayer3">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole3"/>
+    </volume>
+    <volume name="shieldingVolumeLayer4">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole4"/>
+    </volume>
+    <volume name="shieldingVolumeLayer5">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole5"/>
+    </volume>
+    <volume name="shieldingVolumeLayer6">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole6"/>
+    </volume>
+    <volume name="shieldingVolumeLayer7">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole7"/>
+    </volume>
+    <volume name="shieldingVolumeLayer8">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole8"/>
+    </volume>
+    <volume name="shieldingVolumeLayer9">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole9"/>
+    </volume>
+    <volume name="shieldingVolumeLayer10">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole10"/>
+    </volume>
+    <volume name="shieldingVolumeLayer11">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole11"/>
+    </volume>
+    <volume name="shieldingVolumeLayer12">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole12"/>
+    </volume>
+    <volume name="shieldingVolumeLayer13">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole13"/>
+    </volume>
+    <volume name="shieldingVolumeLayer14">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole14"/>
+    </volume>
+    <volume name="shieldingVolumeLayer15">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole15"/>
+    </volume>
+    <volume name="shieldingVolumeLayer16">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole16"/>
+    </volume>
+    <volume name="shieldingVolumeLayer17">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole17"/>
+    </volume>
+    <volume name="shieldingVolumeLayer18">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole18"/>
+    </volume>
+    <volume name="shieldingVolumeLayer19">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole19"/>
+    </volume>
+    <volume name="shieldingVolumeLayer20">
+        <materialref ref="G4_Pb"/>
+        <solidref ref="shieldingLayerBoxWithHole20"/>
+    </volume>
+
+    <assembly name="Shielding">
+        <physvol name="shieldingLead">
+            <volumeref ref="shieldingVolume"/>
+        </physvol>
+        <physvol name="copperBox">
+            <volumeref ref="copperBoxVolume"/>
+            <position name="copperBoxPosition" z="shieldingShaftZ0" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="ShieldingLayers">
+        <physvol name="copperBox">
+            <volumeref ref="copperBoxVolume"/>
+            <position name="ShieldingLayersCopperBoxPosition" z="shieldingShaftZ0" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer1">
+            <volumeref ref="shieldingVolumeLayer1"/>
+            <position name="ShieldingLayersLayer1Position" z="shieldingLayerZ0-0*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer2">
+            <volumeref ref="shieldingVolumeLayer2"/>
+            <position name="ShieldingLayersLayer2Position" z="shieldingLayerZ0-1*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer3">
+            <volumeref ref="shieldingVolumeLayer3"/>
+            <position name="ShieldingLayersLayer3Position" z="shieldingLayerZ0-2*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer4">
+            <volumeref ref="shieldingVolumeLayer4"/>
+            <position name="ShieldingLayersLayer4Position" z="shieldingLayerZ0-3*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer5">
+            <volumeref ref="shieldingVolumeLayer5"/>
+            <position name="ShieldingLayersLayer5Position" z="shieldingLayerZ0-4*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer6">
+            <volumeref ref="shieldingVolumeLayer6"/>
+            <position name="ShieldingLayersLayer6Position" z="shieldingLayerZ0-5*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer7">
+            <volumeref ref="shieldingVolumeLayer7"/>
+            <position name="ShieldingLayersLayer7Position" z="shieldingLayerZ0-6*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer8">
+            <volumeref ref="shieldingVolumeLayer8"/>
+            <position name="ShieldingLayersLayer8Position" z="shieldingLayerZ0-7*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer9">
+            <volumeref ref="shieldingVolumeLayer9"/>
+            <position name="ShieldingLayersLayer9Position" z="shieldingLayerZ0-8*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer10">
+            <volumeref ref="shieldingVolumeLayer10"/>
+            <position name="ShieldingLayersLayer10Position" z="shieldingLayerZ0-9*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer11">
+            <volumeref ref="shieldingVolumeLayer11"/>
+            <position name="ShieldingLayersLayer11Position" z="shieldingLayerZ0-10*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer12">
+            <volumeref ref="shieldingVolumeLayer12"/>
+            <position name="ShieldingLayersLayer12Position" z="shieldingLayerZ0-11*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer13">
+            <volumeref ref="shieldingVolumeLayer13"/>
+            <position name="ShieldingLayersLayer13Position" z="shieldingLayerZ0-12*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer14">
+            <volumeref ref="shieldingVolumeLayer14"/>
+            <position name="ShieldingLayersLayer14Position" z="shieldingLayerZ0-13*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer15">
+            <volumeref ref="shieldingVolumeLayer15"/>
+            <position name="ShieldingLayersLayer15Position" z="shieldingLayerZ0-14*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer16">
+            <volumeref ref="shieldingVolumeLayer16"/>
+            <position name="ShieldingLayersLayer16Position" z="shieldingLayerZ0-15*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer17">
+            <volumeref ref="shieldingVolumeLayer17"/>
+            <position name="ShieldingLayersLayer17Position" z="shieldingLayerZ0-16*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer18">
+            <volumeref ref="shieldingVolumeLayer18"/>
+            <position name="ShieldingLayersLayer18Position" z="shieldingLayerZ0-17*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer19">
+            <volumeref ref="shieldingVolumeLayer19"/>
+            <position name="ShieldingLayersLayer19Position" z="shieldingLayerZ0-18*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer20">
+            <volumeref ref="shieldingVolumeLayer20"/>
+            <position name="ShieldingLayersLayer20Position" z="shieldingLayerZ0-19*shieldingLayerThickness/2"
+                      unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="ShieldingLayersNoCopperBox">
+        <physvol name="shieldingLayer1">
+            <volumeref ref="shieldingVolumeLayer1"/>
+            <position name="ShieldingLayersNoCopperBoxLayer1Position"
+                      z="shieldingLayerZ0-0*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer2">
+            <volumeref ref="shieldingVolumeLayer2"/>
+            <position name="ShieldingLayersNoCopperBoxLayer2Position"
+                      z="shieldingLayerZ0-1*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer3">
+            <volumeref ref="shieldingVolumeLayer3"/>
+            <position name="ShieldingLayersNoCopperBoxLayer3Position"
+                      z="shieldingLayerZ0-2*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer4">
+            <volumeref ref="shieldingVolumeLayer4"/>
+            <position name="ShieldingLayersNoCopperBoxLayer4Position"
+                      z="shieldingLayerZ0-3*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer5">
+            <volumeref ref="shieldingVolumeLayer5"/>
+            <position name="ShieldingLayersNoCopperBoxLayer5Position"
+                      z="shieldingLayerZ0-4*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer6">
+            <volumeref ref="shieldingVolumeLayer6"/>
+            <position name="ShieldingLayersNoCopperBoxLayer6Position"
+                      z="shieldingLayerZ0-5*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer7">
+            <volumeref ref="shieldingVolumeLayer7"/>
+            <position name="ShieldingLayersNoCopperBoxLayer7Position"
+                      z="shieldingLayerZ0-6*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer8">
+            <volumeref ref="shieldingVolumeLayer8"/>
+            <position name="ShieldingLayersNoCopperBoxLayer8Position"
+                      z="shieldingLayerZ0-7*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer9">
+            <volumeref ref="shieldingVolumeLayer9"/>
+            <position name="ShieldingLayersNoCopperBoxLayer9Position"
+                      z="shieldingLayerZ0-8*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer10">
+            <volumeref ref="shieldingVolumeLayer10"/>
+            <position name="ShieldingLayersNoCopperBoxLayer10Position"
+                      z="shieldingLayerZ0-9*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer11">
+            <volumeref ref="shieldingVolumeLayer11"/>
+            <position name="ShieldingLayersNoCopperBoxLayer11Position"
+                      z="shieldingLayerZ0-10*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer12">
+            <volumeref ref="shieldingVolumeLayer12"/>
+            <position name="ShieldingLayersNoCopperBoxLayer12Position"
+                      z="shieldingLayerZ0-11*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer13">
+            <volumeref ref="shieldingVolumeLayer13"/>
+            <position name="ShieldingLayersNoCopperBoxLayer13Position"
+                      z="shieldingLayerZ0-12*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer14">
+            <volumeref ref="shieldingVolumeLayer14"/>
+            <position name="ShieldingLayersNoCopperBoxLayer14Position"
+                      z="shieldingLayerZ0-13*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer15">
+            <volumeref ref="shieldingVolumeLayer15"/>
+            <position name="ShieldingLayersNoCopperBoxLayer15Position"
+                      z="shieldingLayerZ0-14*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer16">
+            <volumeref ref="shieldingVolumeLayer16"/>
+            <position name="ShieldingLayersNoCopperBoxLayer16Position"
+                      z="shieldingLayerZ0-15*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer17">
+            <volumeref ref="shieldingVolumeLayer17"/>
+            <position name="ShieldingLayersNoCopperBoxLayer17Position"
+                      z="shieldingLayerZ0-16*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer18">
+            <volumeref ref="shieldingVolumeLayer18"/>
+            <position name="ShieldingLayersNoCopperBoxLayer18Position"
+                      z="shieldingLayerZ0-17*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer19">
+            <volumeref ref="shieldingVolumeLayer19"/>
+            <position name="ShieldingLayersNoCopperBoxLayer19Position"
+                      z="shieldingLayerZ0-18*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+        <physvol name="shieldingLayer20">
+            <volumeref ref="shieldingVolumeLayer20"/>
+            <position name="ShieldingLayersNoCopperBoxLayer20Position"
+                      z="shieldingLayerZ0-19*shieldingLayerThickness/2" unit="mm"/>
+        </physvol>
+    </assembly>
+</structure>

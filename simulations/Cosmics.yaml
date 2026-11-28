@@ -1,0 +1,126 @@
+# Cosmic rays on IAXO-D1 (legacy iaxo-simulations montecarlo/background/cosmics, cry and hensa), with one of
+# two generators (`generator`):
+#   cry (default): the showers of CRY, called by restG4 (built with CRY) during the simulation, all their
+#     particles in an event (e.g. a muon with its electrons, or several neutrons), at sea level at the
+#     latitude of Zaragoza; only the particles crossing the world are simulated. cryParticles: all, or one
+#     kind of the TRestGeant4CRY (muons, neutrons, protons, gammas, electrons, pions, kaons):
+#       restG4 Cosmics.yaml                                         (all the particles of the showers)
+#       restG4 Cosmics.yaml --set cryParticles=muons -e 1000
+#   cosmic: the neutrons measured by HENSA, one per event, from the cosmic generator (a disk around the
+#     setup facing the direction of the neutron), with their energy and zenith angle from the histogram
+#     neutron_energy_zenith of `spectrum`, a file of cosmics/ (without .root):
+#     hensa_cosmics_<indoor|outdoor>_<1gev|10gev>_<sincos2|cryangle>: the energy spectra measured by HENSA
+#     in the IAXOLab (indoor) and outside (outdoor), unfolded to 1 or 10 GeV, with the zenith angle
+#     sin(theta) cos^2(theta) (sincos2, the preferred one) or that of the neutrons of CRY (cryangle);
+#     1 MeV to 100 GeV as the legacy simulations:
+#       restG4 Cosmics.yaml --set generator=cosmic --set spectrum=hensa_cosmics_outdoor_10gev_sincos2
+#     The histograms have the flux of each bin through a horizontal surface, the units in the title of
+#     their z axis (read by restG4: without it the exposure is not computed; cosmics/SetFluxUnits.C sets
+#     "Counts / s / cm2" in the legacy files, which have none). The spectra of CRY of the legacy (cry.root)
+#     are not used: CRY is called by restG4.
+# The exposure, the real time simulated (TRestGeant4Metadata::GetEquivalentExposureTime; not the computing
+# time), is, for cry, the time simulated by CRY and, for cosmic, the number of events divided by the flux of
+# the histogram in its energy range and by the surface of the generator disk. CosmicRates.C gives the rate
+# of the events stored of each file:
+#   restRoot -l -b -q -e '.x IAXO/simulations/CosmicRates.C("Run00001_*_IAXO.root")'
+# The geometry parameters (geometry/setup.gdml): by default the whole setup, with the vetoes.
+# sensitive: gas (events with energy in the gas above the readout), vetoes (in a scintillator of the
+#   vetoes, as the legacy cry/muons/simulation_no_tpc.rml) or all (in either).
+# Output: Run<runNumber>_cryShowers_<cryParticles>_IAXO.root (cry) or Run<runNumber>_<spectrum>_IAXO.root
+# (cosmic).
+
+parameters:
+  generator: "cry"
+  cryParticles: "all"
+  spectrum: "hensa_cosmics_indoor_10gev_sincos2"
+  sensitive: "gas"
+  # Geometry (geometry/setup.gdml)
+  gas: "Argon2%Isobutane1.4bar"
+  chamberAssembly: "Chamber"
+  pipeAssembly: "DetectorPipe"
+  electronicsAssembly: "ElectronicsBox"
+  shieldingAssembly: "Shielding"
+  vetoAssembly: "VetoSystem"
+
+g4Manager:
+  class: "TRestGeant4Manager"
+
+  run:
+    class: "TRestRun"
+    mainDataPath: ""
+    verbose: "info"
+    experimentName: "IAXO"
+    runType: "simulation"
+    runNumber: "1"
+    runTag:
+      select: "${PARAM:generator}"
+      cases: {cry: "cryShowers_${PARAM:cryParticles}", cosmic: "${PARAM:spectrum}"}
+    outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
+    runDescription: ""
+    runUser: "${ENV:USER}"
+
+  geant4Metadata:
+    class: "TRestGeant4Metadata"
+    gdmlFilename: "../geometry/setup.gdml"
+    nRequestedEntries: 1000            # events with energy in the sensitive volumes (-e)
+    saveAllEvents: false
+    storeHadronicTargetInfo: true
+    fullChain: true
+    removeUnwantedTracks: true
+    removeUnwantedTracksKeepZeroEnergyTracks: true
+    activateAllVolumes: true
+
+    activeVolumes:
+      select: "${PARAM:sensitive}"
+      cases:
+        gas:
+          - {name: "gasVolumeAboveReadout", maxStep: 0.05 mm, sensitive: true}
+          - {name: "scintillatorVolume", maxStep: 0.5 mm}
+          - {name: "captureLayerVolume", maxStep: 0.05 mm}
+          - {name: "shieldingVolume", maxStep: 5 mm}
+        vetoes:
+          - {name: "gasVolumeAboveReadout", maxStep: 0.05 mm}
+          - {name: "scintillatorVolume", maxStep: 0.5 mm, sensitive: true}
+          - {name: "captureLayerVolume", maxStep: 0.05 mm}
+          - {name: "shieldingVolume", maxStep: 5 mm}
+        all:
+          - {name: "gasVolumeAboveReadout", maxStep: 0.05 mm, sensitive: true}
+          - {name: "scintillatorVolume", maxStep: 0.5 mm, sensitive: true}
+          - {name: "captureLayerVolume", maxStep: 0.05 mm}
+          - {name: "shieldingVolume", maxStep: 5 mm}
+
+    generator:
+      select: "${PARAM:generator}"
+      cases:
+        cosmic:
+          type: "cosmic"
+          source:
+            energy:
+              type: "cosmic"
+              filename: "cosmics/${PARAM:spectrum}.root"
+              nameInFile: "neutron"
+              range: [1 MeV, 100 GeV]
+            angular:
+              type: "cosmic"
+              direction: [0, -1, 0]    # downwards (+y is up)
+        cry:
+          type: "cry"
+          position: [0, 1 m, 0]        # the CRY square above the world (its top at y = worldSizeY / 2)
+          verticalAxis: [0, 1, 0]      # +y is up: the showers go down along -y
+
+  # The options of CRY (only used by the cry generator)
+  cry:
+    class: "TRestGeant4CRY"
+    particles:
+      select: "${PARAM:cryParticles}"
+      cases:
+        all: ["muons", "neutrons", "protons", "gammas", "electrons", "pions", "kaons"]
+        default: ["${PARAM:cryParticles}"]
+    latitude: 41.65                  # Zaragoza
+    altitude: 0                      # sea level (CRY tables: 0, 2100 m or 11300 m)
+    date: "7-1-2012"
+    subBoxLength: 20 m               # larger than the world: CRY samples the showers in this square, the
+                                     # particles crossing the world are simulated
+
+  physicsG4:
+    include: "physics.yaml:neutrons"

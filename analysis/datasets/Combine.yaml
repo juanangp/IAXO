@@ -1,0 +1,29 @@
+# Combination (TRestDataSetCombine) of the datasets of the Micromegas (DataSet.yaml, or a dataset processed
+# by the chain) and of the vetoes (VetoDataSet.yaml) of the same runs, processed apart (RawToTracks.yaml and
+# VetoAnalysis.yaml): the veto observables are added to the dataset of the Micromegas, matched by run,
+# eventID and subEventID:
+#   restManager --c Combine.yaml --i Dataset_Background.root --set vetoDataSet=Dataset_Background_Veto.root
+# (output Dataset_Background-Vetoes.root: a tag of inputFormat has no "_", so the next steps of the chain,
+# e.g. Calibration.yaml, take it as the sample Background-Vetoes). Combined before the calibration (the
+# steps after it name their output after the tag of their input). The events of the Micromegas
+# without veto signal are kept with vetoCombine_matched 0 and the veto columns NaN/0; the veto events
+# without Micromegas event are dropped. keepUnmatched: false keeps only the events with both.
+
+parameters:
+  vetoDataSet: "Dataset_Background_Veto.root"
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Background.root"  # --i
+    inputFormat: "Dataset_[sample].root"
+    outputFileName: "Dataset_[sample]-Vetoes.root"  # --o
+
+    vetoCombine:
+      class: "TRestDataSetCombine"
+      combineFileName: "${PARAM:vetoDataSet}"
+      observables: ["vetoAna_*", "vetoToSignal_*", "vetoPeaks*", "vetoSaturatedTrigger"]
+      keepUnmatched: true

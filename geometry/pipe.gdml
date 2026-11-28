@@ -1,0 +1,140 @@
+<!-- Copper pipe from the cathode to the telescope flange (+z), with its vacuum inside. Two assemblies, placed
+     according to the parameter "pipeAssembly" of setup.gdml: DetectorPipe (open towards the telescope) and
+     DetectorPipeClosed (with a copper cap after the telescope flange). The origin is the centre of the
+     chamber flange. -->
+
+<define>
+    <!-- Centres of the parts of the pipe along z, from the centre of the chamber flange (outside) and from
+         the centre of the first inside section (inside) -->
+    <constant name="pipeSection1Z" value="pipeChamberFlangeThickness/2+pipeSection1Length/2"/>
+    <constant name="pipeSection2Z" value="pipeSection1Z+pipeSection1Length/2+pipeSection2Length/2"/>
+    <constant name="pipeTelescopeFlangeZ"
+              value="pipeSection2Z+pipeSection2Length/2+pipeTelescopeFlangeThickness/2"/>
+    <constant name="pipeInsideCone1Z" value="pipeInsideSection1Length/2+pipeInsideCone1Length/2"/>
+    <constant name="pipeInsideSection2Z"
+              value="pipeInsideCone1Z+pipeInsideCone1Length/2+pipeInsideSection2Length/2"/>
+    <constant name="pipeInsideCone2Z"
+              value="pipeInsideSection2Z+pipeInsideSection2Length/2+pipeInsideCone2Length/2"/>
+    <constant name="pipeInsideSection3Z"
+              value="pipeInsideCone2Z+pipeInsideCone2Length/2+pipeInsideSection3Length/2"/>
+    <constant name="pipeInsideCone3Z"
+              value="pipeInsideSection3Z+pipeInsideSection3Length/2+pipeInsideCone3Length/2"/>
+    <!-- Centre of the first inside section from the centre of the chamber flange -->
+    <constant name="pipeFillingZ" value="pipeInsideSection1Length/2-pipeChamberFlangeThickness/2"/>
+</define>
+
+<solids>
+    <!-- Outside: chamber flange, two sections and the telescope flange -->
+    <tube name="detectorPipeChamberFlangeSolid" rmin="0" rmax="pipeChamberFlangeRadius"
+          z="pipeChamberFlangeThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="detectorPipeTelescopeFlangeSolid" rmin="0" rmax="pipeTelescopeFlangeRadius"
+          z="pipeTelescopeFlangeThickness" startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="detectorPipeSection1of2Solid" rmin="0" rmax="pipeOuterRadius1" z="pipeSection1Length"
+          startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="detectorPipeSection2of2Solid" rmin="0" rmax="pipeOuterRadius2" z="pipeSection2Length"
+          startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <union name="detectorPipeAux1">
+        <first ref="detectorPipeChamberFlangeSolid"/>
+        <second ref="detectorPipeSection1of2Solid"/>
+        <position name="detectorPipeAux1Position" z="pipeSection1Z" unit="mm"/>
+    </union>
+    <union name="detectorPipeAux2">
+        <first ref="detectorPipeAux1"/>
+        <second ref="detectorPipeSection2of2Solid"/>
+        <position name="detectorPipeAux2Position" z="pipeSection2Z" unit="mm"/>
+    </union>
+    <union name="detectorPipeNotEmpty">
+        <first ref="detectorPipeAux2"/>
+        <second ref="detectorPipeTelescopeFlangeSolid"/>
+        <position name="detectorPipeNotEmptyPosition" z="pipeTelescopeFlangeZ" unit="mm"/>
+    </union>
+
+    <!-- Inside: three sections joined by cones, the last one opening to the telescope -->
+    <tube name="detectorPipeInside1of3Solid" rmin="0" rmax="pipeInsideRadius1" z="pipeInsideSection1Length"
+          startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="detectorPipeInside2of3Solid" rmin="0" rmax="pipeInsideRadius2" z="pipeInsideSection2Length"
+          startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <tube name="detectorPipeInside3of3Solid" rmin="0" rmax="pipeInsideRadius3" z="pipeInsideSection3Length"
+          startphi="0" deltaphi="360" aunit="deg" lunit="mm"/>
+    <cone name="detectorPipeInsideCone1of3Solid" rmin1="0" rmax1="pipeInsideRadius1" rmin2="0"
+          rmax2="pipeInsideRadius2" z="pipeInsideCone1Length" startphi="0" deltaphi="360" aunit="deg"
+          lunit="mm"/>
+    <cone name="detectorPipeInsideCone2of3Solid" rmin1="0" rmax1="pipeInsideRadius2" rmin2="0"
+          rmax2="pipeInsideRadius3" z="pipeInsideCone2Length" startphi="0" deltaphi="360" aunit="deg"
+          lunit="mm"/>
+    <cone name="detectorPipeInsideCone3of3Solid" rmin1="0" rmax1="pipeInsideRadius3" rmin2="0"
+          rmax2="pipeInsideRadiusTelescope" z="pipeInsideCone3Length" startphi="0" deltaphi="360" aunit="deg"
+          lunit="mm"/>
+    <union name="detectorPipeInsideAux1">
+        <first ref="detectorPipeInside1of3Solid"/>
+        <second ref="detectorPipeInsideCone1of3Solid"/>
+        <position name="detectorPipeInsideAux1Position" z="pipeInsideCone1Z" unit="mm"/>
+    </union>
+    <union name="detectorPipeInsideAux2">
+        <first ref="detectorPipeInsideAux1"/>
+        <second ref="detectorPipeInside2of3Solid"/>
+        <position name="detectorPipeInsideAux2Position" z="pipeInsideSection2Z" unit="mm"/>
+    </union>
+    <union name="detectorPipeInsideAux3">
+        <first ref="detectorPipeInsideAux2"/>
+        <second ref="detectorPipeInsideCone2of3Solid"/>
+        <position name="detectorPipeInsideAux3Position" z="pipeInsideCone2Z" unit="mm"/>
+    </union>
+    <union name="detectorPipeInsideAux4">
+        <first ref="detectorPipeInsideAux3"/>
+        <second ref="detectorPipeInside3of3Solid"/>
+        <position name="detectorPipeInsideAux4Position" z="pipeInsideSection3Z" unit="mm"/>
+    </union>
+    <union name="detectorPipeInside">
+        <first ref="detectorPipeInsideAux4"/>
+        <second ref="detectorPipeInsideCone3of3Solid"/>
+        <position name="detectorPipeInsidePosition" z="pipeInsideCone3Z" unit="mm"/>
+    </union>
+    <subtraction name="detectorPipeSolid">
+        <first ref="detectorPipeNotEmpty"/>
+        <second ref="detectorPipeInside"/>
+        <position name="detectorPipeSolidPosition" z="pipeFillingZ" unit="mm"/>
+    </subtraction>
+
+    <tube name="detectorPipeCapSolid" rmin="0" rmax="pipeCapRadius" z="pipeCapThickness" startphi="0"
+          deltaphi="360" aunit="deg" lunit="mm"/>
+</solids>
+
+<structure>
+    <volume name="detectorPipeVolume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="detectorPipeSolid"/>
+    </volume>
+    <volume name="detectorPipeFillingVolume">
+        <materialref ref="G4_Galactic"/>
+        <solidref ref="detectorPipeInside"/>
+    </volume>
+    <volume name="detectorPipeCapVolume">
+        <materialref ref="G4_Cu"/>
+        <solidref ref="detectorPipeCapSolid"/>
+    </volume>
+
+    <assembly name="DetectorPipe">
+        <physvol name="detectorPipe">
+            <volumeref ref="detectorPipeVolume"/>
+        </physvol>
+        <physvol name="detectorPipeFilling">
+            <volumeref ref="detectorPipeFillingVolume"/>
+            <position name="detectorPipeFillingPosition" z="pipeFillingZ" unit="mm"/>
+        </physvol>
+    </assembly>
+
+    <assembly name="DetectorPipeClosed">
+        <physvol name="detectorPipe">
+            <volumeref ref="detectorPipeVolume"/>
+        </physvol>
+        <physvol name="detectorPipeFilling">
+            <volumeref ref="detectorPipeFillingVolume"/>
+            <position name="detectorPipeClosedFillingPosition" z="pipeFillingZ" unit="mm"/>
+        </physvol>
+        <physvol name="detectorPipeCap">
+            <volumeref ref="detectorPipeCapVolume"/>
+            <position name="detectorPipeCapPosition" z="pipeCapPosition" unit="mm"/>
+        </physvol>
+    </assembly>
+</structure>
