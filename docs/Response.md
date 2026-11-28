@@ -76,9 +76,9 @@ relative to the noise of each veto (`VetoAnalysis.yaml`: zero suppression of
 single gain (4 ADC per photoelectron) and a white noise of 5 ADC; the fraction of the light reaching the
 PMT, `collectionEfficiency` 0.037 (losses at the walls and in the light guide; ~700 photoelectrons for a
 muon crossing a veto, ~18000 without them), is fitted to the largest veto peak at the trigger of each event
-of the run 346 (001): 75 % saturated in the data and in the simulated CRY muons (all of them before). The
+of the run 346 (001): 75 % saturated in the data, 74 % in the simulated CRY muons (all of them before). The
 data have more events with a small largest peak (5 % quantile 1300 ADC, simulation 2800): the vetoes of
-low gain. Compared with the simulated cosmic muons, the vetoes with a signal at the trigger per side and
-per event agree (Top 2.0 / 2.1, Bottom 1.9 / 1.8, Right 0.4 / 0.5, Left 0.4 / 0.3, Back 0.6 / 0.7, Front
-0.05 / 0.05, data / simulation); they do not change with the fit of collectionEfficiency (the muon
-signals stay well above the threshold).
+low gain. The vetoes with a signal at the trigger per side, per event of the run 346 (001, all its events)
+and of the CRY muons (data / simulation): Top 1.92 / 1.99, Bottom 2.09 / 1.99, Right 0.30 / 0.23, Left
+0.33 / 0.28, Back 0.36 / 0.52, Front 0.03 / 0.02 (the muon signals stay well above the threshold: the same
+with all the light at the PMT; without the vetoes not mounted, Top 2.23 and Front 0.05 before).
