@@ -121,10 +121,9 @@ vetoes for the events like X-rays:
 restManager --c IAXO/simulations/Geant4ToRaw.yaml --i Run00001_cryShowers_muons_IAXO.root
 restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_cryShowers_muons_IAXO.root \
     --set input=simulation
-restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_muons_IAXO.root \
-    --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root
+restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_muons_IAXO.root
 restManager --c IAXO/analysis/VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_muons_IAXO.root \
-    --set input=simulation --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root
+    --set input=simulation
 mkdir -p datasets
 cd datasets
 restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",

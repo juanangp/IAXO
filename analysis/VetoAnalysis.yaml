@@ -1,7 +1,8 @@
 # Analysis of the signals of the vetoes of IAXO-D1 (legacy iaxo-analysis rawToTrackIAXO, rawAnaVeto and
 # rawPeaksVETO; rest-for-physics-toolkit libraries/raw/examples/VetoAnalysis.yaml): the veto signals (DAQ
-# channels 4612 to 4907, readouts/vetoes.dec), their baseline and, for each veto signal, its amplitude and
-# time in samples (vetoAna_SignalsID, vetoAna_AmpSgnMaxMethod, vetoAna_PeakTime, vetoAna_PointsOverThr).
+# channels 4612 to 4907, the readout IAXO_D1_Vetoes of rest-common-readouts), their baseline and, for each
+# veto signal, its amplitude and time in samples (vetoAna_SignalsID, vetoAna_AmpSgnMaxMethod,
+# vetoAna_PeakTime, vetoAna_PointsOverThr).
 # Then the veto signals in time (TRestDetectorSignalEvent, us from the trigger: sampling 200 ns, the trigger
 # at the sample 200, triggerDelay of the DAQ and of the simulations) with only their pulses over the noise
 # of each veto (zero suppression: points over 3 sigmas of the baseline of the signal, pulses of 3 points and
@@ -12,14 +13,13 @@
 # relative to the noise of each veto, not in ADC, and the amplitudes keep the whole range of the ADC. The
 # Micromegas of the same files is analysed by RawToTracks.yaml; both datasets are combined by event
 # (datasets/Combine.yaml):
-#   restManager --c VetoAnalysis.yaml --i Run00346_NominalVeto_Test_Background_001.root \
-#       --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root
+#   restManager --c VetoAnalysis.yaml --i Run00346_NominalVeto_Test_Background_001.root
 #   restManager --c VetoAnalysis.yaml --i "R01353_Ar2Iso_Background_57Vetos_*.aqs" --set input=aqs
 #   restManager --c VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_all_IAXO.root --set input=simulation
 # input: femdaq (the old FEMDAQ, with the vetoes from the run 346: FEM 0 the strips, FEM 1 the vetoes),
 #   feminos, aqs or simulation (../simulations/Geant4ToRawVetoes.yaml), as RawToTracks.yaml.
-# vetoReadout: the readout of the vetoes (IAXO_Vetoes.root, generated from readouts/Vetoes.yaml, see the
-#   README), for the physical channel (side, layer and position, readouts/vetoes.dec) of each signal.
+# The readout of the vetoes, IAXO_D1_Vetoes of IAXO.root of rest-common-readouts, gives the physical
+# channel (side, layer and position) of each signal (decoding IAXO_D1_Vetoes.dec there).
 # The legacy gains of the veto bases (ADC per energy, legacy channelIDToADCtoEnergyFactor) are not applied:
 # the amplitudes are in ADC.
 # Observables as expressions (in a TRestCut or a TRestAnalysisPlot; vetoPeaks times in us from the trigger):
@@ -31,7 +31,6 @@
 
 parameters:
   input: "femdaq"
-  vetoReadout: "IAXO_Vetoes.root"
 
 manager:
   class: "TRestManager"
@@ -67,9 +66,9 @@ manager:
     class: "TRestDetectorReadoutManager"
     readout: "IAXO_D1_Vetoes"
     readouts:
-      - inputFileName: "${PARAM:vetoReadout}"
+      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.1/IAXO.root"
         instanceName: "IAXO_D1_Vetoes"
-        decodingName: "veto_decoding"
+        decodingName: "nominal_decoding"
 
   pipeline:
     class: "TRestEventProcessManager"

@@ -28,15 +28,15 @@ rest-common-readouts.
 | `analysis/RawToTracks.yaml` | Micromegas: raw signals (data of FEMDAQ, feminos-daq, MultiFEMINOS or simulation) to tracks and their analysis. |
 | `analysis/VetoAnalysis.yaml` | Vetoes: amplitude and time of each veto signal. |
 | `analysis/VetoAccidentals.yaml` | Vetoes: accidental coincidences, the fraction of events with veto peaks at the trigger and in a control window. |
-| `analysis/readouts/` | Readout of the vetoes (`Vetoes.yaml`, from the geometry) and its DAQ channels (`vetoes.dec`). |
 | `analysis/datasets/` | Datasets of the Micromegas and of the vetoes, their combination, energy calibration (and gain map, for special runs), log odds, BDT, signal selection and background plots. |
 | `analysis/datasets/CompareSimData.C` | Comparison of a simulated dataset with one of data (spectrum, observables of the log odds, efficiency of a selection). |
 
 The materials are those of
 [rest-common-materials](https://github.com/rest-for-physics-toolkit/rest-common-materials) v1.0 and the
-Micromegas readout (`IAXO.root`, readout `IAXO_D1_Readout`: 120 + 120 strips, 0.5 mm pitch, rotated 45
-degrees) that of [rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts)
-v1.0, read by URL (downloaded once and cached in `$REST_HOME/.rest/download`).
+readouts (`IAXO.root`: `IAXO_D1_Readout`, the Micromegas, 120 + 120 strips, 0.5 mm pitch, rotated 45
+degrees; `IAXO_D1_Vetoes`, the vetoes, generated from `geometry/setup.gdml` of this repository) those of
+[rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts) v1.1, read by URL
+(downloaded once and cached in `$REST_HOME/.rest/download`).
 
 ## Documentation
 
