@@ -11,10 +11,14 @@
 # there): --set vetoReadout=<path> if it is not in the launch directory.
 # The light: the energy of the nuclear recoils is quenched (Birks), each deposit gives scintillation
 # photons (lightYield of BC408), attenuated and delayed along the scintillator to its light guide
-# (attenuationLength: 215 cm as the legacy analysis, 400 cm according to the manufacturer); the PMT gives
-# photoelectrons (quantumEfficiency) and its response (photosensor); hitsToSignal collects them in the
-# channels and signalShaping gives the response of the electronics. The values of the light and of the PMT
-# are placeholders to be measured (gain: ADC per photoelectron).
+# (attenuationLength: 215 cm as the legacy analysis, 400 cm according to the manufacturer), a fraction
+# collectionEfficiency of them reaching the PMT (the losses at the walls and in the light guide); the PMT
+# gives photoelectrons (quantumEfficiency) and its response (photosensor); hitsToSignal collects them in the
+# channels and signalShaping gives the response of the electronics. collectionEfficiency is fitted to the
+# data (run 346: the largest veto peak at the trigger of each event, 75 % saturated, with the CRY muons;
+# the vetoes have different gains, the simulation a common one); the other values of the light and of the
+# PMT are placeholders (only the product of lightYield, collectionEfficiency, quantumEfficiency and gain is
+# fitted; gain: ADC per photoelectron).
 
 parameters:
   vetoReadout: "IAXO_Vetoes.root"
@@ -86,6 +90,7 @@ manager:
     lightCollection:
       class: "TRestDetectorLightCollectionProcess"
       model: "attenuation"
+      collectionEfficiency: 0.037      # walls and light guide, fitted to the run 346
       quantumEfficiency: 0.25          # PMT
       observables: ["NPhotoelectrons", "NHitsWithoutChannel"]
     photosensor:

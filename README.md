@@ -231,9 +231,15 @@ V21), and equalizing the gains would lose the range of the others, so the veto p
 relative to the noise of each veto (`VetoAnalysis.yaml`: zero suppression of
 `TRestRawToDetectorSignalProcess`, 3 sigmas of the baseline of each signal, then
 `TRestDetectorSignalPeaksFinderProcess`). The simulation (`Geant4ToRawVetoes.yaml`) has a
-single gain, close to that of the vetoes of high gain, and a white noise of 5 ADC. Compared with the
-simulated cosmic muons, the vetoes with a signal at the trigger per side and per event agree (Top 2.0 / 2.1,
-Bottom 1.9 / 1.8, Right 0.4 / 0.5, Left 0.4 / 0.3, Back 0.6 / 0.7, Front 0.05 / 0.05, data / simulation).
+single gain (4 ADC per photoelectron) and a white noise of 5 ADC; the fraction of the light reaching the
+PMT, `collectionEfficiency` 0.037 (losses at the walls and in the light guide; ~700 photoelectrons for a
+muon crossing a veto, ~18000 without them), is fitted to the largest veto peak at the trigger of each event
+of the run 346 (001): 75 % saturated in the data and in the simulated CRY muons (all of them before). The
+data have more events with a small largest peak (5 % quantile 1300 ADC, simulation 2800): the vetoes of
+low gain. Compared with the simulated cosmic muons, the vetoes with a signal at the trigger per side and
+per event agree (Top 2.0 / 2.1, Bottom 1.9 / 1.8, Right 0.4 / 0.5, Left 0.4 / 0.3, Back 0.6 / 0.7, Front
+0.05 / 0.05, data / simulation); they do not change with the fit of collectionEfficiency (the muon
+signals stay well above the threshold).
 
 Datasets (configurations in `analysis/datasets/`). The datasets are generated in a working folder outside
 the repository, e.g. `datasets/` beside it, from the analysis outputs: the configurations are given with
