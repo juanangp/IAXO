@@ -1,0 +1,89 @@
+# Detector response and analysis
+
+The simulations go through the response of the detector to raw signals, then through the same analysis as
+the data. The Micromegas and the vetoes are processed in separate runs from the same files (restG4 output,
+or the data with both), and their datasets are combined by event:
+
+```bash
+restManager --c IAXO/simulations/Geant4ToRaw.yaml --i Run00001_cryShowers_all_IAXO.root \
+    2>&1 | tee raw.log                                       # R00001_RAW_cryShowers_all_IAXO.root
+restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_cryShowers_all_IAXO.root \
+    --set input=simulation 2>&1 | tee ana.log                # R00001_ANA_cryShowers_all_IAXO.root
+restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_all_IAXO.root \
+    --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root 2>&1 | tee vetoraw.log
+restManager --c IAXO/analysis/VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_all_IAXO.root \
+    --set input=simulation 2>&1 | tee veto.log               # R00001_VETO_cryShowers_all_IAXO.root
+```
+
+Data: `RawToTracks.yaml` with `--set input=femdaq` (the old FEMDAQ, e.g. the runs 228 and 229 with
+`--set sampling=20ns`), `feminos` (feminos-daq) or `aqs` (MultiFEMINOS); `VetoAnalysis.yaml` with the same
+inputs (FEMDAQ files with the vetoes from the run 346: FEM 0 the strips at 40 ns, `sca wckdiv 0x4`, FEM 1
+the vetoes at 200 ns, `0x14`). The conditions of the response and of the reconstruction are parameters
+with the values of the legacy background model (Ar + 2% iC4H10 at 1.4 bar, drift field 131.67 V/cm,
+sampling 40 ns for the Micromegas and 200 ns for the vetoes): `--set medium=Ar99_iC4H10_1
+--set driftField=155V/cm` for the gas with 1% of isobutane.
+
+## Micromegas
+
+Tuned parameters of the Micromegas response (`simulations/Geant4ToRaw.yaml`), with the simulated 55Fe
+calibration (`Calibration.yaml`) against the 300 events of the run 229 of the pipeline tests of
+rest-for-physics-toolkit (a first tuning, to be done again with the whole run):
+
+| Parameter | Value | Tuned with (simulation / data) |
+|---|---|---|
+| `gain` | 1050 ADC/keV | 55Fe peak of `trackAnalysis_MaxTrackEnergy` (5893 / 5786), largest pulse (827 / 825 ADC) |
+| `resolutionReference` (`hitsSmearing`) | 21% FWHM | resolution of that peak (data 23% FWHM; 17% with 15%) |
+| `noise` | 4.7 ADC | baseline sigma after the common noise reduction (data 4.3 ADC; 4.55 with 5) |
+
+Pending: the same tuning with the whole run 229 (8 files, 69727 events), also of the number of strips per
+event (14 / 16: diffusion, thresholds). The widths of the 55Fe events (transverse and longitudinal) and the
+X/Y charge asymmetry from electric field simulations of the drift volume and of the Micromegas cell
+(drift and amplification responses of restGarfield, as AlphaCAMM), not yet made (the comparison with the
+data: [Simulation and data](SimulationAndData.md)).
+
+## Vetoes
+
+The readout of the vetoes (a channel per scintillator, read at its light guide) is generated from the
+geometry, once and again when the geometry of the vetoes changes (it is not committed):
+
+```bash
+cd IAXO/analysis/readouts
+restRoot -l -b -q -e 'gSystem->Exit(REST_Detector_GenerateGDMLReadout("Vetoes.yaml", "IAXO_Vetoes.root",
+                     "veto_decoding"))'
+```
+
+Its physical channels are `<side offset> + 10 * <layer> + <n>` (offsets: Top 0, Bottom 100, Right 200,
+Left 300, Back 400, Front 500), and `vetoes.dec` gives their DAQ channels, those of the legacy
+iaxo-readouts (`GenerateReadoutsWithVetoSystem.C`). Eight vetoes of the geometry are not mounted in the
+IAXOLab (Top L2 N4, Top L3 N4, Front L1 to L3 N2 and N3; VXXX, without a channel, in the legacy map): they
+stay in the geometry but their lines of `vetoes.dec` are commented out, so they give no signal in the
+simulations.
+
+The vetoes in the data (first 2000 events of `Run00346_NominalVeto_Test_Background_001.root`, a background
+run of the FEMDAQ with 52 veto channels, all of them in `vetoes.dec`): the
+veto signals coincident with the trigger peak at the sample ~205 (the strips at ~240); with 300 ADC, 88% of
+the events have at least one (mostly 3 to 7). Channels to check:
+
+| DAQ channel | Veto | Behaviour |
+|---|---|---|
+| 4760 | Back L3 N1 V32 | no pulses (off or disconnected) |
+| 4748, 4756 | Bottom L3 N1 V13, Front L2 N1 V8 | almost no pulses (13 and 6 at the trigger, others ~200) |
+| 4660, 4849 | Back L2 N1 V33, Left L2 N2 V60 | noisy: over 300 ADC out of the trigger in 60% of the events |
+| 4697, 4816 | Back L3 N2 V18, Front L3 N1 V34 | noisy (25-30% of the events) |
+
+The gains of the vetoes differ: in the whole file the median amplitude of the signals at the trigger goes
+from ~250 ADC (V21 Top L2 N2, V53, V27, V44, V54) to ~3300 ADC (V12, V22, V20, V2), many reaching the 12 bits
+of the ADC. A threshold in ADC would miss the muons of the vetoes of low gain (300 ADC: half of those of
+V21), and equalizing the gains would lose the range of the others, so the veto pulses have a threshold
+relative to the noise of each veto (`VetoAnalysis.yaml`: zero suppression of
+`TRestRawToDetectorSignalProcess`, 3 sigmas of the baseline of each signal, then
+`TRestDetectorSignalPeaksFinderProcess`). The simulation (`Geant4ToRawVetoes.yaml`) has a
+single gain (4 ADC per photoelectron) and a white noise of 5 ADC; the fraction of the light reaching the
+PMT, `collectionEfficiency` 0.037 (losses at the walls and in the light guide; ~700 photoelectrons for a
+muon crossing a veto, ~18000 without them), is fitted to the largest veto peak at the trigger of each event
+of the run 346 (001): 75 % saturated in the data and in the simulated CRY muons (all of them before). The
+data have more events with a small largest peak (5 % quantile 1300 ADC, simulation 2800): the vetoes of
+low gain. Compared with the simulated cosmic muons, the vetoes with a signal at the trigger per side and
+per event agree (Top 2.0 / 2.1, Bottom 1.9 / 1.8, Right 0.4 / 0.5, Left 0.4 / 0.3, Back 0.6 / 0.7, Front
+0.05 / 0.05, data / simulation); they do not change with the fit of collectionEfficiency (the muon
+signals stay well above the threshold).

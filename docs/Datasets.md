@@ -1,0 +1,152 @@
+# Datasets
+
+The configurations are in `analysis/datasets/`. The datasets are generated in a working folder outside
+the repository, e.g. `datasets/` beside it, from the analysis outputs: the configurations are given with
+their path (`../IAXO/analysis/datasets/...`; their includes, `cuts.yaml`, are found beside them) and the
+datasets by their names in the working folder.
+
+## Data
+
+The chain of the data combines the
+Micromegas and the vetoes: the datasets of the Micromegas (`DataSet.yaml`, from `RawToTracks.yaml`) and of
+the vetoes (`VetoDataSet.yaml`, from `VetoAnalysis.yaml`) of the same runs are combined event by event
+(`Combine.yaml`), calibrated (`Calibration.yaml`: calibration on the energy of the main track of the
+calibration, applied to both), and a BDT (`TMVA.yaml`) is trained with the observables of the Micromegas
+(those of the legacy IAXO analysis) and of the vetoes at the trigger, with the calibration as signal (4-8
+keV, fiducial region r < 1 cm) and the background in the whole readout. The selection (`Selection.yaml`)
+keeps the background with the score of the 80 % of the calibration, at any position and energy (the cuts
+select only the calibration):
+
+```bash
+mkdir -p datasets
+cd datasets
+for s in Calibration Background; do
+  restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
+                       "Dataset_'$s'.root", "<dir>/R*_ANA_*_'$s'.root")'
+  restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/VetoDataSet.yaml", "dataSet",
+                       "Dataset_'$s'_Veto.root", "<dir>/R*_VETO_*_'$s'.root")'
+  restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_$s.root \
+      --set vetoDataSet=Dataset_${s}_Veto.root
+  restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_$s-Vetoes.root
+done
+for s in Calibration Background; do
+  restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_$s-Vetoes_Calibrated.root
+done
+restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_Background-Vetoes_TMVA.root
+restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=Background-Vetoes_Selected
+```
+
+The combined dataset is `Dataset_<sample>-Vetoes.root`: each step names its output after the tag
+`[sample]` of the name of its input (`Dataset_[sample].root`, a tag without "_"), so the datasets are
+combined first. The signal of the BDT is the calibration with its vetoes, so their accidental peaks are
+learnt as signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess`
+with the pulses over the noise of each veto, times in us from the trigger, and
+`TRestDetectorSignalPeaksFinderProcess`), and their observables (`VetoDataSet.yaml`) do not depend on the
+gain of each veto (it differs from veto to veto, and the noise of a veto is not a measure of it): the
+number of veto peaks before the trigger (`vetoPeaksBefore28to10us`, `10to1us`: the accidental peaks of the
+event, 0.062 per us, and a veto signal followed by a delayed event of the Micromegas, e.g. the decay of a
+stopped muon), at the trigger (`vetoPeaksTrigger`, -1 to 3 us, and `vetoSaturatedTrigger` those
+saturating the ADC, over 3500 ADC: mostly muons in the vetoes of high gain, 52 % of the events of the run
+346 and 0.8 % of the calibration 344) and after it (`vetoPeaksDelayed3to10us`, `10to30us`, `30to60us`: e.g.
+neutron captures in the cadmium of the vetoes). `BackgroundPlots.yaml` draws the spectrum of a combined
+dataset (0 to 14 keV, bins of 0.5 keV, rate in the whole readout of 36 cm2) without and with a simple veto
+cut (`cuts.yaml`, any veto peak at the trigger) and gives the counts and the rate in the window of the
+background, 1 to 7 keV. The calibration by segments of the readout (gain map,
+`GainMap.yaml`) is not part of the chain: it is for special runs (e.g. a calibration illuminating the
+whole readout).
+
+The vetoes see many accidental peaks, not related to the event (flat in time, from almost every veto; runs
+344 and 346: a large peak in 16 % of the windows of 4 us), so a simple veto cut also rejects X-rays: its
+signal efficiency is the fraction of a calibration that passes it. `analysis/VetoAccidentals.yaml` gives the
+fraction of the events with peaks in the window of the trigger and in a control window, on the output of
+`VetoAnalysis.yaml`. The BDT needs no correction: its efficiency (80 %) is that of the calibration with its
+vetoes, accidental peaks included.
+
+## Simulations
+
+The simulations are not analysed in the same way: reproducing the vetoes of the data (accidentals, gains,
+noise of each veto) is not attempted. The simulations of 55Fe, environmental gammas and contaminations give
+the background of the detector without muons, analysed with the log odds of the Micromegas (`LogOdds.yaml`,
+`LogOddsSelection.yaml`, on the calibrated datasets of the Micromegas, `Dataset_<sample>_Calibrated.root`)
+or its BDT trained with the data (`TMVA.yaml --set vetoes=false`, see
+[Simulation and data](SimulationAndData.md)),
+and those of muons and neutrons the efficiency of the vetoes for the events like X-rays: together, a
+background model.
+
+The chain of the simulations, with the same configurations as the data and parameters: the simulated 55Fe
+is the calibration (`--set calibration=...` of `Calibration.yaml`, `--set reference=...` of the log odds;
+its gain is that of the simulation, not of the data), and the samples are named without "_" (e.g. Fe55,
+U238Body, MuonsCRY). Without vetoes (55Fe, contaminations, environmental gammas), e.g. the 55Fe and the U238
+of the chamber body, from the parent folder of the repository (the datasets in `datasets/`):
+
+```bash
+restManager --c IAXO/simulations/Geant4ToRaw.yaml --i Run00001_fe55_calibration_IAXO.root
+restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_fe55_calibration_IAXO.root \
+    --set input=simulation
+restManager --c IAXO/simulations/Geant4ToRaw.yaml --i Run00001_U238_chamberBodyVolume_IAXO.root
+restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_U238_chamberBodyVolume_IAXO.root \
+    --set input=simulation
+mkdir -p datasets
+cd datasets
+restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
+                     "Dataset_Fe55.root", "../R00001_ANA_fe55_calibration_IAXO.root")'
+restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
+                     "Dataset_U238Body.root", "../R00001_ANA_U238_chamberBodyVolume_IAXO.root")'
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Fe55.root \
+    --set calibration=Dataset_Fe55.root
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_U238Body.root \
+    --set calibration=Dataset_Fe55.root
+restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Fe55_Calibrated.root \
+    --set reference=Dataset_Fe55_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_U238Body_Calibrated.root \
+    --set reference=Dataset_Fe55_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_U238Body_LogOdds.root \
+    --set reference=Dataset_Fe55_LogOdds.root
+```
+
+The selected events of a contamination over its decays simulated (`nEvents` of its `TRestGeant4Metadata`)
+are its background per decay, scaled by the activity of the volume in the background model; with the
+activity in the simulation (`Contamination.yaml --set activity="2 mBq"`, the specific activity times the
+mass of the volume), its exposure is the decays over the activity and `BackgroundPlots.yaml --set
+time=exposureTime` gives its rate directly. The exposure of the cosmic rays needs the units of the content
+of their spectra (the title of the z axis, e.g. "Counts / s / cm2"); `simulations/cosmics/SetFluxUnits.C`
+sets it in the histograms of the legacy files without one. With vetoes
+(cosmic rays, `Cosmics.yaml`, e.g. the muons of CRY), the Micromegas and the vetoes of the same restG4 file
+are processed apart and combined, calibrated and selected by the log odds as the simulations without vetoes,
+and `BackgroundPlots.yaml` gives the rate with the exposure of the simulation (`exposureTime`, the real time
+it represents, written by restG4 and kept by the chain) without and with the veto cut: the efficiency of the
+vetoes for the events like X-rays:
+
+```bash
+restManager --c IAXO/simulations/Geant4ToRaw.yaml --i Run00001_cryShowers_muons_IAXO.root
+restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_cryShowers_muons_IAXO.root \
+    --set input=simulation
+restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_muons_IAXO.root \
+    --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root
+restManager --c IAXO/analysis/VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_muons_IAXO.root \
+    --set input=simulation --set vetoReadout=IAXO/analysis/readouts/IAXO_Vetoes.root
+mkdir -p datasets
+cd datasets
+restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
+                     "Dataset_MuonsCRY.root", "../R00001_ANA_cryShowers_muons_IAXO.root")'
+restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/VetoDataSet.yaml", "dataSet",
+                     "Dataset_MuonsCRY_Veto.root", "../R00001_VETO_cryShowers_muons_IAXO.root")'
+restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_MuonsCRY.root \
+    --set vetoDataSet=Dataset_MuonsCRY_Veto.root
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_MuonsCRY-Vetoes.root \
+    --set calibration=Dataset_Fe55.root
+restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_MuonsCRY-Vetoes_Calibrated.root \
+    --set reference=Dataset_Fe55_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_MuonsCRY-Vetoes_LogOdds.root \
+    --set reference=Dataset_Fe55_LogOdds.root
+restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_LogOddsSelected \
+    --set time=exposureTime
+```
+
+A simulation without vetoes in `BackgroundPlots.yaml`: `--set vetoes=false`.
+
+## Not migrated
+
+Not migrated from the legacy analysis: the energy calibration of the veto bases
+(`channelIDToADCtoEnergyFactor`), the macros of cuts of iaxo-analysis (`optimizeCuts*`, `cutsCombined*`,
+`neutronCuts2.C`: the dataset chain replaces them) and the analysis of CAST.

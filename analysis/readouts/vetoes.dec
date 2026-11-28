@@ -2,8 +2,10 @@
 # <side offset> + 10 * <layer> + <n> of vetoSystem<Side>/vetoLayer<Side><layer>/veto<n>/scintillator (side
 # offsets: Top 0, Bottom 100, Right 200, Left 300, Back 400, Front 500). From the channel map of the
 # legacy iaxo-readouts (generation/vetos/GenerateReadoutsWithVetoSystem.C); the comment is the name of the
-# veto (V<number>), VXXX the vetoes without a known channel in the legacy map (DAQ channels 4900 to
-# 4907, placeholders).
+# veto (V<number>). Eight vetoes of the geometry are not mounted in the IAXOLab (Top L2 N4, Top L3 N4,
+# Front L1 to L3 N2 and N3; VXXX in the legacy map, placeholders 4900 to 4907): their lines are commented
+# out, so they give no signal (TRestDetectorLightCollectionProcess: hits without channel) but stay in the
+# geometry.
 # daqChannel physicalID
 4723	11	# Top L1 N1 V5
 4709	12	# Top L1 N2 V16
@@ -12,11 +14,11 @@
 4688	21	# Top L2 N1 V2
 4744	22	# Top L2 N2 V21
 4705	23	# Top L2 N3 V20
-4900	24	# Top L2 N4 VXXX
+# 4900	24	# Top L2 N4 VXXX
 4719	31	# Top L3 N1 V35
 4713	32	# Top L3 N2 V42
 4735	33	# Top L3 N3 V15
-4901	34	# Top L3 N4 VXXX
+# 4901	34	# Top L3 N4 VXXX
 4641	111	# Bottom L1 N1 V17
 4663	112	# Bottom L1 N2 V26
 4715	113	# Bottom L1 N3 V38
@@ -57,11 +59,11 @@
 4697	432	# Back L3 N2 V18
 4672	433	# Back L3 N3 V37
 4820	511	# Front L1 N1 V25
-4903	512	# Front L1 N2 VXXX
-4902	513	# Front L1 N3 VXXX
+# 4903	512	# Front L1 N2 VXXX
+# 4902	513	# Front L1 N3 VXXX
 4756	521	# Front L2 N1 V8
-4905	522	# Front L2 N2 VXXX
-4904	523	# Front L2 N3 VXXX
+# 4905	522	# Front L2 N2 VXXX
+# 4904	523	# Front L2 N3 VXXX
 4816	531	# Front L3 N1 V34
-4907	532	# Front L3 N2 VXXX
-4906	533	# Front L3 N3 VXXX
+# 4907	532	# Front L3 N2 VXXX
+# 4906	533	# Front L3 N3 VXXX
