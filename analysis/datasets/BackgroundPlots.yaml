@@ -11,7 +11,8 @@
 #   the simulations of cosmic rays (their exposure: the real time they represent, not their computing
 #   time, written by restG4 for the cosmic and cry generators and kept by the chain):
 #   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_LogOddsSelected --set time=exposureTime
-#   The simulations of contaminations have no time: their rate is given by the activity of each volume.
+#   The simulations of contaminations, exposureTime with their activity (Contamination.yaml
+#   --set activity=...: the decays over the activity); without it, no time (the background per decay).
 # vetoes: true for a dataset combined with its vetoes, false without them (no veto cut).
 
 parameters:

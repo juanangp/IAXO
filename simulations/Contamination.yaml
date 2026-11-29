@@ -1,7 +1,7 @@
 # Radioactive contamination of IAXO-D1 (legacy iaxo-simulations montecarlo/background/contamination and
 # radon): the decay of `isotope`, at rest, uniformly in the geometry volume `volume`, with its whole chain:
 #   restG4 Contamination.yaml                                                 (U238 in the copper body)
-#   restG4 Contamination.yaml --set isotope=K40 --set volume=detectorPipeVolume -e 20000
+#   restG4 Contamination.yaml --set isotope=K40 --set volume=detectorPipeVolume -n 5e7 -t 64
 #   restG4 Contamination.yaml --set isotope=Rn222 --set volume=gasVolume --set fullChain=false \
 #       --set chamberAssembly=ChamberGasNotSplit
 # isotope: the Geant4 name of the ion (element and mass number), e.g. U238, U235, Th232, Th228, Ra226, K40,

@@ -6,9 +6,12 @@ per case. The comments at the top of each file list their values. `-e` is the nu
 the launch directory, e.g. the parent of the repository:
 
 ```bash
-restG4 IAXO/simulations/Contamination.yaml --set isotope=K40 --set volume=detectorPipeVolume -e 20000 \
+restG4 IAXO/simulations/Contamination.yaml --set isotope=K40 --set volume=detectorPipeVolume -n 5e7 -t 64 \
     2>&1 | tee sim.log                                       # Run00001_K40_detectorPipeVolume_IAXO.root
 ```
+
+With `-e` the simulation runs until that number of events is stored: for a source far from the gas (e.g.
+the K40 of the pipe, ~2e-5 of its decays reach the gas) it takes ~1e9 decays; `-n` bounds it.
 
 For many jobs (e.g. every isotope in every volume of the background model) in HTCondor or Slurm,
 `restSubmit` of rest-for-physics-toolkit.
