@@ -14,7 +14,11 @@
 # - Micromegas: the sum of the amplitudes of the strips, the 55Fe peak at ~5800 ADC (run 229).
 # - Vetoes: the sum of the amplitudes of the vetoes, a muon gives up to ~3800 ADC (the ADC saturation) in
 #   each of the ~4 to 6 vetoes it crosses.
+# drawAllPulses: the signals of the event drawn, all (true, default) or only those over threshold (false): the
+# FEMDAQ runs have no zero suppression (272 strips and 52 vetoes per event, ~14 with a pulse), and drawing all
+# of them slows the display.
 parameters:
+  drawAllPulses: true
   spectrumMax_IAXO_D1_Readout: 20000
   spectrumMax_IAXO_D1_Vetoes: 40000
 

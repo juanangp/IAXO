@@ -1,0 +1,58 @@
+# Raw signals of a data file of IAXO-D1 (the Micromegas and the vetoes, all the DAQ channels), stored as a
+# REST file with a TRestRawSignalEvent tree, e.g. for the event display (DAQViewer.yaml) of the old FEMDAQ,
+# feminos-daq or MultiFEMINOS files, side by side with the simulated raw signals (R<run>_RAW_..._IAXO.root
+# of ../simulations/Geant4ToRaw.yaml, R<run>_VETORAW_... of ../simulations/Geant4ToRawVetoes.yaml):
+#   restManager --c DAQToRaw.yaml --i Run00229_Nominal_Test_Calibration_008.root --e 2000
+#   restManager --c DAQToRaw.yaml --i Run00346_NominalVeto_Test_Background_001.root --e 2000
+#   restManager --c DAQToRaw.yaml --i "R01353_Ar2Iso_Background_57Vetos_*.aqs" --set input=aqs
+# input: the format of the input files, femdaq (default), feminos or aqs, as RawToTracks.yaml.
+# Output: R<run>_<subrun>_RAW_<tag>_<description>_<type>.root.
+
+parameters:
+  input: "femdaq"
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  run:
+    select: "${PARAM:input}"
+    class: "TRestRun"
+    name: "restRun"
+    runUser: "${ENV:USER}"
+    experimentName: "IAXO"
+    inputFileName: ""
+    entriesSaved: 0
+    cases:
+      femdaq:
+        runDescription: "Test"
+        inputFormat: "Run[runNumber]_[runTag]_[experimentName]_[runType]_[subRunNumber].root"
+        outputFileName: "R[runNumber]_[subRunNumber]_RAW_[runTag]_[runDescription]_[runType].root"
+      feminos:
+        runDescription: "IAXOD1"
+        outputFileName: "R[runNumber]_[subRunNumber]_RAW_[runTag]_[runDescription]_[runType].root"
+      aqs:                             # e.g. R01353_Ar2Iso_Background_57Vetos_Vm_320_Vd_95_Pr_1.4_...-000.aqs
+        inputFormat: "R[runNumber]_[runTag]_[runType]_[runDescription]_Vm_[runInfo.meshVoltage]_Vd_\
+          [runInfo.driftVoltage]_Pr_[runInfo.pressure]_Gain_[runInfo.gain]_Shape_[runInfo.shaping]_Clock_\
+          [runInfo.clock]-[subRunNumber].aqs"
+        outputFileName: "R[runNumber]_[subRunNumber]_RAW_[runTag]_[runDescription]_[runType].root"
+
+  pipeline:
+    class: "TRestEventProcessManager"
+    name: "pipeline"
+    verbose: "silent"
+    eventsToProcess: 0
+    outputEventStorage: true
+
+    daqToSignal:
+      select: "${PARAM:input}"
+      cases:
+        femdaq:
+          class: "TRestRawFemDAQToSignalProcess"
+          useFeminosDaqRunInfo: true
+          setRunStartEndFromEvents: true
+        feminos:
+          class: "TRestRawFeminosRootToSignalProcess"
+          useFeminosDaqRunInfo: true
+        aqs:
+          class: "TRestRawMultiFEMINOSToSignalProcess"
