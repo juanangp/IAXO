@@ -14,7 +14,10 @@
 #     sin(theta) cos^2(theta) (sincos2, the preferred one) or that of the neutrons of CRY (cryangle);
 #     1 MeV to 100 GeV as the legacy simulations:
 #       restG4 Cosmics.yaml --set generator=cosmic --set spectrum=hensa_cosmics_outdoor_10gev_sincos2
-#     The histograms have the flux of each bin through a horizontal surface, the units in the title of
+#     HENSA (Bonner spheres) measures no angle: the histograms have the omnidirectional flux of each bin
+#     (counts / s / cm2 of the cross section of a sphere; indoor 0.0074, outdoor 0.0135, a third to a half
+#     above 1 MeV). The generator disk faces each direction, so its rate is that flux x pi r^2 for any
+#     zenith law (a horizontal surface would get 3/4 of it with sincos2). The units are in the title of
 #     their z axis (read by restG4: without it the exposure is not computed; cosmics/SetFluxUnits.C sets
 #     "Counts / s / cm2" in the legacy files, which have none). The spectra of CRY of the legacy (cry.root)
 #     are not used: CRY is called by restG4.

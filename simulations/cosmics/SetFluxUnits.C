@@ -1,6 +1,7 @@
 // Sets the units of the spectra of HENSA of this folder (the histograms neutron_energy_zenith of the cosmic
-// generator, Cosmics.yaml --set generator=cosmic): the title of their z axis, "Counts / s / cm2" (the flux of
-// each bin through a horizontal surface, as the legacy iaxo-simulations used them), where it is empty.
+// generator, Cosmics.yaml --set generator=cosmic): the title of their z axis, "Counts / s / cm2" (the
+// omnidirectional flux of each bin, the HENSA unfolding in cm-2 h-1 divided by 3600 in the legacy
+// iaxo-simulations; the zenith law is assumed, HENSA measures no angle), where it is empty.
 // restG4 reads the units of the content from that title (a content per energy, e.g. "Counts / keV / s /
 // cm2", is weighted by the width of each bin) and computes the flux and the exposure of the simulation only
 // with them; the legacy files have no title:
