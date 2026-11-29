@@ -45,19 +45,22 @@ data: [Simulation and data](SimulationAndData.md)).
 
 The readout of the vetoes (a channel per scintillator, read at its light guide) is `IAXO_D1_Vetoes` of
 `IAXO.root` of [rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts)
-(v1.1), generated there from `geometry/setup.gdml` of this repository at a fixed commit (read by URL): a
+(v1.2), generated there from `geometry/setup.gdml` of this repository at a fixed commit (read by URL): a
 change of the geometry of the vetoes needs a new release of rest-common-readouts with the new commit. Its
 physical channels are `<side offset> + 10 * <layer> + <n>` (offsets: Top 0, Bottom 100, Right 200, Left
 300, Back 400, Front 500), and its decoding (`IAXO/IAXO_D1_Vetoes.dec` there) gives their DAQ channels,
 those of the legacy iaxo-readouts (`GenerateReadoutsWithVetoSystem.C`). Eight vetoes of the geometry are
 not mounted in the IAXOLab (Top L2 N4, Top L3 N4, Front L1 to L3 N2 and N3; VXXX, without a channel, in the
 legacy map): they stay in the geometry but their lines of the decoding are commented out, so they give no
-signal in the simulations.
+signal in the simulations; as V32 (Back L3 N1, DAQ channel 4760), mounted but without any pulse in the run
+346 (disconnected or off).
 
 The vetoes in the data (first 2000 events of `Run00346_NominalVeto_Test_Background_001.root`, a background
 run of the FEMDAQ with 52 veto channels, all of them in the decoding): the
 veto signals coincident with the trigger peak at the sample ~205 (the strips at ~240); with 300 ADC, 88% of
-the events have at least one (mostly 3 to 7). Channels to check:
+the events have at least one (mostly 3 to 7). Channels to check (the whole run 346, 001 and 002, for the
+Back vetoes: V32 no peak at all; V33 and V18 0.08 to 0.12 peaks per event before the trigger, -28 to -1 us,
+the other Back vetoes ~0.01):
 
 | DAQ channel | Veto | Behaviour |
 |---|---|---|
