@@ -23,6 +23,8 @@ rest-common-readouts.
 | `simulations/cosmics/SetFluxUnits.C` | Units of the content of the spectra of HENSA (title of their z axis), for their exposure. |
 | `simulations/Environmental.yaml` | restG4: environmental gammas, neutrons and electrons from a sphere. |
 | `simulations/NaI.yaml` | restG4: the NaI scintillator, with the sphere of the environmental gammas or neutrons, or a pencil beam of gammas (its response), for the flux of the gammas of the laboratory. |
+| `simulations/gammas/EnvironmentalLines.C` | Gamma lines of K40 and of the chains of U238 and Th232 (`EnvironmentalLines.root`), sources of the templates of the NaI (`NaI.yaml --set spectrum=`). |
+| `simulations/gammas/FitEnvironmentalGammas.C` | Flux of the gammas of the laboratory: the spectra of the NaI measured at each position fitted by the templates (lines and continuum in bands) with its resolution and its intrinsic background; `EnvironmentalGammasFit.root`, the spectra of `Environmental.yaml --set spectrum=<position>`. |
 | `simulations/Calibration.yaml` | restG4: X-rays from the pipe (55Fe, `simulations/calibration/Fe55.root`, or flat). |
 | `simulations/physics.yaml` | Physics lists of the simulations. |
 | `simulations/Geant4ToRaw.yaml` | Response of the Micromegas: from the Geant4 events to raw signals, as the data. |

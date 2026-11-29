@@ -66,10 +66,12 @@ vetoes, accidental peaks included.
 
 The simulations are not analysed in the same way: reproducing the vetoes of the data (accidentals, gains,
 noise of each veto) is not attempted. The simulations of 55Fe, environmental gammas and contaminations give
-the background of the detector without muons, analysed with the log odds of the Micromegas (`LogOdds.yaml`,
-`LogOddsSelection.yaml`, on the calibrated datasets of the Micromegas, `Dataset_<sample>_Calibrated.root`)
-or its BDT trained with the data (`TMVA.yaml --set vetoes=false`, see
-[Simulation and data](SimulationAndData.md)),
+the background of the detector without muons, analysed with the BDT of the Micromegas alone trained with the
+data (`TMVA.yaml --set vetoes=false`: the 55Fe of the run 229 as signal, the background of the run 228; see
+[Simulation and data](SimulationAndData.md)) on their calibrated datasets
+(`Dataset_<sample>_Calibrated.root`), selected at the 80 % of the run 229 (`Selection.yaml`); the log odds
+of the Micromegas (`LogOdds.yaml`, `LogOddsSelection.yaml`, with the simulated 55Fe as reference) is kept
+for comparison,
 and those of muons and neutrons the efficiency of the vetoes for the events like X-rays: together, a
 background model.
 
@@ -96,13 +98,22 @@ restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Fe55.root
     --set calibration=Dataset_Fe55.root
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_U238Body.root \
     --set calibration=Dataset_Fe55.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Fe55_Calibrated.root \
-    --set reference=Dataset_Fe55_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_U238Body_Calibrated.root \
-    --set reference=Dataset_Fe55_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_U238Body_LogOdds.root \
-    --set reference=Dataset_Fe55_LogOdds.root
+restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_Run229_Calibrated.root --set vetoes=false \
+    --set signal=Dataset_Run229_Calibrated.root --set background=Dataset_Run228_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_U238Body_Calibrated.root --set vetoes=false \
+    --set signal=Dataset_Run229_TMVA.root
+restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_U238Body_TMVA.root \
+    --set reference=Dataset_Run229_TMVA.root
+restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=U238Body_Selected \
+    --set time=exposureTime --set vetoes=false
 ```
+
+The BDT is trained once (`Dataset_Run229_TMVA.root` keeps it) and classifies every simulation; the
+datasets of the runs 229 and 228 (`Dataset_Run229_Calibrated.root`, `Dataset_Run228_Calibrated.root`) are
+those of [Simulation and data](SimulationAndData.md). With the log odds instead, the simulated 55Fe is the
+reference (`LogOdds.yaml --set reference=Dataset_Fe55_Calibrated.root` on Fe55 and on the sample, then
+`LogOddsSelection.yaml --set reference=Dataset_Fe55_LogOdds.root`); its log odds must be computed with the
+same `LogOdds.yaml` as the sample (a reference of other ranges selects nothing).
 
 The selected events of a contamination over its decays simulated (`nEvents` of its `TRestGeant4Metadata`)
 are its background per decay, scaled by the activity of the volume in the background model; with the
@@ -112,7 +123,8 @@ time=exposureTime` gives its rate directly. The exposure of the cosmic rays need
 of their spectra (the title of the z axis, e.g. "Counts / s / cm2"); `simulations/cosmics/SetFluxUnits.C`
 sets it in the histograms of the legacy files without one. With vetoes
 (cosmic rays, `Cosmics.yaml`, e.g. the muons of CRY), the Micromegas and the vetoes of the same restG4 file
-are processed apart and combined, calibrated and selected by the log odds as the simulations without vetoes,
+are processed apart and combined, calibrated and selected by the BDT of the Micromegas alone as the
+simulations without vetoes,
 and `BackgroundPlots.yaml` gives the rate with the exposure of the simulation (`exposureTime`, the real time
 it represents, written by restG4 and kept by the chain) without and with the veto cut: the efficiency of the
 vetoes for the events like X-rays:
@@ -134,11 +146,11 @@ restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_MuonsCRY.root
     --set vetoDataSet=Dataset_MuonsCRY_Veto.root
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_MuonsCRY-Vetoes.root \
     --set calibration=Dataset_Fe55.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_MuonsCRY-Vetoes_Calibrated.root \
-    --set reference=Dataset_Fe55_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_MuonsCRY-Vetoes_LogOdds.root \
-    --set reference=Dataset_Fe55_LogOdds.root
-restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_LogOddsSelected \
+restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_MuonsCRY-Vetoes_Calibrated.root \
+    --set vetoes=false --set signal=Dataset_Run229_TMVA.root
+restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_MuonsCRY-Vetoes_TMVA.root \
+    --set reference=Dataset_Run229_TMVA.root
+restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_Selected \
     --set time=exposureTime
 ```
 

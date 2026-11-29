@@ -6,26 +6,38 @@
 #   restG4 NaI.yaml --set particle=neutron             (environmental neutrons)
 #   restG4 NaI.yaml --set source=frontal --set naiAssembly=NaI
 #   restG4 NaI.yaml --set source=lateral --set naiAssembly=NaI
+# The templates of the fit of the measured spectra (gammas/FitEnvironmentalGammas.C), a sphere of 10 cm
+# (the flux inside is the same for any radius, the vacuum around the crystal) and flux 1 (the exposure is
+# the time of a flux of 1 gamma / s / cm2):
+#   restG4 NaI.yaml --set spectrum=K40 --set sphereRadius="10 cm" --set flux=1 -e 1000000 -t 64
+#   (and spectrum=U238, Th232, formula)
 # source:
-#   sphere:  as Environmental.yaml, particles from a sphere of 5 m around the crystal towards its inside
-#            (angular distribution Sin2theta), the formula EnvironmentalGammas (250 keV to 10 MeV) or
-#            EnvironmentalNeutrons (particle); with the housing as the legacy simulation_sphere.rml and
-#            simulation_sphere_neutrons.rml;
+#   sphere:  as Environmental.yaml, particles from a sphere of sphereRadius (5 m by default) around the
+#            crystal towards its inside (angular distribution Sin2theta), the formula EnvironmentalGammas
+#            (250 keV to 10 MeV) or EnvironmentalNeutrons (particle); with the housing as the legacy
+#            simulation_sphere.rml and simulation_sphere_neutrons.rml;
 #   frontal: a pencil beam of gammas, flat from 0 to 10 MeV, along the axis of the crystal onto its face
 #            (from z = -100 mm), the legacy simulation_direct_frontal.rml;
 #   lateral: the same onto its side (from y = -100 mm, along +y), simulation_direct_lateral.rml; the legacy
 #            beams were simulated on the crystal alone (naiAssembly=NaI).
 # naiAssembly (../geometry/NaI.gdml): NaICovered, the crystal in its aluminium housing, or NaI, the crystal
 #   alone.
+# spectrum (source sphere, gammas): formula (default), the formula EnvironmentalGammas, or K40, U238 or
+#   Th232, their gamma lines (gammas/EnvironmentalLines.root, written by gammas/EnvironmentalLines.C).
+# sphereRadius (source sphere): 5 m (default), the sphere of Environmental.yaml; smaller is faster, any
+#   radius containing the crystal and its housing (6 cm) gives the same flux inside.
 # flux (source sphere): the omnidirectional flux of the particles in the laboratory (counts / s / cm2, in
-#   the energy range of their formula), for the exposure (the events over flux x pi r^2, r 5 m), as
-#   Environmental.yaml; 0 (default): not computed.
-# The energy deposited in the crystal is the energy of the events (the resolution of the detector is not
-# simulated). Output: Run<runNumber>_<particle>_<source>_NaI.root.
+#   the energy range of their formula), for the exposure (the events over flux x pi r^2, r the radius of the
+#   sphere), as Environmental.yaml; 0 (default): not computed.
+# The energy deposited in the crystal is the energy of the events (fSensitiveVolumeEnergy; the resolution
+# of the detector is not simulated, FitEnvironmentalGammas.C folds it); the tracks are not stored.
+# Output: Run<runNumber>_<particle>_<source>_NaI.root (with spectrum, <particle>_<spectrum>_<source>).
 
 parameters:
   source: "sphere"
   particle: "gamma"
+  spectrum: "formula"
+  sphereRadius: 5 m
   flux: "0"
   # Geometry (../geometry/NaI.gdml)
   naiAssembly: "NaICovered"
@@ -40,7 +52,11 @@ g4Manager:
     experimentName: "NaI"
     runType: "simulation"
     runNumber: "1"
-    runTag: "${PARAM:particle}_${PARAM:source}"
+    runTag:
+      select: "${PARAM:spectrum}"
+      cases:
+        formula: "${PARAM:particle}_${PARAM:source}"
+        default: "${PARAM:particle}_${PARAM:spectrum}_${PARAM:source}"
     outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
     runDescription: ""
     runUser: "${ENV:USER}"
@@ -54,6 +70,7 @@ g4Manager:
     fullChain: true
     removeUnwantedTracks: true
     removeUnwantedTracksKeepZeroEnergyTracks: true
+    storeTracks: false
     activateAllVolumes: true
     activeVolumes:
       - {name: "naiCrystalVolume", maxStep: 0.05 mm, sensitive: true}
@@ -64,7 +81,7 @@ g4Manager:
         sphere:
           type: "surface"
           shape: "sphere"
-          size: [5 m, 0, 0]
+          size: ["${PARAM:sphereRadius}", 0, 0]
           position: [0, 0, 0]
           flux: "${PARAM:flux}"
           source:
@@ -75,7 +92,12 @@ g4Manager:
             cases:
               gamma:
                 particle: "gamma"
-                energy: {type: "formula", formula: "EnvironmentalGammas"}
+                energy:
+                  select: "${PARAM:spectrum}"
+                  cases:
+                    formula: {type: "formula", formula: "EnvironmentalGammas"}
+                    default: {type: "TH1D", filename: "gammas/EnvironmentalLines.root",
+                              nameInFile: "${PARAM:spectrum}"}
               neutron:
                 particle: "neutron"
                 energy: {type: "formula", formula: "EnvironmentalNeutrons"}

@@ -5,7 +5,7 @@
 #   restG4 Environmental.yaml --set particle=neutron
 #   restG4 Environmental.yaml --set particle=electron --set shieldingAssembly=None --set vetoAssembly=None
 # particle:
-#   gamma:    the environmental gammas (formula EnvironmentalGammas, 250 keV to 10 MeV), sphere of 5 m
+#   gamma:    the environmental gammas (spectrum), sphere of 5 m
 #   neutron:  the environmental neutrons (formula EnvironmentalNeutrons, up to 10 MeV), sphere of 5 m
 #   electron: electrons of 10 MeV, sphere of 0.5 m, on the chamber and the pipe alone (as the legacy, with
 #             the parameters shieldingAssembly=None and vetoAssembly=None)
@@ -26,16 +26,24 @@
 #   -n (not -e); about 10 events in the gas per 1e6 gammas:
 #     restG4 Environmental.yaml -n 20000000                        (2e7 gammas, 2e12 equivalent)
 #   biasing=false: without biasing (the neutrons and the electrons never have it).
+# spectrum (gammas): formula (default), the formula EnvironmentalGammas (250 keV to 10 MeV), or a position
+#   of the measurements of the NaI in the IAXOLab (Position3, the top of the shielding of IAXO-D1;
+#   NextToShielding, Position1, Position4, High, Outside...), the spectrum fitted there (the lines of K40,
+#   U238 and Th232 and the continuum, gammas/EnvironmentalGammasFit.root, written by
+#   gammas/FitEnvironmentalGammas.C), with its total flux (the table of the fit; 2.99 at Position3):
+#     restG4 Environmental.yaml -n 20000000 --set spectrum=Position3 --set flux=2.99
 # flux: the omnidirectional flux of the particles in the laboratory (counts / s / cm2, in the energy range
 #   of their formula), to normalize to a time: the exposure, the real time the simulation represents, is
 #   the equivalent number of particles (with the biasing) over flux x pi r^2, the cross section of the
 #   sphere (r 5 m, 0.5 m for electrons; exposureTime of the run, BackgroundPlots.yaml with
 #   --set time=exposureTime); 0 (default): not computed:
 #     restG4 Environmental.yaml -n 20000000 --set flux=1.5
-# Output: Run<runNumber>_<particle>_environmental_IAXO.root.
+# Output: Run<runNumber>_<particle>_environmental_IAXO.root (with spectrum a position,
+# <particle>_<spectrum>_environmental).
 
 parameters:
   particle: "gamma"
+  spectrum: "formula"
   sensitive: "gas"
   biasing: "true"
   flux: "0"
@@ -60,7 +68,11 @@ g4Manager:
     experimentName: "IAXO"
     runType: "simulation"
     runNumber: "1"
-    runTag: "${PARAM:particle}_environmental"
+    runTag:
+      select: "${PARAM:spectrum}"
+      cases:
+        formula: "${PARAM:particle}_environmental"
+        default: "${PARAM:particle}_${PARAM:spectrum}_environmental"
     outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
     runDescription: ""
     runUser: "${ENV:USER}"
@@ -117,7 +129,12 @@ g4Manager:
           size: [5 m, 0, 0]
           source:
             particle: "gamma"
-            energy: {type: "formula", formula: "EnvironmentalGammas"}
+            energy:
+              select: "${PARAM:spectrum}"
+              cases:
+                formula: {type: "formula", formula: "EnvironmentalGammas"}
+                default: {type: "TH1D", filename: "gammas/EnvironmentalGammasFit.root",
+                          nameInFile: "${PARAM:spectrum}/EnvironmentalGammas"}
         neutron:
           size: [5 m, 0, 0]
           source:

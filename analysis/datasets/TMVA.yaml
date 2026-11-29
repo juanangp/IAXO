@@ -18,15 +18,16 @@
 #     (vetoPeaksTrigger, and vetoSaturatedTrigger those saturating the ADC) and after it
 #     (vetoPeaksDelayed*, e.g. neutron captures).
 # vetoes: true, the BDT of the Micromegas and the vetoes; false, of the Micromegas alone (its 8 observables),
-#   for the datasets without vetoes: trained with the data (the 55Fe of the run 229 as signal, the background
-#   of the run 228), it classifies the simulations of the background without muons (contaminations,
-#   environmental gammas) as the data, given as reference (signal) the dataset of the training, which keeps
-#   the BDT, e.g.:
+#   for the simulations: trained with the data (the 55Fe of the run 229 as signal, the background of the run
+#   228), it classifies every simulation (contaminations, environmental gammas, and muons and neutrons
+#   combined with their vetoes, the vetoes then a simple cut of BackgroundPlots.yaml, cuts.yaml:vetoes) as
+#   the data, given as reference (signal) the dataset of the training, which keeps the BDT, e.g.:
 #     restManager --c TMVA.yaml --i Dataset_Run229_Calibrated.root --set vetoes=false \
 #         --set signal=Dataset_Run229_Calibrated.root --set background=Dataset_Run228_Calibrated.root
 #     restManager --c TMVA.yaml --i Dataset_U238Body_Calibrated.root --set vetoes=false \
 #         --set signal=Dataset_Run229_TMVA.root
-#   The simulations do not reproduce the vetoes of the data: they are not classified by the BDT with vetoes.
+#   The simulations do not reproduce the vetoes of the data (no accidental peaks, and the simulated 55Fe
+#   has no vetoes): they are not classified by the BDT with vetoes.
 
 parameters:
   signal: "Dataset_Calibration-Vetoes_Calibrated.root"

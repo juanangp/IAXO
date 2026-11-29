@@ -66,6 +66,39 @@ spectrum with the resolution of the detector against the measured one), the flux
 `Environmental.yaml` (`flux`). The pencil beams (`frontal`, `lateral`) give its response to gammas of
 each energy.
 
+The fit (`simulations/gammas/FitEnvironmentalGammas.C`) takes the spectra of the NaI measured in the
+IAXOLab (2025, the folder `gammas-measurement`: `Merged_Background_<position>_900V_500Shaping.root` of its
+GammaAnalysis.C, one per position; not Position2, its peaks shifted irregularly) and fits each one, from
+300 to 2800 keV, with templates simulated with a flux of 1 gamma / s / cm2 (a sphere of 10 cm is enough:
+the flux inside is the same for any radius): the lines of K40, U238 and Th232 (`gammas/EnvironmentalLines.C`)
+and the continuum in six bands of the energy of the incident gamma (the events of the EnvironmentalGammas
+template by their primary energy: the shape of the continuum is fitted), folded with the resolution of the
+NaI, plus its intrinsic background (the spectrum inside the closed lead shielding, moved to the true energy
+by its Bi214 and K40 lines). The calibration of each campaign is corrected by a gain and an offset, started
+from its K40 and Tl208 lines:
+
+```
+restRoot -l -b -q -e '.x IAXO/simulations/gammas/EnvironmentalLines.C'
+restG4 IAXO/simulations/NaI.yaml --set spectrum=K40 --set sphereRadius="10 cm" --set flux=1 -e 1000000 -t 64
+(and spectrum=U238, Th232, formula)
+restRoot -l -b -q -e '.x IAXO/simulations/gammas/FitEnvironmentalGammas.C+("gammas-measurement")'
+```
+
+Its result per position: the flux of each source, of each band of the continuum and their total (gammas /
+s / cm2), the resolution, the correction of the calibration, the canvas `<position>.pdf` and, in
+`gammas/EnvironmentalGammasFit.root`, the measured spectrum, the model and the source spectrum fitted
+(`EnvironmentalGammas`, counts / s / cm2 per keV bin). `Environmental.yaml` simulates the spectrum of a
+position with its total flux, e.g. Position3, the top of the shielding of IAXO-D1:
+
+```
+restG4 IAXO/simulations/Environmental.yaml -n 20000000 --set spectrum=Position3 --set flux=2.99
+```
+
+First results (2026-11-30): total 2.6-3.2 gammas / s / cm2 in the laboratory (3.0 at Position3), 1.9
+outside; the total does not depend on the model of the continuum, its split between the lines and the
+continuum does (the bands of the continuum absorb part of the lines); chi2 / ndf about 100-400 (the
+statistics of 50-160 h per position: the errors of the fit are only statistical).
+
 Not migrated: the cosmic rays from formulas (`cosmics/gammas`, `muons`, `neutrons`: the formulas Cosmic and
 SinCos2 are not in rest-for-physics-toolkit; CRY and the spectra of HENSA replace them), the geantino checks
 of HENSA, the gammas of the telescope (`contamination/telescope`, BabyIAXO telescope pipe not kept), the walls
