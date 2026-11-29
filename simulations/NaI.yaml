@@ -1,0 +1,101 @@
+# The 3" x 3" NaI scintillator of the measurement of the environmental gammas of the IAXOLab (legacy
+# iaxo-simulations montecarlo/background/environmental/sphere/scintillator; geometry ../geometry/NaI.gdml):
+# its spectrum for the environmental radiation, to fit the flux of the gammas of the laboratory to the
+# measured spectrum (the flux parameter of Environmental.yaml), and its response to gammas of each energy:
+#   restG4 NaI.yaml                                    (environmental gammas, sphere of 5 m)
+#   restG4 NaI.yaml --set particle=neutron             (environmental neutrons)
+#   restG4 NaI.yaml --set source=frontal --set naiAssembly=NaI
+#   restG4 NaI.yaml --set source=lateral --set naiAssembly=NaI
+# source:
+#   sphere:  as Environmental.yaml, particles from a sphere of 5 m around the crystal towards its inside
+#            (angular distribution Sin2theta), the formula EnvironmentalGammas (250 keV to 10 MeV) or
+#            EnvironmentalNeutrons (particle); with the housing as the legacy simulation_sphere.rml and
+#            simulation_sphere_neutrons.rml;
+#   frontal: a pencil beam of gammas, flat from 0 to 10 MeV, along the axis of the crystal onto its face
+#            (from z = -100 mm), the legacy simulation_direct_frontal.rml;
+#   lateral: the same onto its side (from y = -100 mm, along +y), simulation_direct_lateral.rml; the legacy
+#            beams were simulated on the crystal alone (naiAssembly=NaI).
+# naiAssembly (../geometry/NaI.gdml): NaICovered, the crystal in its aluminium housing, or NaI, the crystal
+#   alone.
+# flux (source sphere): the omnidirectional flux of the particles in the laboratory (counts / s / cm2, in
+#   the energy range of their formula), for the exposure (the events over flux x pi r^2, r 5 m), as
+#   Environmental.yaml; 0 (default): not computed.
+# The energy deposited in the crystal is the energy of the events (the resolution of the detector is not
+# simulated). Output: Run<runNumber>_<particle>_<source>_NaI.root.
+
+parameters:
+  source: "sphere"
+  particle: "gamma"
+  flux: "0"
+  # Geometry (../geometry/NaI.gdml)
+  naiAssembly: "NaICovered"
+
+g4Manager:
+  class: "TRestGeant4Manager"
+
+  run:
+    class: "TRestRun"
+    mainDataPath: ""
+    verbose: "info"
+    experimentName: "NaI"
+    runType: "simulation"
+    runNumber: "1"
+    runTag: "${PARAM:particle}_${PARAM:source}"
+    outputFileName: "Run[runNumber]_[runTag]_[experimentName].root"
+    runDescription: ""
+    runUser: "${ENV:USER}"
+
+  geant4Metadata:
+    class: "TRestGeant4Metadata"
+    gdmlFilename: "../geometry/NaI.gdml"
+    nRequestedEntries: 100000          # events with energy in the crystal (-e)
+    saveAllEvents: false
+    storeHadronicTargetInfo: true
+    fullChain: true
+    removeUnwantedTracks: true
+    removeUnwantedTracksKeepZeroEnergyTracks: true
+    activateAllVolumes: true
+    activeVolumes:
+      - {name: "naiCrystalVolume", maxStep: 0.05 mm, sensitive: true}
+
+    generator:
+      select: "${PARAM:source}"
+      cases:
+        sphere:
+          type: "surface"
+          shape: "sphere"
+          size: [5 m, 0, 0]
+          position: [0, 0, 0]
+          flux: "${PARAM:flux}"
+          source:
+            select: "${PARAM:particle}"
+            angular:
+              type: "formula"
+              formula: "Sin2theta"
+            cases:
+              gamma:
+                particle: "gamma"
+                energy: {type: "formula", formula: "EnvironmentalGammas"}
+              neutron:
+                particle: "neutron"
+                energy: {type: "formula", formula: "EnvironmentalNeutrons"}
+        frontal:
+          type: "point"
+          position: [0, 0, -100 mm]
+          source:
+            particle: "gamma"
+            energy: {type: "flat", range: [0, 10 MeV]}
+            angular: {type: "flux", direction: [0, 0, 1]}
+        lateral:
+          type: "point"
+          position: [0, -100 mm, 0]
+          source:
+            particle: "gamma"
+            energy: {type: "flat", range: [0, 10 MeV]}
+            angular: {type: "flux", direction: [0, 1, 0]}
+
+  physicsG4:
+    select: "${PARAM:particle}"
+    cases:
+      neutron: {include: "physics.yaml:neutrons"}
+      default: {include: "physics.yaml:decays"}

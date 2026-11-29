@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+
+<!DOCTYPE gdml [
+<!ENTITY materials SYSTEM "https://github.com/rest-for-physics-toolkit/rest-common-materials/releases/download/v1.0/materials.xml">
+<!-- Variant, a parameter of the restG4 configuration (../simulations/NaI.yaml):
+       naiAssembly: NaICovered (the crystal in its aluminium housing) or NaI (the crystal alone) -->
+<!ENTITY naiAssembly "NaICovered">
+]>
+
+<!-- The 3" x 3" NaI scintillator of the measurement of the environmental gammas of the IAXOLab (legacy
+     iaxo-simulations montecarlo/background/environmental/sphere/scintillator, geometry.gdml and
+     geometry_cover.gdml): a NaI cylinder (radius 38.1 mm, length 76.2 mm, axis along z, centred at the
+     origin), with its aluminium housing (a tube 2.4 mm thick around it and a disk 3.2 mm thick at each end),
+     in vacuum. The crystal is the volume naiCrystalVolume. -->
+
+<gdml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="http://service-spi.web.cern.ch/service-spi/app/releases/GDML/schema/gdml.xsd">
+
+    <define>
+        <!-- World (vacuum): it must contain the sphere of the source of ../simulations/NaI.yaml -->
+        <constant name="worldSize" value="10200"/>
+        <!-- Crystal and housing, in mm -->
+        <constant name="naiRadius" value="38.1"/>
+        <constant name="naiLength" value="76.2"/>
+        <constant name="naiHousingRadius" value="40.5"/>
+        <constant name="naiHousingEndThickness" value="3.2"/>
+    </define>
+
+    &materials;
+
+    <solids>
+        <box name="worldSolid" x="worldSize" y="worldSize" z="worldSize" lunit="mm"/>
+        <tube name="naiCrystalSolid" rmin="0" rmax="naiRadius" z="naiLength" deltaphi="360" aunit="deg"
+              lunit="mm"/>
+        <tube name="naiHousingSolid" rmin="naiRadius" rmax="naiHousingRadius" z="naiLength" deltaphi="360"
+              aunit="deg" lunit="mm"/>
+        <tube name="naiHousingEndSolid" rmin="0" rmax="naiHousingRadius" z="naiHousingEndThickness"
+              deltaphi="360" aunit="deg" lunit="mm"/>
+    </solids>
+
+    <structure>
+        <volume name="naiCrystalVolume">
+            <materialref ref="G4_SODIUM_IODIDE"/>
+            <solidref ref="naiCrystalSolid"/>
+        </volume>
+        <volume name="naiHousingVolume">
+            <materialref ref="G4_Al"/>
+            <solidref ref="naiHousingSolid"/>
+        </volume>
+        <volume name="naiHousingEndVolume">
+            <materialref ref="G4_Al"/>
+            <solidref ref="naiHousingEndSolid"/>
+        </volume>
+
+        <!-- The crystal alone -->
+        <assembly name="NaI">
+            <physvol name="naiCrystal">
+                <volumeref ref="naiCrystalVolume"/>
+            </physvol>
+        </assembly>
+
+        <!-- The crystal in its housing -->
+        <assembly name="NaICovered">
+            <physvol name="naiCrystalCovered">
+                <volumeref ref="naiCrystalVolume"/>
+            </physvol>
+            <physvol name="naiHousing">
+                <volumeref ref="naiHousingVolume"/>
+            </physvol>
+            <physvol name="naiHousingEndMinus">
+                <volumeref ref="naiHousingEndVolume"/>
+                <position name="naiHousingEndMinusPosition" z="-naiLength/2-naiHousingEndThickness/2"
+                          unit="mm"/>
+            </physvol>
+            <physvol name="naiHousingEndPlus">
+                <volumeref ref="naiHousingEndVolume"/>
+                <position name="naiHousingEndPlusPosition" z="naiLength/2+naiHousingEndThickness/2"
+                          unit="mm"/>
+            </physvol>
+        </assembly>
+
+        <volume name="World">
+            <materialref ref="G4_Galactic"/>
+            <solidref ref="worldSolid"/>
+            <physvol name="Detector">
+                <volumeref ref="&naiAssembly;"/>
+            </physvol>
+        </volume>
+    </structure>
+
+    <setup name="Default" version="1.0">
+        <world ref="World"/>
+    </setup>
+</gdml>

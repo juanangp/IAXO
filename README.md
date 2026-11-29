@@ -16,11 +16,13 @@ rest-common-readouts.
 | `geometry/electronics.gdml` | Front-end cards and flat cables. |
 | `geometry/shielding.gdml` | Lead shielding with its copper box, as a block or in 1 cm layers. |
 | `geometry/vetoes.gdml` | Veto system: six sides of three layers of scintillators. |
+| `geometry/NaI.gdml` | The 3" x 3" NaI scintillator of the measurement of the environmental gammas, with or without its aluminium housing. |
 | `simulations/Contamination.yaml` | restG4: radioactive decays in a volume of the setup (materials, radon). |
 | `simulations/Cosmics.yaml` | restG4: cosmic rays, the showers of CRY (called by restG4) or the neutrons of HENSA (`simulations/cosmics/`). |
 | `simulations/CosmicRates.C` | Rate of the events of the cosmic simulations per second simulated. |
 | `simulations/cosmics/SetFluxUnits.C` | Units of the content of the spectra of HENSA (title of their z axis), for their exposure. |
 | `simulations/Environmental.yaml` | restG4: environmental gammas, neutrons and electrons from a sphere. |
+| `simulations/NaI.yaml` | restG4: the NaI scintillator, with the sphere of the environmental gammas or neutrons, or a pencil beam of gammas (its response), for the flux of the gammas of the laboratory. |
 | `simulations/Calibration.yaml` | restG4: X-rays from the pipe (55Fe, `simulations/calibration/Fe55.root`, or flat). |
 | `simulations/physics.yaml` | Physics lists of the simulations. |
 | `simulations/Geant4ToRaw.yaml` | Response of the Micromegas: from the Geant4 events to raw signals, as the data. |
@@ -36,7 +38,7 @@ The materials are those of
 [rest-common-materials](https://github.com/rest-for-physics-toolkit/rest-common-materials) v1.0 and the
 readouts (`IAXO.root`: `IAXO_D1_Readout`, the Micromegas, 120 + 120 strips, 0.5 mm pitch, rotated 45
 degrees; `IAXO_D1_Vetoes`, the vetoes, generated from `geometry/setup.gdml` of this repository) those of
-[rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts) v1.1, read by URL
+[rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts) v1.2, read by URL
 (downloaded once and cached in `$REST_HOME/.rest/download`).
 
 ## Documentation

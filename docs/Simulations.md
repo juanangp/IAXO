@@ -32,6 +32,8 @@ For many jobs (e.g. every isotope in every volume of the background model) in HT
 | `cosmics/hensa/neutrons/simulation_<place>_<range>` | `Cosmics.yaml --set generator=cosmic --set spectrum=hensa_cosmics_<place>_<range>_sincos2` |
 | `cosmics/hensa/neutrons/simulation_cryangle_<place>_<range>` | `Cosmics.yaml --set generator=cosmic --set spectrum=hensa_cosmics_<place>_<range>_cryangle` |
 | `environmental/sphere/gammas`, `neutrons` | `Environmental.yaml --set particle=gamma` (`neutron`); `_vetoes`: `--set sensitive=all` |
+| `environmental/sphere/scintillator/simulation_sphere`, `_sphere_neutrons` | `NaI.yaml` (`--set particle=neutron`) |
+| `environmental/sphere/scintillator/simulation_direct_frontal`, `_lateral` | `NaI.yaml --set source=frontal --set naiAssembly=NaI` (`lateral`) |
 | `environmental/sphere/electrons` | `Environmental.yaml --set particle=electron --set shieldingAssembly=None --set vetoAssembly=None --set pipeAssembly=DetectorPipe` |
 | `xray-cuts/simulation_calibration_fe55`, `simulation_uniform` | `Calibration.yaml --set source=fe55` (`uniform`); Ar 1%: `--set gas=Argon1%Isobutane1.4bar` |
 
@@ -54,10 +56,16 @@ only in the simulations without neutrons) and sources. Differences:
   used. `simulations/CosmicRates.C` gives the rate of the events of each simulation per second of its
   exposure, the real time it represents.
 
+The NaI scintillator (`NaI.yaml`, geometry `NaI.gdml`) is the 3" x 3" NaI of the measurement of the
+environmental gammas of the IAXOLab: its spectrum for the sphere of `Environmental.yaml` is the reference
+to fit the flux of the gammas of the laboratory to the measured spectrum (forward folding: the simulated
+spectrum with the resolution of the detector against the measured one), the flux then given to
+`Environmental.yaml` (`flux`). The pencil beams (`frontal`, `lateral`) give its response to gammas of
+each energy.
+
 Not migrated: the cosmic rays from formulas (`cosmics/gammas`, `muons`, `neutrons`: the formulas Cosmic and
 SinCos2 are not in rest-for-physics-toolkit; CRY and the spectra of HENSA replace them), the geantino checks
-of HENSA, the gammas of the telescope (`contamination/telescope`, BabyIAXO telescope pipe not kept), the
-walls of concrete (`environmental/walls`, their input spectra `<isotope>_CONCRETE_1000mm.root` are not in
-the repository), the studies of a scintillator alone (`environmental/sphere/scintillator`, own geometry),
-`liquidO` (IAXO-LiquidO geometry) and `montecarlo/detector` (generic response of a gas cell, restG4
-example 14) and `signal` (axion signal, axionlib).
+of HENSA, the gammas of the telescope (`contamination/telescope`, BabyIAXO telescope pipe not kept), the walls
+of concrete (`environmental/walls`, their input spectra `<isotope>_CONCRETE_1000mm.root` are not in the
+repository), `liquidO` (IAXO-LiquidO geometry) and `montecarlo/detector` (generic response of a gas cell,
+restG4 example 14) and `signal` (axion signal, axionlib).
