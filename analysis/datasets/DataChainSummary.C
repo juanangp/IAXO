@@ -48,10 +48,13 @@
 
 namespace {
 
-// The BDTs (the suffix of their datasets and a name), the fiducial regions of the background (radius, mm)
+// The BDTs (the suffix of their datasets and a short name: MM+V with the observables of the Micromegas and
+// of the vetoes, MM with those of the Micromegas only), the fiducial regions of the background (radius, mm)
 // and the energy windows (keV)
 const std::array<std::pair<std::string, std::string>, 2> kBDTs = {
-    {{"-Vetoes", "BDT of the Micromegas and the vetoes"}, {"-Vetoes-MMBDT", "BDT of the Micromegas"}}};
+    {{"-Vetoes", "BDT MM+V"}, {"-Vetoes-MMBDT", "BDT MM"}}};
+// The name of a selection: a BDT without (v = 0) or with (v = 1) the veto cut
+std::string SelectionName(size_t b, int v) { return kBDTs[b].second + (v == 0 ? "" : ", veto cut"); }
 constexpr std::array<double, 2> kRadii = {10, 20};
 constexpr std::array<std::pair<double, double>, 2> kWindows = {{{1, 7}, {1, 10}}};
 constexpr double kBinWidth = 0.5;  // keV, the background spectra
@@ -253,58 +256,71 @@ void DataChainSummary(const std::string& directory = ".",
 
     // Tables
     std::printf("\nCalibrations of %s (r < 1 cm); BDT cuts at 80 %% of the calibration\n", directory.c_str());
-    std::printf("%-9s %7s %8s %8s %7s %6s %11s %11s %7s\n", "Campaign", "Cal h", "Cal ev", "Peak ADC",
-                "E keV", "FWHM%", "BDT vetoes", "BDT MM", "Bkg h");
+    std::printf("%-9s %7s %8s %8s %7s %6s %12s %12s %7s\n", "Campaign", "Cal h", "Cal ev", "Peak ADC",
+                "E keV", "FWHM%", "Cut BDT MM+V", "Cut BDT MM", "Bkg h");
     for (const auto& c : campaigns) {
-        std::printf("%-9s %7.1f %8lld %8.0f %7.2f %6.1f %11.3f %11.3f %7.1f\n", c.name.c_str(),
+        std::printf("%-9s %7.1f %8lld %8.0f %7.2f %6.1f %12.3f %12.3f %7.1f\n", c.name.c_str(),
                     c.calibrationHours, c.calibrationEntries, c.peakADC, c.peakEnergy, c.fwhm, c.bdtCut[0],
                     c.bdtCut[1], c.backgroundHours);
     }
-    for (size_t b = 0; b < kBDTs.size(); b++) {
-        std::printf("\nBackground after the %s: counts (rate in c/keV/cm2/s), without | with the simple veto "
-                    "cut (no veto peak at the trigger)\n",
-                    kBDTs[b].second.c_str());
-        std::printf("%-9s", "Campaign");
-        for (const double radius : kRadii) {
-            for (const auto& [lo, hi] : kWindows) {
-                std::printf(" %33s", Form("r < %.0f cm, %.0f-%.0f keV: BDT | + veto", radius / 10, lo, hi));
-            }
-        }
-        std::printf("\n");
-        double totals[2][2][2] = {};
-        double seconds = 0;
-        for (const auto& c : campaigns) {
-            if (!c.selected[b]) {
-                std::printf("%-9s no Dataset_Background%s%s_Selected.root\n", c.name.c_str(), c.name.c_str(),
-                            kBDTs[b].first.c_str());
-                continue;
-            }
-            seconds += c.backgroundHours * 3600;
-            std::printf("%-9s", c.name.c_str());
-            for (size_t r = 0; r < kRadii.size(); r++) {
-                for (size_t w = 0; w < kWindows.size(); w++) {
-                    const auto& k = c.counts[b][r][w];
-                    std::printf(" %4.0f (%8.2e) | %4.0f (%8.2e)", k[0].counts, k[0].rate, k[1].counts,
-                                k[1].rate);
-                    for (int v = 0; v < 2; v++) totals[r][w][v] += k[v].counts;
-                }
+
+    // Background: a table per fiducial region and energy window, a column per selection (counts and rate)
+    std::printf("\nBackground selections (each BDT trained per campaign, cut at 80 %% of its calibration):\n"
+                "  BDT MM+V            BDT of the observables of the Micromegas and of the vetoes\n"
+                "  BDT MM              BDT of the observables of the Micromegas only\n"
+                "  ..., veto cut       and no veto peak at the trigger (vetoPeaksTrigger == 0)\n"
+                "Each cell: counts and rate (c/keV/cm2/s); - the selection is missing (no Dataset_Background"
+                "<N><suffix>_Selected.root)\n");
+    for (size_t r = 0; r < kRadii.size(); r++) {
+        for (size_t w = 0; w < kWindows.size(); w++) {
+            const double area = AreaCm2(kRadii[r]);
+            const double width = kWindows[w].second - kWindows[w].first;
+            std::printf("\nBackground in r < %.0f cm (%.2f cm2), %.0f-%.0f keV\n", kRadii[r] / 10, area,
+                        kWindows[w].first, kWindows[w].second);
+            std::printf("%-9s %7s", "Campaign", "Bkg h");
+            for (size_t b = 0; b < kBDTs.size(); b++) {
+                for (int v = 0; v < 2; v++) std::printf(" %19s", SelectionName(b, v).c_str());
             }
             std::printf("\n");
-        }
-        if (seconds <= 0) continue;
-        std::printf("All campaigns, %.1f h (68 %% Poisson intervals):\n", seconds / 3600);
-        for (size_t r = 0; r < kRadii.size(); r++) {
-            for (size_t w = 0; w < kWindows.size(); w++) {
-                const double width = kWindows[w].second - kWindows[w].first;
-                std::printf("  r < %.0f cm, %.0f-%.0f keV:", kRadii[r] / 10, kWindows[w].first,
-                            kWindows[w].second);
-                for (int v = 0; v < 2; v++) {
-                    const auto t = MakeCounts(totals[r][w][v], seconds, AreaCm2(kRadii[r]), width);
-                    std::printf("  %s %.0f counts, %.2e (%.2e - %.2e)", v == 0 ? "BDT" : "BDT + veto",
-                                t.counts, t.rate, t.low, t.high);
+            double totals[2][2] = {}, seconds[2] = {}, hours = 0;
+            for (const auto& c : campaigns) {
+                std::printf("%-9s %7.1f", c.name.c_str(), c.backgroundHours);
+                if (c.backgroundHours <= 0) {
+                    std::printf("  no background (Dataset_Background%s-Vetoes_Calibrated.root)\n",
+                                c.name.c_str());
+                    continue;
+                }
+                hours += c.backgroundHours;
+                for (size_t b = 0; b < kBDTs.size(); b++) {
+                    if (c.selected[b]) seconds[b] += c.backgroundHours * 3600;
+                    for (int v = 0; v < 2; v++) {
+                        if (!c.selected[b]) {
+                            std::printf(" %19s", "-");
+                            continue;
+                        }
+                        const auto& k = c.counts[b][r][w][v];
+                        std::printf(" %19s", Form("%.0f  %8.2e", k.counts, k.rate));
+                        totals[b][v] += k.counts;
+                    }
                 }
                 std::printf("\n");
             }
+            // All the campaigns with each selection, and the 68 % Poisson interval of the rate
+            std::printf("%-9s %7.1f", "All", hours);
+            for (size_t b = 0; b < kBDTs.size(); b++) {
+                for (int v = 0; v < 2; v++) {
+                    const auto t = MakeCounts(totals[b][v], seconds[b], area, width);
+                    std::printf(" %19s", seconds[b] > 0 ? Form("%.0f  %8.2e", t.counts, t.rate) : "-");
+                }
+            }
+            std::printf("\n%-17s", "  68 % interval");
+            for (size_t b = 0; b < kBDTs.size(); b++) {
+                for (int v = 0; v < 2; v++) {
+                    const auto t = MakeCounts(totals[b][v], seconds[b], area, width);
+                    std::printf(" %19s", seconds[b] > 0 ? Form("%.2e-%.2e", t.low, t.high) : "-");
+                }
+            }
+            std::printf("\n");
         }
     }
 
@@ -381,8 +397,8 @@ void DataChainSummary(const std::string& directory = ".",
                 for (size_t c = 0; c < campaigns.size(); c++) {
                     auto h = campaigns[c].spectra[b][r][v].get();
                     if (!h) continue;
-                    h->SetTitle(Form("%s%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)",
-                                     kBDTs[b].second.c_str(), v == 0 ? "" : " + veto cut", kRadii[r] / 10));
+                    h->SetTitle(Form("%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)",
+                                     SelectionName(b, v).c_str(), kRadii[r] / 10));
                     h->SetLineColor(kColors[c % kColors.size()]);
                     h->SetMaximum(10 * std::max(maximum, 1e-8));
                     h->SetMinimum(1e-7);
@@ -414,9 +430,8 @@ void DataChainSummary(const std::string& directory = ".",
     canvas.Clear();
     canvas.Divide(2, 1);
     std::vector<std::unique_ptr<TGraphAsymmErrors>> graphs;
-    // (BDT, veto cut, label, color)
-    const std::vector<std::tuple<int, int, const char*, int>> series = {
-        {0, 0, "BDT vetoes", kBlue + 1}, {1, 1, "BDT MM + veto cut", kRed + 1}};
+    // (BDT, veto cut, color)
+    const std::vector<std::tuple<int, int, int>> series = {{0, 0, kBlue + 1}, {1, 1, kRed + 1}};
     for (size_t w = 0; w < kWindows.size(); w++) {
         canvas.cd(w + 1);
         gPad->SetLogy();
@@ -425,7 +440,7 @@ void DataChainSummary(const std::string& directory = ".",
         const size_t firstGraph = graphs.size();
         int index = 0;
         for (size_t r = 0; r < kRadii.size(); r++) {
-            for (const auto& [b, v, label, color] : series) {
+            for (const auto& [b, v, color] : series) {
                 auto graph = std::make_unique<TGraphAsymmErrors>();
                 for (size_t c = 0; c < campaigns.size(); c++) {
                     if (!campaigns[c].selected[b]) continue;
@@ -442,7 +457,8 @@ void DataChainSummary(const std::string& directory = ".",
                 graph->SetMarkerStyle(r == 0 ? 20 : 24);
                 graph->SetMarkerColor(color);
                 graph->SetLineColor(color);
-                legend->AddEntry(graph.get(), Form("r < %.0f cm, %s", kRadii[r] / 10, label), "p");
+                legend->AddEntry(graph.get(),
+                                 Form("r < %.0f cm, %s", kRadii[r] / 10, SelectionName(b, v).c_str()), "p");
                 graphs.push_back(std::move(graph));
                 index++;
             }
