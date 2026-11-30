@@ -25,7 +25,8 @@
 #   CAMPAIGNS: the campaigns, separated by spaces, each the calibration runs and the background runs
 #     separated by ":" (runs separated by ","), e.g. "343,344,345:346"; the campaign is named after its first
 #     calibration run (samples Calibration<run> and Background<run>). Default: the runs with vetoes of
-#     October and November 2026 (below);
+#     October and November 2026 (below), without the calibration 337 (one file, ~3000 events: its
+#     background 338, 339 goes with the calibration 340, taken right after it);
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
 #   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines, e.g. "--set sampling=20ns";
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
@@ -40,7 +41,7 @@ dataDir=${1:?"Usage: DataChain.sh <data dir> <output dir> [jobs]"}
 outputDir=${2:?"Usage: DataChain.sh <data dir> <output dir> [jobs]"}
 jobs=${3:-8}
 step=${STEP:-all}
-campaigns=${CAMPAIGNS:-"317:318 333:334 335:336 337:338,339 340:341,342 343,344,345:346"}
+campaigns=${CAMPAIGNS:-"317:318 333:334 335:336 340:338,339,341,342 343,344,345:346"}
 dryRun=${DRY_RUN:-0}
 
 config=$(realpath "${BASH_SOURCE[0]%/*}")
