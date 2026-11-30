@@ -49,9 +49,10 @@ stopped muon), at the trigger (`vetoPeaksTrigger`, -1 to 3 us, and `vetoSaturate
 saturating the ADC, over 3500 ADC: mostly muons in the vetoes of high gain, 52 % of the events of the run
 346 and 0.8 % of the calibration 344) and after it (`vetoPeaksDelayed3to10us`, `10to30us`, `30to60us`: e.g.
 neutron captures in the cadmium of the vetoes). `BackgroundPlots.yaml` draws the spectrum of a combined
-dataset (0 to 14 keV, bins of 0.5 keV, rate in the whole readout of 36 cm2) without and with a simple veto
-cut (`cuts.yaml`, any veto peak at the trigger) and gives the counts and the rate in the window of the
-background, 1 to 7 keV. The calibration by segments of the readout (gain map,
+dataset (0 to 14 keV, bins of 0.5 keV, rate per cm2) in the fiducial regions of the background, the main
+track within 1 cm and 2 cm of the centre (3.14 and 12.57 cm2), without and with a simple veto cut
+(`cuts.yaml`, any veto peak at the trigger), and gives the counts and the rate in each region in the
+windows of the background, 1 to 7 keV and 1 to 10 keV. The calibration by segments of the readout (gain map,
 `GainMap.yaml`) is not part of the chain: it is for special runs (e.g. a calibration illuminating the
 whole readout).
 

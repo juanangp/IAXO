@@ -31,6 +31,8 @@ rest-common-readouts.
 | `simulations/Geant4ToRawVetoes.yaml` | Response of the vetoes: raw signals of the vetoes. |
 | `analysis/RawToTracks.yaml` | Micromegas: raw signals (data of FEMDAQ, feminos-daq, MultiFEMINOS or simulation) to tracks and their analysis. |
 | `analysis/VetoAnalysis.yaml` | Vetoes: amplitude and time of each veto signal. |
+| `analysis/DataChain.sh` | Data with vetoes by campaigns (a calibration and the background after it): RawToTracks and VetoAnalysis of every file (in parallel, resumable), then for each campaign the datasets calibrated with its calibration, its BDT with vetoes and the spectra ([Datasets](docs/Datasets.md)). |
+| `analysis/datasets/DataChainSummary.C` | Summary of the campaigns of `DataChain.sh`: calibration peak and resolution, gain of each calibration file in time, background rates after the BDT with the vetoes and after the BDT of the Micromegas alone, without and with the veto cut, in r < 1 and 2 cm and 1-7 and 1-10 keV (tables and `DataChainSummary.pdf`). |
 | `analysis/DAQToRaw.yaml` | Raw signals of the data files (FEMDAQ, feminos-daq, MultiFEMINOS) as REST files, e.g. for the event display. |
 | `analysis/DAQViewer.yaml` | Event display of the data files of femclient (restDAQ): the Micromegas and the vetoes. |
 | `analysis/VetoAccidentals.yaml` | Vetoes: accidental coincidences, the fraction of events with veto peaks at the trigger and in a control window. |

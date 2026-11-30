@@ -1,16 +1,19 @@
-# Background of IAXO-D1: the calibrated spectrum of a background dataset, data or simulation, in the whole
-# readout (120 strips of 0.5 mm per axis: 6 x 6 cm, 36 cm2), as a rate (counts / keV / cm2 / s), and the
-# counts and the mean rate in the energy window of the background (cuts.yaml: backgroundWindow, 1 to 7 keV);
-# for a dataset combined with its vetoes (Combine.yaml), also with a simple veto cut (cuts.yaml: vetoes).
+# Background of IAXO-D1: the calibrated spectrum of a background dataset, data or simulation, in the fiducial
+# regions of the background, the main track within 1 cm and 2 cm of the centre of the readout (cuts.yaml:
+# fiducial, fiducial2cm: 3.14 and 12.57 cm2), as a rate (counts / keV / cm2 / s), and the counts and the mean
+# rate in each region in the energy windows 1 to 7 keV and 1 to 10 keV (cuts.yaml: backgroundWindow,
+# backgroundWindow10); for a dataset combined with its vetoes (Combine.yaml), also with a simple veto cut
+# (cuts.yaml: vetoes).
 # The input is a dataset of any step of the chain, e.g. the calibrated one or the one selected by the BDT
 # (Selection.yaml) or by the log odds (LogOddsSelection.yaml), given by `sample`: the input is
-# Dataset_<sample>.root and the output BackgroundPlots_<sample>.pdf:
+# Dataset_<sample>.root (a pattern of several datasets is summed, e.g. "Background*-Vetoes_Selected") and the
+# output BackgroundPlots_<sample>.pdf:
 #   restManager --c BackgroundPlots.yaml --set sample=Background-Vetoes_Selected
 #   restManager --c BackgroundPlots.yaml --set sample=Background-Vetoes_Calibrated
 # time: the time of the rates, in hours: runLength for the data (the length of the runs), exposureTime for
 #   the simulations of cosmic rays (their exposure: the real time they represent, not their computing
 #   time, written by restG4 for the cosmic and cry generators and kept by the chain):
-#   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_LogOddsSelected --set time=exposureTime
+#   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_Selected --set time=exposureTime
 #   The simulations of contaminations, exposureTime with their activity (Contamination.yaml
 #   --set activity=...: the decays over the activity); without it, no time (the background per decay).
 # vetoes: true for a dataset combined with its vetoes, false without them (no veto cut).
@@ -24,58 +27,139 @@ manager:
   class: "TRestManager"
   name: "manager"
 
+  fiducial: {include: "cuts.yaml:fiducial"}
+  fiducial2cm: {include: "cuts.yaml:fiducial2cm"}
   backgroundWindow: {include: "cuts.yaml:backgroundWindow"}
+  backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
   vetoes: {include: "cuts.yaml:vetoes"}
 
+  # A panel per fiducial region and energy window (counts and rate: over pi r^2 and the width of the window),
+  # without the veto cut (first row) and with it (second row); the spectra of the two regions below
   backgroundPlots:
     class: "TRestAnalysisPlot"
     inputFileName: "Dataset_${PARAM:sample}.root"
     previewPlot: false
-    canvasSize: [1500, 600]
-    canvasDivisions: [3, 1]
+    canvasSize:
+      select: "${PARAM:vetoes}"
+      cases:
+        "true": [1600, 1100]
+        "false": [1600, 750]
+    canvasDivisions:
+      select: "${PARAM:vetoes}"
+      cases:
+        "true": [4, 3]
+        "false": [4, 2]
     save: "BackgroundPlots_${PARAM:sample}.pdf"
     panels:
       select: "${PARAM:vetoes}"
       cases:
         "true":
-          - textSize: 0.05
-            cuts: ["backgroundWindow"]
+          - textSize: 0.06
+            cuts: ["fiducial", "backgroundWindow"]
             labels:
-              - {text: "Run {run.runNumber}, {run.runTag}", position: [0.1, 0.85]}
-              - {text: "Time: {${PARAM:time}|%.3g} h, readout 36 cm^{2}", position: [0.1, 0.75]}
-              - {text: "1-7 keV: {entries} counts", position: [0.1, 0.65]}
-              - {text: "Rate: {entries/(${PARAM:time}*3600*36*6)|3} c/keV/cm^{2}/s", position: [0.1, 0.55]}
-          - textSize: 0.05
-            cuts: ["backgroundWindow", "vetoes"]
+              - {text: "Run {run.runNumber}, {run.runTag}", position: [0.05, 0.85]}
+              - {text: "Time: {${PARAM:time}|%.3g} h", position: [0.05, 0.72]}
+              - {text: "r < 1 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*3.14159*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial", "backgroundWindow10"]
             labels:
-              - {text: "Veto cut (no veto peak at the trigger)", position: [0.1, 0.85]}
-              - {text: "1-7 keV: {entries} counts", position: [0.1, 0.65]}
-              - {text: "Rate: {entries/(${PARAM:time}*3600*36*6)|3} c/keV/cm^{2}/s", position: [0.1, 0.55]}
+              - {text: "r < 1 cm, 1-10 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*3.14159*9)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial2cm", "backgroundWindow"]
+            labels:
+              - {text: "r < 2 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*12.5664*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial2cm", "backgroundWindow10"]
+            labels:
+              - {text: "r < 2 cm, 1-10 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*12.5664*9)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial", "backgroundWindow", "vetoes"]
+            labels:
+              - {text: "Veto cut (no veto peak at the trigger)", position: [0.05, 0.75]}
+              - {text: "r < 1 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*3.14159*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial", "backgroundWindow10", "vetoes"]
+            labels:
+              - {text: "r < 1 cm, 1-10 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*3.14159*9)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial2cm", "backgroundWindow", "vetoes"]
+            labels:
+              - {text: "r < 2 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*12.5664*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial2cm", "backgroundWindow10", "vetoes"]
+            labels:
+              - {text: "r < 2 cm, 1-10 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*12.5664*9)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
         "false":
-          - textSize: 0.05
-            cuts: ["backgroundWindow"]
+          - textSize: 0.06
+            cuts: ["fiducial", "backgroundWindow"]
             labels:
-              - {text: "Run {run.runNumber}, {run.runTag}", position: [0.1, 0.85]}
-              - {text: "Time: {${PARAM:time}|%.3g} h, readout 36 cm^{2}", position: [0.1, 0.75]}
-              - {text: "1-7 keV: {entries} counts", position: [0.1, 0.65]}
-              - {text: "Rate: {entries/(${PARAM:time}*3600*36*6)|3} c/keV/cm^{2}/s", position: [0.1, 0.55]}
+              - {text: "Run {run.runNumber}, {run.runTag}", position: [0.05, 0.85]}
+              - {text: "Time: {${PARAM:time}|%.3g} h", position: [0.05, 0.72]}
+              - {text: "r < 1 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*3.14159*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial", "backgroundWindow10"]
+            labels:
+              - {text: "r < 1 cm, 1-10 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*3.14159*9)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial2cm", "backgroundWindow"]
+            labels:
+              - {text: "r < 2 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*12.5664*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
+          - textSize: 0.06
+            cuts: ["fiducial2cm", "backgroundWindow10"]
+            labels:
+              - {text: "r < 2 cm, 1-10 keV: {entries} counts", position: [0.05, 0.55]}
+              - {text: "{entries/(${PARAM:time}*3600*12.5664*9)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
     plots:
-      - name: "Spectrum"
+      - name: "r < 1 cm"
         xLabel: "Energy (keV)"
         yLabel: "Rate (c/keV/cm^{2}/s)"
         logY: true
         legend: true
-        scale: "binSize*${PARAM:time}*3600*36"
+        scale: "binSize*${PARAM:time}*3600*3.14159"
         histos:
           select: "${PARAM:vetoes}"
           cases:
             "true":
-              - name: "Whole readout"
+              - name: "r < 1 cm"
                 variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
-              - name: "Whole readout, veto cut"
+                cuts: ["fiducial"]
+              - name: "r < 1 cm, veto cut"
                 variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
-                cuts: ["vetoes"]
+                cuts: ["fiducial", "vetoes"]
                 lineColor: "kRed+1"
             "false":
-              - name: "Whole readout"
+              - name: "r < 1 cm"
                 variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
+                cuts: ["fiducial"]
+      - name: "r < 2 cm"
+        xLabel: "Energy (keV)"
+        yLabel: "Rate (c/keV/cm^{2}/s)"
+        logY: true
+        legend: true
+        scale: "binSize*${PARAM:time}*3600*12.5664"
+        histos:
+          select: "${PARAM:vetoes}"
+          cases:
+            "true":
+              - name: "r < 2 cm"
+                variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
+                cuts: ["fiducial2cm"]
+              - name: "r < 2 cm, veto cut"
+                variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
+                cuts: ["fiducial2cm", "vetoes"]
+                lineColor: "kRed+1"
+            "false":
+              - name: "r < 2 cm"
+                variables: [{name: "calib_Energy", range: [0, 14], nBins: 28}]
+                cuts: ["fiducial2cm"]
