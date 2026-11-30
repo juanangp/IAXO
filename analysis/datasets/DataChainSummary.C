@@ -1,23 +1,27 @@
 // Summary of the datasets of the data of IAXO-D1 by campaigns (../DataChain.sh): for each campaign
 // (Dataset_Calibration<N>-Vetoes_Calibrated.root and its background, <N> the first calibration run), the
 // calibration (55Fe peak of the main track in ADC and in keV, resolution, the gain and the resolution of each
-// file of the calibration in time) and the background after each BDT (Selection.yaml): that of the Micromegas
-// and the vetoes (TMVA.yaml, datasets <sample>-Vetoes) and that of the Micromegas alone (TMVA.yaml
-// vetoes=false, datasets <sample>-Vetoes-MMBDT, as for the simulations), without and with the simple veto cut
-// (no veto peak at the trigger, cuts.yaml:vetoes), in the fiducial regions r < 1 cm and r < 2 cm and in the
-// energy windows 1-7 keV and 1-10 keV: tables (campaigns, calibration files, efficiency of each selection on
-// the calibration at the 55Fe peak, where the cut of the BDT is set at 80 %, and at the argon escape peak,
-// ~3 keV, background) and DataChainSummary.pdf, with
+// file of the calibration in time) and the background after three selections (Selection.yaml):
+//   - BDT MM+vetoes: the BDT of the observables of the Micromegas and of the vetoes (TMVA.yaml, datasets
+//     <sample>-Vetoes);
+//   - BDT MM only: the BDT of the observables of the Micromegas alone (TMVA.yaml vetoes=false, datasets
+//     <sample>-Vetoes-MMBDT, as for the simulations), the vetoes not used;
+//   - BDT MM + veto cut: that BDT and the simple veto cut (no veto peak at the trigger, cuts.yaml:vetoes);
+// each BDT trained per campaign and cut at 80 % of its calibration at the 55Fe peak. In the fiducial regions
+// r < 1 cm and r < 2 cm and in the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables
+// (campaigns, calibration files, efficiency of each selection on the calibration at the 55Fe peak and at the
+// argon escape peak, ~3 keV, background) and DataChainSummary.pdf, with
 //   1. the calibrated spectra of the calibrations (r < 1 cm, normalized), one per campaign;
 //   2. the 55Fe peak in ADC (the gain) and its FWHM of each file of the calibrations against time;
-//   3. for each BDT, the background spectra after it in each fiducial region, without and with the veto cut
-//      (rate, all the campaigns and their sum);
-//   4. the rate of each campaign in each energy window and fiducial region: the BDT with the vetoes, and the
-//      BDT of the Micromegas with the veto cut;
-//   5. the hitmaps (position of the main track) of all the runs: the calibrations (all their events), the
-//      background before the BDTs and the events left by the BDT with the vetoes and by the BDT of the
-//      Micromegas with the veto cut (in the widest energy window, a colour per campaign), with the fiducial
-//      rings.
+//   3. the spectrum of all the calibrations (r < 1 cm) before and after each selection, and the efficiency of
+//      each selection against the energy;
+//   4. the background spectra after each selection in each fiducial region (rate, all the campaigns and
+//      their sum);
+//   5. the rate of each campaign in each energy window and fiducial region: BDT MM+vetoes and BDT MM + veto
+//      cut;
+//   6. the hitmaps (position of the main track) of all the runs, with the fiducial rings: the calibrations
+//      (all their events), the background before the BDTs in the region of interest, and the events left by
+//      each selection in the region of interest (a colour per campaign).
 // Launched in the folder of the datasets (<output dir>/datasets of DataChain.sh):
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+'
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+("/scratch/iaxo-d1/datasets")'
@@ -28,10 +32,11 @@
 
 #include <ROOT/RDataFrame.hxx>
 #include <TAxis.h>
-#include <TEllipse.h>
-#include <TGraph.h>
 #include <TCanvas.h>
+#include <TEllipse.h>
+#include <TError.h>
 #include <TF1.h>
+#include <TGraph.h>
 #include <TGraphAsymmErrors.h>
 #include <TGraphErrors.h>
 #include <TH1D.h>
@@ -58,19 +63,22 @@
 
 namespace {
 
-// The BDTs (the suffix of their datasets and a short name: MM+V with the observables of the Micromegas and
-// of the vetoes, MM with those of the Micromegas only), the fiducial regions of the background (radius, mm)
-// and the energy windows (keV)
-const std::array<std::pair<std::string, std::string>, 2> kBDTs = {
-    {{"-Vetoes", "BDT MM+V"}, {"-Vetoes-MMBDT", "BDT MM"}}};
-// The name of a selection: a BDT without (v = 0) or with (v = 1) the veto cut
-std::string SelectionName(size_t b, int v) { return kBDTs[b].second + (v == 0 ? "" : ", veto cut"); }
-constexpr std::array<double, 2> kRadii = {10, 20};
+// The BDTs: the suffix of their datasets (0: Micromegas and vetoes, 1: Micromegas only)
+const std::array<std::string, 2> kBDTs = {"-Vetoes", "-Vetoes-MMBDT"};
+// The selections of the background: a BDT, without (0) or with (1) the veto cut, and the name
+struct Selection {
+    size_t bdt;
+    int vetoCut;
+    const char* name;
+};
+const std::array<Selection, 3> kSelections = {
+    {{0, 0, "BDT MM+vetoes"}, {1, 0, "BDT MM only"}, {1, 1, "BDT MM + veto cut"}}};
+// The selections compared on the rate page
+const std::array<size_t, 2> kRateSelections = {0, 2};
+constexpr std::array<double, 2> kRadii = {10, 20};  // mm
+// The energy windows of the background (keV), the first one the region of interest (hitmaps)
 constexpr std::array<std::pair<double, double>, 2> kWindows = {{{1, 7}, {1, 10}}};
 constexpr double kBinWidth = 0.5;  // keV, the background spectra
-// The selections compared on the rate and hitmap pages: (BDT, veto cut), the BDT with the vetoes and the BDT
-// of the Micromegas with the veto cut
-const std::array<std::pair<size_t, int>, 2> kSeries = {{{0, 0}, {1, 1}}};
 // The hitmaps: the readout (mm), bins of 0.5 mm
 constexpr double kReadoutHalfSize = 30;
 constexpr int kHitmapBins = 120;
@@ -83,13 +91,20 @@ const char* kPeak = "calib_Energy > 4 && calib_Energy < 8";
 // The peaks of the calibration where the efficiency of the selections is measured: the 55Fe peak (where the
 // cut of the BDT is set) and the escape peak of argon (5.9 - 2.96 keV), in keV
 constexpr std::array<std::pair<double, double>, 2> kEfficiencyWindows = {{{4, 8}, {2.5, 3.5}}};
-const std::array<const char*, 2> kEfficiencyNames = {"5.9 keV", "3 keV"};
+const std::array<const char*, 2> kEfficiencyNames = {"6 keV", "3 keV"};
+// The spectra of the calibration before and after the selections (keV)
+constexpr int kCalibrationBins = 50;
+constexpr double kCalibrationMax = 10;
 const char* kNoVeto = "vetoPeaksTrigger == 0";
 const std::vector<int> kColors = {kRed + 1, kBlue + 1, kGreen + 2, kMagenta + 1, kOrange + 7, kCyan + 2,
                                   kViolet + 1, kGray + 2, kYellow + 3, kPink + 1};
+const std::array<int, 3> kSelectionColors = {kBlue + 1, kGreen + 2, kRed + 1};
 
 std::string Fiducial(double radius) {
     return std::string(kRadius2) + " < " + std::to_string(radius * radius);
+}
+std::string EnergyWindow(double lo, double hi) {
+    return "calib_Energy > " + std::to_string(lo) + " && calib_Energy < " + std::to_string(hi);
 }
 double AreaCm2(double radius) { return TMath::Pi() * radius * radius / 100; }
 
@@ -129,6 +144,17 @@ struct Efficiency {
     }
 };
 
+std::unique_ptr<TH1D> Detach(const TH1D& h, const std::string& name) {
+    std::unique_ptr<TH1D> copy(static_cast<TH1D*>(h.Clone(name.c_str())));
+    copy->SetDirectory(nullptr);
+    return copy;
+}
+std::unique_ptr<TH2D> Detach(const TH2D& h, const std::string& name) {
+    std::unique_ptr<TH2D> copy(static_cast<TH2D*>(h.Clone(name.c_str())));
+    copy->SetDirectory(nullptr);
+    return copy;
+}
+
 struct Campaign {
     std::string name;
     std::vector<CalibrationFile> files;
@@ -137,26 +163,30 @@ struct Campaign {
     double peakADC = 0, peakEnergy = 0, fwhm = 0;
     double bdtCut[2] = {NAN, NAN};  // [BDT]
     bool selected[2] = {false, false};
-    Efficiency efficiency[2][2][2];  // [BDT][veto cut][window of kEfficiencyWindows]
-    Counts counts[2][2][2][2];               // [BDT][radius][window][veto cut]
-    std::unique_ptr<TH1D> spectra[2][2][2];  // [BDT][radius][veto cut], rate per keV and cm2
-    std::unique_ptr<TH1D> calibrationSpectrum;
-    // Hitmaps: the calibration, the background before the BDTs (widest window), and the positions of the
-    // events left by each selection of kSeries (widest window)
+    // [BDT][veto cut]...
+    Efficiency efficiency[2][2][2];          // [window of kEfficiencyWindows]
+    Counts counts[2][2][2][2];               // [radius][window]
+    std::unique_ptr<TH1D> spectra[2][2][2];  // [radius], rate per keV and cm2
+    std::vector<double> selectedX[2][2], selectedY[2][2];  // positions of the events left, region of interest
+    std::unique_ptr<TH1D> calibrationPassed[2][2];         // calibration (r < 1 cm) left by the selection
+    std::unique_ptr<TH1D> calibrationAll;                  // calibration (r < 1 cm), same binning
+    std::unique_ptr<TH1D> calibrationSpectrum;             // normalized, page 1
+    // Hitmaps: the calibration and the background before the BDTs (region of interest)
     std::unique_ptr<TH2D> calibrationHitmap, backgroundHitmap;
-    std::vector<double> selectedX[2], selectedY[2];
 };
 
-// A pad of 600 x 400 pixels (2 x 2 on the canvas) with a square frame, room for the palette
-void SquareFrame() {
-    gPad->SetTopMargin(0.1);
-    gPad->SetBottomMargin(0.12);
-    gPad->SetLeftMargin(0.2);
-    gPad->SetRightMargin(0.28);
+// Margins of a pad giving a square frame: a pad of width x height pixels, the frame of side `side` (a
+// fraction of the height), the left margin (fraction of the width)
+void SquareFrame(double width, double height, double side, double left) {
+    const double frameWidth = side * height / width;
+    gPad->SetLeftMargin(left);
+    gPad->SetRightMargin(1 - left - frameWidth);
+    gPad->SetTopMargin((1 - side) / 2);
+    gPad->SetBottomMargin((1 - side) / 2);
 }
 
 // The fiducial rings (kRadii) on the current pad, kept in keep
-void DrawRings(std::vector<std::unique_ptr<TObject>>& keep) {
+void DrawRings(std::vector<std::unique_ptr<TObject>>& keep, double textSize) {
     for (double radius : kRadii) {
         auto ring = std::make_unique<TEllipse>(0, 0, radius, radius);
         ring->SetFillStyle(0);
@@ -165,19 +195,11 @@ void DrawRings(std::vector<std::unique_ptr<TObject>>& keep) {
         ring->SetLineWidth(2);
         ring->Draw();
         auto label = std::make_unique<TLatex>(0.75 * radius, 0.75 * radius, Form("%.0f cm", radius / 10));
-        label->SetTextSize(0.045);
+        label->SetTextSize(textSize);
         label->Draw();
         keep.push_back(std::move(ring));
         keep.push_back(std::move(label));
     }
-}
-
-// An empty frame of the readout for the positions of the events
-TH2D* HitmapFrame(const std::string& name, const std::string& title) {
-    auto frame = new TH2D(name.c_str(), (title + ";X (mm);Y (mm)").c_str(), 1, -kReadoutHalfSize,
-                          kReadoutHalfSize, 1, -kReadoutHalfSize, kReadoutHalfSize);
-    frame->SetDirectory(nullptr);
-    return frame;
 }
 
 std::string Date(double unixSeconds) {
@@ -192,6 +214,11 @@ std::string Date(double unixSeconds) {
 std::string Cell(const Counts& k) {
     if (k.counts > 0) return Form("%.0f  %.2e +- %.1e", k.counts, k.rate, k.rate / std::sqrt(k.counts));
     return Form("0  < %.1e", k.high);
+}
+
+std::string EfficiencyCell(const Efficiency& e) {
+    if (std::isnan(e.Value())) return "-";
+    return Form("%.1f +- %.1f", 100 * e.Value(), 100 * e.Error());
 }
 
 bool Exists(const std::string& fileName) { return !gSystem->AccessPathName(fileName.c_str()); }
@@ -223,29 +250,41 @@ double BDTCut(const std::string& tmvaFile) {
     return values[static_cast<size_t>(0.2 * (values.size() - 1))];
 }
 
-// Counts in r < 1 cm of a dataset with a BDT score in each window of kEfficiencyWindows: all, and passing the
-// cut of the BDT without and with the veto cut: [window][veto cut][all, passed]
-using WindowCounts = std::array<std::array<std::array<double, 2>, 2>, 2>;
-WindowCounts CountWindows(const std::string& tmvaFile, double cut) {
-    WindowCounts result{};
+// A dataset with a BDT score (r < 1 cm): the counts in each window of kEfficiencyWindows, all and passing the
+// cut of the BDT without and with the veto cut ([window][veto cut][all, passed]), and the spectra, all and
+// passing ([veto cut])
+struct ScoreCounts {
+    double counts[2][2][2] = {};
+    std::unique_ptr<TH1D> all, passed[2];
+};
+ScoreCounts CountScores(const std::string& tmvaFile, double cut, const std::string& name) {
+    ScoreCounts result;
     TRestDataSet tmva(tmvaFile);
     auto fiducial = tmva.GetDataFrame().Filter(Fiducial(kRadii[0])).Define("score", "double(bdt_score)");
-    ROOT::RDF::RResultPtr<ULong64_t> counts[2][2][2];
+    auto passed = fiducial.Filter("score >= " + std::to_string(cut));
+    auto passedVeto = passed.Filter(kNoVeto);
+    const ROOT::RDF::TH1DModel model("h", "", kCalibrationBins, 0, kCalibrationMax);
+    auto all = fiducial.Histo1D(model, "calib_Energy");
+    ROOT::RDF::RResultPtr<TH1D> spectra[2] = {passed.Histo1D(model, "calib_Energy"),
+                                              passedVeto.Histo1D(model, "calib_Energy")};
+    ROOT::RDF::RResultPtr<ULong64_t> counts[2][3];
     for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
-        auto window = fiducial.Filter("calib_Energy > " + std::to_string(kEfficiencyWindows[w].first) +
-                                      " && calib_Energy < " + std::to_string(kEfficiencyWindows[w].second));
-        // All the events of the window (the efficiency of the veto cut included in that of the selection)
-        counts[w][0][0] = window.Count();
-        counts[w][1][0] = counts[w][0][0];
-        auto passed = window.Filter("score >= " + std::to_string(cut));
-        counts[w][0][1] = passed.Count();
-        counts[w][1][1] = passed.Filter(kNoVeto).Count();
+        const auto [lo, hi] = kEfficiencyWindows[w];
+        const std::string window = EnergyWindow(lo, hi);
+        counts[w][0] = fiducial.Filter(window).Count();
+        counts[w][1] = passed.Filter(window).Count();
+        counts[w][2] = passedVeto.Filter(window).Count();
     }
     for (size_t w = 0; w < 2; w++) {
         for (int v = 0; v < 2; v++) {
-            for (int k = 0; k < 2; k++) result[w][v][k] = *counts[w][v][k];
+            // All the events of the window: the efficiency of the veto cut is included in that of the
+            // selection
+            result.counts[w][v][0] = *counts[w][0];
+            result.counts[w][v][1] = *counts[w][1 + v];
         }
     }
+    result.all = Detach(*all, name + "_all");
+    for (int v = 0; v < 2; v++) result.passed[v] = Detach(*spectra[v], name + "_passed" + std::to_string(v));
     return result;
 }
 
@@ -284,6 +323,9 @@ void DataChainSummary(const std::string& directory = ".",
     // The FWHM (%) of the 55Fe peak of each file of the calibrations, per campaign
     std::vector<std::unique_ptr<TGraph>> resolutions;
     const int nBins = static_cast<int>(14 / kBinWidth);
+    const std::string roi = EnergyWindow(kWindows[0].first, kWindows[0].second);
+    const ROOT::RDF::TH2DModel hitmapModel("hitmap", "", kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize,
+                                           kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize);
 
     for (size_t c = 0; c < names.size(); c++) {
         Campaign campaign;
@@ -305,9 +347,7 @@ void DataChainSummary(const std::string& directory = ".",
             auto hitmap = calibration.GetDataFrame()
                               .Define("x", kPositionX)
                               .Define("y", kPositionY)
-                              .Histo2D({"calHitmap", "", kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize,
-                                        kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize},
-                                       "x", "y");
+                              .Histo2D(hitmapModel, "x", "y");
             const auto& runs = calibration.GetRuns();
             std::vector<ROOT::RDF::RResultPtr<TH1D>> perRun;
             for (size_t i = 0; i < runs.size(); i++) {
@@ -319,13 +359,10 @@ void DataChainSummary(const std::string& directory = ".",
             const auto [mean, sigma] = FitPeak(*energy, 4, 8);
             campaign.peakEnergy = mean;
             campaign.fwhm = 2.355 * sigma / mean * 100;
-            auto spectrum = static_cast<TH1D*>(energy->Clone(("cal" + campaign.name).c_str()));
-            campaign.calibrationSpectrum.reset(spectrum);
-            spectrum->SetDirectory(nullptr);
+            campaign.calibrationSpectrum = Detach(*energy, "cal" + campaign.name);
+            auto spectrum = campaign.calibrationSpectrum.get();
             if (spectrum->Integral() > 0) spectrum->Scale(1 / spectrum->Integral());
-            const std::string hitmapName = "calHitmap" + campaign.name;
-            campaign.calibrationHitmap.reset(static_cast<TH2D*>(hitmap->Clone(hitmapName.c_str())));
-            campaign.calibrationHitmap->SetDirectory(nullptr);
+            campaign.calibrationHitmap = Detach(*hitmap, "calHitmap" + campaign.name);
             for (size_t i = 0; i < runs.size(); i++) {
                 CalibrationFile file;
                 file.run = runs[i].run->GetRunNumber();
@@ -349,51 +386,48 @@ void DataChainSummary(const std::string& directory = ".",
         gains.push_back(std::move(gain));
         resolutions.push_back(std::move(resolution));
         // The time of the background (of the runs, the same in the selected datasets) and its hitmap before
-        // the BDTs in the widest energy window
-        const std::string widest = "calib_Energy > " + std::to_string(kWindows.back().first) +
-                                   " && calib_Energy < " + std::to_string(kWindows.back().second);
+        // the BDTs in the region of interest
         double seconds = 0;
         if (Exists(backgroundFile)) {
             TRestDataSet background(backgroundFile);
             seconds = background.GetTotalTime();
             auto hitmap = background.GetDataFrame()
-                              .Filter(widest)
+                              .Filter(roi)
                               .Define("x", kPositionX)
                               .Define("y", kPositionY)
-                              .Histo2D({"bkgHitmap", "", kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize,
-                                        kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize},
-                                       "x", "y");
-            const std::string hitmapName = "bkgHitmap" + campaign.name;
-            campaign.backgroundHitmap.reset(static_cast<TH2D*>(hitmap->Clone(hitmapName.c_str())));
-            campaign.backgroundHitmap->SetDirectory(nullptr);
+                              .Histo2D(hitmapModel, "x", "y");
+            campaign.backgroundHitmap = Detach(*hitmap, "bkgHitmap" + campaign.name);
         }
         campaign.backgroundHours = seconds / 3600;
 
-        // Each BDT: its cut, and the background after it, counts in each region and window, without and with
-        // the veto cut, and the spectra of each region
+        // Each BDT: its cut, its efficiency on the calibration, and the background after it (without and
+        // with the veto cut): counts in each region and window, spectra of each region, positions
         for (size_t b = 0; b < kBDTs.size(); b++) {
-            const std::string tmvaFile = base + "Calibration" + campaign.name + kBDTs[b].first + "_TMVA.root";
+            const std::string tmvaFile = base + "Calibration" + campaign.name + kBDTs[b] + "_TMVA.root";
             const std::string selectedFile =
-                base + "Background" + campaign.name + kBDTs[b].first + "_Selected.root";
+                base + "Background" + campaign.name + kBDTs[b] + "_Selected.root";
             if (Exists(tmvaFile)) campaign.bdtCut[b] = BDTCut(tmvaFile);
             // Efficiency on the calibration at its peaks, the background under them subtracted (the
             // background classified by the same BDT, scaled by the time of the calibration)
             if (!std::isnan(campaign.bdtCut[b])) {
-                const auto cal = CountWindows(tmvaFile, campaign.bdtCut[b]);
-                const std::string bkgTmva =
-                    base + "Background" + campaign.name + kBDTs[b].first + "_TMVA.root";
-                WindowCounts bkg{};
+                const std::string tag = Form("%s_%zu", campaign.name.c_str(), b);
+                auto cal = CountScores(tmvaFile, campaign.bdtCut[b], "cal" + tag);
+                const std::string bkgTmva = base + "Background" + campaign.name + kBDTs[b] + "_TMVA.root";
+                ScoreCounts bkg;
                 double scale = 0;
                 if (Exists(bkgTmva) && seconds > 0) {
-                    bkg = CountWindows(bkgTmva, campaign.bdtCut[b]);
+                    bkg = CountScores(bkgTmva, campaign.bdtCut[b], "bkg" + tag);
                     scale = campaign.calibrationHours * 3600 / seconds;
                 }
                 for (int v = 0; v < 2; v++) {
                     for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
-                        campaign.efficiency[b][v][w].total = cal[w][v][0] - scale * bkg[w][v][0];
-                        campaign.efficiency[b][v][w].passed = cal[w][v][1] - scale * bkg[w][v][1];
+                        auto& e = campaign.efficiency[b][v][w];
+                        e.total = cal.counts[w][v][0] - scale * bkg.counts[w][v][0];
+                        e.passed = cal.counts[w][v][1] - scale * bkg.counts[w][v][1];
                     }
+                    campaign.calibrationPassed[b][v] = std::move(cal.passed[v]);
                 }
+                if (b == 0) campaign.calibrationAll = std::move(cal.all);
             }
             if (!Exists(selectedFile)) continue;
             campaign.selected[b] = true;
@@ -401,16 +435,12 @@ void DataChainSummary(const std::string& directory = ".",
             auto frame = selected.GetDataFrame();
             ROOT::RDF::RResultPtr<ULong64_t> counts[2][2][2];
             ROOT::RDF::RResultPtr<TH1D> spectra[2][2];
-            // The positions of the events left by the selections of kSeries with this BDT (widest window)
-            ROOT::RDF::RResultPtr<std::vector<double>> positions[2][2];  // [series][x, y]
-            for (size_t s = 0; s < kSeries.size(); s++) {
-                if (kSeries[s].first != b) continue;
-                auto left = frame.Filter(widest)
-                                .Filter(kSeries[s].second == 0 ? "true" : kNoVeto)
-                                .Define("x", kPositionX)
-                                .Define("y", kPositionY);
-                positions[s][0] = left.Take<double>("x");
-                positions[s][1] = left.Take<double>("y");
+            ROOT::RDF::RResultPtr<std::vector<double>> positions[2][2];  // [veto cut][x, y]
+            for (int v = 0; v < 2; v++) {
+                auto left = frame.Filter(roi).Filter(v == 0 ? "true" : kNoVeto);
+                auto points = left.Define("x", kPositionX).Define("y", kPositionY);
+                positions[v][0] = points.Take<double>("x");
+                positions[v][1] = points.Take<double>("y");
             }
             for (size_t r = 0; r < kRadii.size(); r++) {
                 auto region = frame.Filter(Fiducial(kRadii[r]));
@@ -418,32 +448,28 @@ void DataChainSummary(const std::string& directory = ".",
                 spectra[r][0] = region.Histo1D({"s", "", nBins, 0, 14}, "calib_Energy");
                 spectra[r][1] = regionVeto.Histo1D({"v", "", nBins, 0, 14}, "calib_Energy");
                 for (size_t w = 0; w < kWindows.size(); w++) {
-                    const std::string window = "calib_Energy > " + std::to_string(kWindows[w].first) +
-                                               " && calib_Energy < " + std::to_string(kWindows[w].second);
+                    const std::string window = EnergyWindow(kWindows[w].first, kWindows[w].second);
                     counts[r][w][0] = region.Filter(window).Count();
                     counts[r][w][1] = regionVeto.Filter(window).Count();
                 }
             }
-            for (size_t s = 0; s < kSeries.size(); s++) {
-                if (kSeries[s].first != b) continue;
-                campaign.selectedX[s] = *positions[s][0];
-                campaign.selectedY[s] = *positions[s][1];
+            for (int v = 0; v < 2; v++) {
+                campaign.selectedX[b][v] = *positions[v][0];
+                campaign.selectedY[b][v] = *positions[v][1];
             }
             for (size_t r = 0; r < kRadii.size(); r++) {
                 const double area = AreaCm2(kRadii[r]);
                 for (size_t w = 0; w < kWindows.size(); w++) {
                     const double width = kWindows[w].second - kWindows[w].first;
                     for (int v = 0; v < 2; v++) {
-                        campaign.counts[b][r][w][v] = MakeCounts(*counts[r][w][v], seconds, area, width);
+                        campaign.counts[b][v][r][w] = MakeCounts(*counts[r][w][v], seconds, area, width);
                     }
                 }
                 for (int v = 0; v < 2; v++) {
-                    const std::string name = Form("bkg%s_%zu_%zu_%d", names[c].c_str(), b, r, v);
-                    auto h = static_cast<TH1D*>(spectra[r][v]->Clone(name.c_str()));
-                    h->SetDirectory(nullptr);
+                    auto h = Detach(*spectra[r][v], Form("bkg%s_%zu_%zu_%d", names[c].c_str(), b, r, v));
                     h->Sumw2();
                     if (seconds > 0) h->Scale(1 / (seconds * area * kBinWidth));
-                    campaign.spectra[b][r][v].reset(h);
+                    campaign.spectra[b][v][r] = std::move(h);
                 }
             }
         }
@@ -454,8 +480,8 @@ void DataChainSummary(const std::string& directory = ".",
     const std::string folder = directory == "." ? gSystem->WorkingDirectory() : directory;
     std::printf("\nCalibrations of %s (r < 1 cm); BDT cuts at 80 %% of the calibration\n", folder.c_str());
     std::printf("Gain RMS: the spread of the 55Fe peak in ADC of the files of the calibration\n");
-    std::printf("%-9s %7s %8s %5s %8s %8s %7s %6s %12s %12s %7s\n", "Campaign", "Cal h", "Cal ev", "Files",
-                "Peak ADC", "Gain RMS", "E keV", "FWHM%", "Cut BDT MM+V", "Cut BDT MM", "Bkg h");
+    std::printf("%-9s %7s %8s %5s %8s %8s %7s %6s %13s %13s %7s\n", "Campaign", "Cal h", "Cal ev", "Files",
+                "Peak ADC", "Gain RMS", "E keV", "FWHM%", "Cut MM+vetoes", "Cut MM only", "Bkg h");
     for (const auto& c : campaigns) {
         double sum = 0, sum2 = 0;
         int n = 0;
@@ -467,7 +493,7 @@ void DataChainSummary(const std::string& directory = ".",
         }
         const double mean = n > 0 ? sum / n : NAN;
         const double rms = n > 1 ? std::sqrt(std::max(0.0, sum2 / n - mean * mean)) / mean * 100 : NAN;
-        std::printf("%-9s %7.1f %8lld %5zu %8.0f %8s %7.2f %6.1f %12.3f %12.3f %7.1f\n", c.name.c_str(),
+        std::printf("%-9s %7.1f %8lld %5zu %8.0f %8s %7.2f %6.1f %13.3f %13.3f %7.1f\n", c.name.c_str(),
                     c.calibrationHours, c.calibrationEntries, c.files.size(), c.peakADC,
                     std::isnan(rms) ? "-" : Form("%.1f%%", rms), c.peakEnergy, c.fwhm, c.bdtCut[0],
                     c.bdtCut[1], c.backgroundHours);
@@ -489,58 +515,51 @@ void DataChainSummary(const std::string& directory = ".",
         }
     }
 
+    // The selections
+    std::printf("\nSelections (each BDT trained per campaign, cut at 80 %% of its calibration at the 55Fe "
+                "peak):\n"
+                "  BDT MM+vetoes       BDT of the observables of the Micromegas and of the vetoes\n"
+                "  BDT MM only         BDT of the observables of the Micromegas only, the vetoes not used\n"
+                "  BDT MM + veto cut   BDT MM only and no veto peak at the trigger (vetoPeaksTrigger == "
+                "0)\n");
+
     // Efficiency of each selection on the calibration at its two peaks
-    std::printf("\nEfficiency (%%) of the selections on the calibration (r < 1 cm), at the 55Fe peak "
-                "(4-8 keV, where the\ncut of the BDT is set at 80 %%) and at the argon escape peak (2.5-3.5 "
-                "keV); the background under the\npeaks (the background classified by the same BDT, scaled by "
-                "time) subtracted; binomial errors\n");
+    std::printf("\nEfficiency (%%) of the selections on the calibration (r < 1 cm): at the 55Fe peak (6 keV, "
+                "4-8 keV,\nwhere the cut of the BDT is set at 80 %%) and at the argon escape peak (3 keV, "
+                "2.5-3.5 keV); the\nbackground under the peaks (classified by the same BDT, scaled by time) "
+                "subtracted; binomial errors\n");
     std::printf("%-9s", "");
-    for (size_t b = 0; b < kBDTs.size(); b++) {
-        for (int v = 0; v < 2; v++) std::printf(" %-25s", SelectionName(b, v).c_str());
-    }
+    for (const auto& s : kSelections) std::printf(" %-25s", s.name);
     std::printf("\n%-9s", "Campaign");
-    for (size_t i = 0; i < 2 * kBDTs.size(); i++) {
+    for (size_t i = 0; i < kSelections.size(); i++) {
         std::printf(" %12s %12s", kEfficiencyNames[0], kEfficiencyNames[1]);
     }
     std::printf("\n");
-    auto efficiencyCell = [](const Efficiency& e) -> std::string {
-        if (std::isnan(e.Value())) return "-";
-        return Form("%.1f +- %.1f", 100 * e.Value(), 100 * e.Error());
-    };
-    Efficiency allEfficiencies[2][2][2];
+    Efficiency allEfficiencies[3][2];  // [selection][window]
     for (const auto& c : campaigns) {
         std::printf("%-9s", c.name.c_str());
-        for (size_t b = 0; b < kBDTs.size(); b++) {
-            for (int v = 0; v < 2; v++) {
-                for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
-                    const auto& e = c.efficiency[b][v][w];
-                    std::printf(" %12s", efficiencyCell(e).c_str());
-                    allEfficiencies[b][v][w].total += e.total;
-                    allEfficiencies[b][v][w].passed += e.passed;
-                }
+        for (size_t s = 0; s < kSelections.size(); s++) {
+            for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
+                const auto& e = c.efficiency[kSelections[s].bdt][kSelections[s].vetoCut][w];
+                std::printf(" %12s", EfficiencyCell(e).c_str());
+                allEfficiencies[s][w].total += e.total;
+                allEfficiencies[s][w].passed += e.passed;
             }
         }
         std::printf("\n");
     }
     std::printf("%-9s", "All");
-    for (size_t b = 0; b < kBDTs.size(); b++) {
-        for (int v = 0; v < 2; v++) {
-            for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
-                std::printf(" %12s", efficiencyCell(allEfficiencies[b][v][w]).c_str());
-            }
+    for (size_t s = 0; s < kSelections.size(); s++) {
+        for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
+            std::printf(" %12s", EfficiencyCell(allEfficiencies[s][w]).c_str());
         }
     }
     std::printf("\n");
 
     // Background: a table per fiducial region and energy window, a column per selection (counts and rate)
-    std::printf("\nBackground selections (each BDT trained per campaign, cut at 80 %% of its calibration "
-                "at the 55Fe\npeak; efficiencies in the table above):\n"
-                "  BDT MM+V            BDT of the observables of the Micromegas and of the vetoes\n"
-                "  BDT MM              BDT of the observables of the Micromegas only\n"
-                "  ..., veto cut       and no veto peak at the trigger (vetoPeaksTrigger == 0)\n"
-                "Each cell: counts and rate (c/keV/cm2/s) +- its statistical error (sqrt of the counts);\n"
-                "without counts, < the 68 %% upper limit; - the selection is missing (no "
-                "Dataset_Background<N><suffix>_Selected.root)\n");
+    std::printf("\nBackground: each cell the counts and the rate (c/keV/cm2/s) +- its statistical error "
+                "(sqrt of the\ncounts); without counts, < the 68 %% upper limit; - the selection is missing "
+                "(no Dataset_Background\n<N><suffix>_Selected.root)\n");
     for (size_t r = 0; r < kRadii.size(); r++) {
         for (size_t w = 0; w < kWindows.size(); w++) {
             const double area = AreaCm2(kRadii[r]);
@@ -548,11 +567,9 @@ void DataChainSummary(const std::string& directory = ".",
             std::printf("\nBackground in r < %.0f cm (%.2f cm2), %.0f-%.0f keV\n", kRadii[r] / 10, area,
                         kWindows[w].first, kWindows[w].second);
             std::printf("%-9s %7s", "Campaign", "Bkg h");
-            for (size_t b = 0; b < kBDTs.size(); b++) {
-                for (int v = 0; v < 2; v++) std::printf(" %26s", SelectionName(b, v).c_str());
-            }
+            for (const auto& s : kSelections) std::printf(" %26s", s.name);
             std::printf("\n");
-            double totals[2][2] = {}, seconds[2] = {}, hours = 0;
+            double totals[3] = {}, seconds[3] = {}, hours = 0;
             for (const auto& c : campaigns) {
                 std::printf("%-9s %7.1f", c.name.c_str(), c.backgroundHours);
                 if (c.backgroundHours <= 0) {
@@ -561,27 +578,24 @@ void DataChainSummary(const std::string& directory = ".",
                     continue;
                 }
                 hours += c.backgroundHours;
-                for (size_t b = 0; b < kBDTs.size(); b++) {
-                    if (c.selected[b]) seconds[b] += c.backgroundHours * 3600;
-                    for (int v = 0; v < 2; v++) {
-                        if (!c.selected[b]) {
-                            std::printf(" %26s", "-");
-                            continue;
-                        }
-                        const auto& k = c.counts[b][r][w][v];
-                        std::printf(" %26s", Cell(k).c_str());
-                        totals[b][v] += k.counts;
+                for (size_t s = 0; s < kSelections.size(); s++) {
+                    const auto [b, v, name] = kSelections[s];
+                    if (!c.selected[b]) {
+                        std::printf(" %26s", "-");
+                        continue;
                     }
+                    seconds[s] += c.backgroundHours * 3600;
+                    const auto& k = c.counts[b][v][r][w];
+                    std::printf(" %26s", Cell(k).c_str());
+                    totals[s] += k.counts;
                 }
                 std::printf("\n");
             }
             // All the campaigns with each selection
             std::printf("%-9s %7.1f", "All", hours);
-            for (size_t b = 0; b < kBDTs.size(); b++) {
-                for (int v = 0; v < 2; v++) {
-                    const auto t = MakeCounts(totals[b][v], seconds[b], area, width);
-                    std::printf(" %26s", seconds[b] > 0 ? Cell(t).c_str() : "-");
-                }
+            for (size_t s = 0; s < kSelections.size(); s++) {
+                const auto t = MakeCounts(totals[s], seconds[s], area, width);
+                std::printf(" %26s", seconds[s] > 0 ? Cell(t).c_str() : "-");
             }
             std::printf("\n");
         }
@@ -652,60 +666,131 @@ void DataChainSummary(const std::string& directory = ".",
     canvas.Print(outputFileName.c_str());
     keep.clear();
 
-    // 3. For each BDT, the background spectra after it: a row per fiducial region, without and with the veto
-    // cut
-    for (size_t b = 0; b < kBDTs.size(); b++) {
-        canvas.Clear();
-        canvas.Divide(2, 2);
-        for (size_t r = 0; r < kRadii.size(); r++) {
-            for (int v = 0; v < 2; v++) {
-                canvas.cd(2 * r + v + 1);
-                gPad->SetLogy();
-                auto legend = std::make_unique<TLegend>(0.65, 0.6, 0.88, 0.88);
-                double maximum = 0, seconds = 0;
-                for (const auto& c : campaigns) {
-                    if (c.spectra[b][r][v]) maximum = std::max(maximum, c.spectra[b][r][v]->GetMaximum());
-                }
-                auto sum = std::make_unique<TH1D>(Form("sum_%zu_%zu_%d", b, r, v), "", nBins, 0, 14);
-                sum->SetDirectory(nullptr);
-                first = true;
-                for (size_t c = 0; c < campaigns.size(); c++) {
-                    auto h = campaigns[c].spectra[b][r][v].get();
-                    if (!h) continue;
-                    h->SetTitle(Form("%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)",
-                                     SelectionName(b, v).c_str(), kRadii[r] / 10));
-                    h->SetLineColor(kColors[c % kColors.size()]);
-                    h->SetMaximum(10 * std::max(maximum, 1e-8));
-                    h->SetMinimum(1e-7);
-                    h->Draw(first ? "hist" : "hist same");
-                    first = false;
-                    legend->AddEntry(h, campaigns[c].name.c_str(), "l");
-                    sum->Add(h, campaigns[c].backgroundHours * 3600);
-                    seconds += campaigns[c].backgroundHours * 3600;
-                }
-                if (seconds > 0) {
-                    sum->Scale(1 / seconds);
-                    sum->SetLineColor(kBlack);
-                    sum->SetLineWidth(2);
-                    sum->Draw("E same");
-                    legend->AddEntry(sum.get(), "All", "l");
-                }
-                legend->SetTextSize(0.04);
-                legend->Draw();
-                keep.push_back(std::move(sum));
-                keep.push_back(std::move(legend));
+    // 3. The calibrations (r < 1 cm, all the campaigns) before and after each selection, and the efficiency
+    // against the energy (the background under the peaks not subtracted here)
+    {
+        auto all = std::make_unique<TH1D>("calAll", "", kCalibrationBins, 0, kCalibrationMax);
+        all->SetDirectory(nullptr);
+        std::vector<std::unique_ptr<TH1D>> passed;
+        for (size_t s = 0; s < kSelections.size(); s++) {
+            passed.push_back(
+                std::make_unique<TH1D>(Form("calPassed%zu", s), "", kCalibrationBins, 0, kCalibrationMax));
+            passed.back()->SetDirectory(nullptr);
+        }
+        for (const auto& c : campaigns) {
+            if (c.calibrationAll) all->Add(c.calibrationAll.get());
+            for (size_t s = 0; s < kSelections.size(); s++) {
+                const auto& h = c.calibrationPassed[kSelections[s].bdt][kSelections[s].vetoCut];
+                if (h) passed[s]->Add(h.get());
             }
         }
+        canvas.Clear();
+        canvas.Divide(1, 2);
+        canvas.cd(1);
+        all->SetTitle("Calibrations (r < 1 cm, all the campaigns) before and after the selections;Energy "
+                      "(keV);Events");
+        all->SetLineColor(kBlack);
+        all->SetLineWidth(2);
+        all->Draw("hist");
+        auto legend = std::make_unique<TLegend>(0.12, 0.5, 0.5, 0.88);
+        legend->AddEntry(all.get(), "All", "l");
+        // The selections whose datasets are missing are left out
+        std::vector<size_t> shown;
+        for (size_t s = 0; s < kSelections.size(); s++) {
+            if (!std::isnan(allEfficiencies[s][0].Value())) shown.push_back(s);
+        }
+        for (size_t s : shown) {
+            passed[s]->SetLineColor(kSelectionColors[s]);
+            passed[s]->SetLineWidth(2);
+            passed[s]->Draw("hist same");
+            legend->AddEntry(passed[s].get(),
+                             Form("%s: %s %s %%, %s %s %%", kSelections[s].name, kEfficiencyNames[0],
+                                  EfficiencyCell(allEfficiencies[s][0]).c_str(), kEfficiencyNames[1],
+                                  EfficiencyCell(allEfficiencies[s][1]).c_str()),
+                             "l");
+        }
+        legend->SetTextSize(0.045);
+        legend->Draw();
+        canvas.cd(2);
+        gPad->SetGridy();
+        auto efficiencyLegend = std::make_unique<TLegend>(0.12, 0.7, 0.4, 0.88);
+        for (size_t s : shown) {
+            auto ratio = std::make_unique<TGraphAsymmErrors>();
+            // The bins without events are skipped (a warning each time, not written)
+            const int level = gErrorIgnoreLevel;
+            gErrorIgnoreLevel = kError;
+            ratio->Divide(passed[s].get(), all.get(), "cl=0.683 b(1,1) mode");
+            gErrorIgnoreLevel = level;
+            ratio->SetTitle("Efficiency of the selections on the calibrations;Energy (keV);Efficiency");
+            ratio->SetMarkerStyle(20);
+            ratio->SetMarkerSize(0.7);
+            ratio->SetMarkerColor(kSelectionColors[s]);
+            ratio->SetLineColor(kSelectionColors[s]);
+            ratio->Draw(s == shown[0] ? "AP" : "P same");
+            if (s == shown[0]) {
+                ratio->GetXaxis()->SetLimits(1.5, 8.5);
+                ratio->SetMinimum(0);
+                ratio->SetMaximum(1.05);
+            }
+            efficiencyLegend->AddEntry(ratio.get(), kSelections[s].name, "p");
+            keep.push_back(std::move(ratio));
+        }
+        efficiencyLegend->SetTextSize(0.045);
+        efficiencyLegend->Draw();
         canvas.Print(outputFileName.c_str());
         keep.clear();
     }
 
-    // 4. Rate of each campaign: a panel per energy window; per fiducial region, the BDT with the vetoes and
-    // the BDT of the Micromegas with the veto cut
+    // 4. Background spectra after each selection (a column) in each fiducial region (a row)
+    canvas.Clear();
+    canvas.Divide(kSelections.size(), kRadii.size());
+    for (size_t r = 0; r < kRadii.size(); r++) {
+        for (size_t s = 0; s < kSelections.size(); s++) {
+            const auto [b, v, name] = kSelections[s];
+            canvas.cd(r * kSelections.size() + s + 1);
+            gPad->SetLogy();
+            auto legend = std::make_unique<TLegend>(0.65, 0.6, 0.88, 0.88);
+            double maximum = 0, seconds = 0;
+            for (const auto& c : campaigns) {
+                if (c.spectra[b][v][r]) maximum = std::max(maximum, c.spectra[b][v][r]->GetMaximum());
+            }
+            auto sum = std::make_unique<TH1D>(Form("sum_%zu_%zu", s, r), "", nBins, 0, 14);
+            sum->SetDirectory(nullptr);
+            first = true;
+            for (size_t c = 0; c < campaigns.size(); c++) {
+                auto h = campaigns[c].spectra[b][v][r].get();
+                if (!h) continue;
+                h->SetTitle(Form("%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)", name, kRadii[r] / 10));
+                h->SetLineColor(kColors[c % kColors.size()]);
+                h->SetMaximum(10 * std::max(maximum, 1e-8));
+                h->SetMinimum(1e-7);
+                h->Draw(first ? "hist" : "hist same");
+                first = false;
+                legend->AddEntry(h, campaigns[c].name.c_str(), "l");
+                sum->Add(h, campaigns[c].backgroundHours * 3600);
+                seconds += campaigns[c].backgroundHours * 3600;
+            }
+            if (seconds > 0) {
+                sum->Scale(1 / seconds);
+                sum->SetLineColor(kBlack);
+                sum->SetLineWidth(2);
+                sum->Draw("E same");
+                legend->AddEntry(sum.get(), "All", "l");
+            }
+            legend->SetTextSize(0.05);
+            legend->Draw();
+            keep.push_back(std::move(sum));
+            keep.push_back(std::move(legend));
+        }
+    }
+    canvas.Print(outputFileName.c_str());
+    keep.clear();
+
+    // 5. Rate of each campaign: a panel per energy window; per fiducial region, the selections of
+    // kRateSelections
     canvas.Clear();
     canvas.Divide(2, 1);
     std::vector<std::unique_ptr<TGraphAsymmErrors>> graphs;
-    const std::array<int, 2> seriesColors = {kBlue + 1, kRed + 1};  // of kSeries
     for (size_t w = 0; w < kWindows.size(); w++) {
         canvas.cd(w + 1);
         gPad->SetLogy();
@@ -714,13 +799,12 @@ void DataChainSummary(const std::string& directory = ".",
         const size_t firstGraph = graphs.size();
         int index = 0;
         for (size_t r = 0; r < kRadii.size(); r++) {
-            for (size_t s = 0; s < kSeries.size(); s++) {
-                const auto [b, v] = kSeries[s];
-                const int color = seriesColors[s];
+            for (size_t s : kRateSelections) {
+                const auto [b, v, name] = kSelections[s];
                 auto graph = std::make_unique<TGraphAsymmErrors>();
                 for (size_t c = 0; c < campaigns.size(); c++) {
                     if (!campaigns[c].selected[b]) continue;
-                    const Counts& k = campaigns[c].counts[b][r][w][v];
+                    const Counts& k = campaigns[c].counts[b][v][r][w];
                     if (k.high <= 0) continue;
                     // A campaign without counts at a tenth of its upper limit
                     const double rate = k.counts > 0 ? k.rate : k.high / 10;
@@ -731,10 +815,9 @@ void DataChainSummary(const std::string& directory = ".",
                     maximum = std::max(maximum, k.high);
                 }
                 graph->SetMarkerStyle(r == 0 ? 20 : 24);
-                graph->SetMarkerColor(color);
-                graph->SetLineColor(color);
-                legend->AddEntry(graph.get(),
-                                 Form("r < %.0f cm, %s", kRadii[r] / 10, SelectionName(b, v).c_str()), "p");
+                graph->SetMarkerColor(kSelectionColors[s]);
+                graph->SetLineColor(kSelectionColors[s]);
+                legend->AddEntry(graph.get(), Form("r < %.0f cm, %s", kRadii[r] / 10, name), "p");
                 graphs.push_back(std::move(graph));
                 index++;
             }
@@ -759,69 +842,68 @@ void DataChainSummary(const std::string& directory = ".",
     canvas.Print(outputFileName.c_str());
     keep.clear();
 
-    // 5. Hitmaps of all the runs (all the campaigns summed): the calibration, the background before the BDTs
-    // and the events left by each selection of kSeries (a colour per campaign), with the fiducial rings
+    // 6. Hitmaps of all the runs (all the campaigns summed), with the fiducial rings: the calibrations and
+    // the background before the BDTs in the region of interest (a page each), and the events left by each
+    // selection in the region of interest (a colour per campaign)
     gStyle->SetPalette(kBird);
-    const std::string window = Form("%.0f-%.0f keV", kWindows.back().first, kWindows.back().second);
-    {
-        const std::string label = "all the runs";
+    const std::string roiName = Form("%.0f-%.0f keV", kWindows[0].first, kWindows[0].second);
+    for (int panel = 0; panel < 2; panel++) {
         canvas.Clear();
-        canvas.Divide(2, 2);
-        // The calibration and the background before the BDTs
-        for (int panel = 0; panel < 2; panel++) {
-            canvas.cd(panel + 1);
-            SquareFrame();
-            auto h = std::make_unique<TH2D>(Form("hitmap_%d", panel), "", kHitmapBins,
-                                            -kReadoutHalfSize, kReadoutHalfSize, kHitmapBins,
-                                            -kReadoutHalfSize, kReadoutHalfSize);
-            h->SetDirectory(nullptr);
-            for (size_t c = 0; c < campaigns.size(); c++) {
-                const TH2D* source = panel == 0 ? campaigns[c].calibrationHitmap.get()
-                                                : campaigns[c].backgroundHitmap.get();
-                if (source) h->Add(source);
-            }
-            h->SetTitle(panel == 0 ? Form("Calibration, %s;X (mm);Y (mm);Events", label.c_str())
-                                   : Form("Background before the BDTs, %s, %s;X (mm);Y (mm);Events",
-                                          window.c_str(), label.c_str()));
-            h->GetZaxis()->SetTitleOffset(1.3);
-            h->Draw("colz");
-            DrawRings(keep);
-            keep.push_back(std::move(h));
+        SquareFrame(1200, 800, 0.8, 0.2);
+        auto h = std::make_unique<TH2D>(Form("hitmap%d", panel), "", kHitmapBins, -kReadoutHalfSize,
+                                        kReadoutHalfSize, kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize);
+        h->SetDirectory(nullptr);
+        for (const auto& c : campaigns) {
+            const TH2D* source = panel == 0 ? c.calibrationHitmap.get() : c.backgroundHitmap.get();
+            if (source) h->Add(source);
         }
-        // The events left by each selection
-        for (size_t s = 0; s < kSeries.size(); s++) {
-            canvas.cd(s + 3);
-            SquareFrame();
-            const auto [b, v] = kSeries[s];
-            std::unique_ptr<TH2D> frame(HitmapFrame(Form("hitmapFrame_%zu", s),
-                                                    Form("After %s, %s, %s", SelectionName(b, v).c_str(),
-                                                         window.c_str(), label.c_str())));
-            frame->Draw("AXIS");
-            DrawRings(keep);
-            auto legend = std::make_unique<TLegend>(0.73, 0.55, 0.99, 0.9);
-            int events = 0;
-            for (size_t c = 0; c < campaigns.size(); c++) {
-                const auto& x = campaigns[c].selectedX[s];
-                const auto& y = campaigns[c].selectedY[s];
-                if (x.empty()) continue;
-                auto points = std::make_unique<TGraph>(x.size(), x.data(), y.data());
-                points->SetMarkerStyle(20);
-                points->SetMarkerSize(0.7);
-                points->SetMarkerColor(kColors[c % kColors.size()]);
-                points->Draw("P same");
-                legend->AddEntry(points.get(), Form("%s: %zu", campaigns[c].name.c_str(), x.size()), "p");
-                events += x.size();
-                keep.push_back(std::move(points));
-            }
-            legend->SetHeader(Form("Events: %d", events));
-            legend->SetTextSize(0.04);
-            legend->Draw();
-            keep.push_back(std::move(frame));
-            keep.push_back(std::move(legend));
-        }
+        h->SetTitle(panel == 0 ? "Calibrations, all the runs;X (mm);Y (mm);Events"
+                               : Form("Background before the BDTs, %s, all the runs;X (mm);Y (mm);Events",
+                                      roiName.c_str()));
+        h->GetZaxis()->SetTitleOffset(1.2);
+        h->Draw("colz");
+        DrawRings(keep, 0.03);
         canvas.Print(outputFileName.c_str());
+        keep.push_back(std::move(h));
         keep.clear();
     }
+    canvas.Clear();
+    canvas.Divide(kSelections.size(), 1);
+    for (size_t s = 0; s < kSelections.size(); s++) {
+        const auto [b, v, name] = kSelections[s];
+        canvas.cd(s + 1);
+        SquareFrame(400, 800, 0.4, 0.17);
+        auto frame = std::make_unique<TH2D>(Form("hitmapFrame%zu", s),
+                                            Form("After %s, %s;X (mm);Y (mm)", name, roiName.c_str()), 1,
+                                            -kReadoutHalfSize, kReadoutHalfSize, 1, -kReadoutHalfSize,
+                                            kReadoutHalfSize);
+        frame->SetDirectory(nullptr);
+        frame->Draw("AXIS");
+        DrawRings(keep, 0.04);
+        auto legend = std::make_unique<TLegend>(0.17, 0.04, 0.83, 0.27);
+        legend->SetNColumns(2);
+        size_t events = 0;
+        for (size_t c = 0; c < campaigns.size(); c++) {
+            const auto& x = campaigns[c].selectedX[b][v];
+            const auto& y = campaigns[c].selectedY[b][v];
+            if (x.empty()) continue;
+            auto points = std::make_unique<TGraph>(x.size(), x.data(), y.data());
+            points->SetMarkerStyle(20);
+            points->SetMarkerSize(0.6);
+            points->SetMarkerColor(kColors[c % kColors.size()]);
+            points->Draw("P same");
+            legend->AddEntry(points.get(), Form("%s: %zu", campaigns[c].name.c_str(), x.size()), "p");
+            events += x.size();
+            keep.push_back(std::move(points));
+        }
+        legend->SetHeader(Form("Events: %zu", events));
+        legend->SetTextSize(0.04);
+        legend->Draw();
+        keep.push_back(std::move(frame));
+        keep.push_back(std::move(legend));
+    }
+    canvas.Print(outputFileName.c_str());
+    keep.clear();
 
     canvas.Print((outputFileName + "]").c_str());
     std::printf("Written %s\n", outputFileName.c_str());
