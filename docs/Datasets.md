@@ -29,17 +29,15 @@ E.g. `Dataset_Background_Combined_BDT_Selected.root` (data with vetoes) or
 
 The chain of the data combines the Micromegas and the vetoes: the datasets of the Micromegas
 (`DataSet.yaml`, from `RawToTracks.yaml`) and of the vetoes (`VetoDataSet.yaml`, from `VetoAnalysis.yaml`) of
-the same runs are combined event by event (`Combine.yaml`, which also adds the time since the previous
-event of the Micromegas, `tardis_timeDelay` of `TRestDataSetTardis`) and calibrated (`Calibration.yaml`: on
+the same runs are combined event by event (`Combine.yaml`) and calibrated (`Calibration.yaml`: on
 the energy of the main track of the calibration of the Micromegas; the 55Fe peak fitted on its low energy
 side, the escape peak of argon in a wider window). A BDT (`TMVA.yaml`) is trained with the observables of
-the Micromegas (those of the legacy IAXO analysis, and `tardis_timeDelay`) and of the vetoes, with the
-calibration as signal (4-8 keV, fiducial region r < 1 cm) and the background in the whole readout. The time
-since the previous event depends on the rate of the run (milliseconds in a 55Fe calibration, seconds in a
-background run), so the BDT learns that difference too: the X-rays of a background run (the signal
-searched) look like background in it, and the efficiency measured on the calibration does not hold for
-them. The first event of a dataset has no previous one (NaN): it is left out of the training and never
-selected. The selection (`Selection.yaml`) keeps
+the Micromegas (those of the legacy IAXO analysis) and of the vetoes, with the
+calibration as signal (4-8 keV, fiducial region r < 1 cm) and the background in the whole readout. Not the
+time since the previous event (`TRestDataSetTardis`): it depends on the rate of the run (milliseconds in a
+55Fe calibration, seconds in a background run), the BDT learns that difference and the X-rays of a
+background run (the signal searched) look like background in it; with it the background selected was far
+too low. The selection (`Selection.yaml`) keeps
 the background with the score of the 80 % of the calibration, at any position and energy (the cuts select
 only the calibration). By hand, for a calibration and a background:
 
@@ -207,10 +205,10 @@ restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Fe55_MM.r
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_U238Body_MM.root \
     --set calibration=Dataset_Fe55_MM.root
 restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_Run229_MM_Calibrated.root \
-    --set vetoes=false --set tardis=false \
+    --set vetoes=false \
     --set signal=Dataset_Run229_MM_Calibrated.root --set background=Dataset_Run228_MM_Calibrated.root
 restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_U238Body_MM_Calibrated.root \
-    --set vetoes=false --set tardis=false --set signal=Dataset_Run229_MM_BDTMM.root
+    --set vetoes=false --set signal=Dataset_Run229_MM_BDTMM.root
 restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_U238Body_MM_BDTMM.root \
     --set reference=Dataset_Run229_MM_BDTMM.root
 restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=U238Body_MM_BDTMM_Selected \
@@ -255,7 +253,7 @@ restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_MuonsCRY_MM.r
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_MuonsCRY_Combined.root \
     --set calibration=Dataset_Fe55_MM.root
 restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_MuonsCRY_Combined_Calibrated.root \
-    --set vetoes=false --set tardis=false --set signal=Dataset_Run229_MM_BDTMM.root
+    --set vetoes=false --set signal=Dataset_Run229_MM_BDTMM.root
 restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_MuonsCRY_Combined_BDTMM.root \
     --set reference=Dataset_Run229_MM_BDTMM.root
 restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml \

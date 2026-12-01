@@ -9,11 +9,10 @@
 #      without error), so the script can be launched again after a stop;
 #   2. datasets (in <output dir>/datasets), for each campaign <N> (its calibration run):
 #      - the calibration: Dataset_Calibration<N>_MM.root (Micromegas, datasets/DataSet.yaml),
-#        _Veto.root (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes and the
-#        time since the previous event, Tardis) and _Combined_Calibrated.root (datasets/Calibration.yaml,
+#        _Veto.root (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes) and _Combined_Calibrated.root (datasets/Calibration.yaml,
 #        with the calibration of the campaign);
 #      - the background of the campaign, all its files (links in <output dir>/campaigns/<N>), the same:
-#        Dataset_Background<N>_MM.root ... _Combined_Calibrated.root (Tardis on the whole background), then
+#        Dataset_Background<N>_MM.root ... _Combined_Calibrated.root, then
 #        its files (sorted by run and subrun) alternately in two halves, A and B (datasets/Halves.yaml):
 #        Dataset_Background<N>-A_Combined_Calibrated.root and -B_...;
 #      - two BDTs (datasets/TMVA.yaml): BDT, of the Micromegas and the vetoes, and BDTMM, of the Micromegas
@@ -254,8 +253,7 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         calibration=Calibration$campaign
         makeDataSets "$calibration" "$outputDir/$campaign" "Dataset_${calibration}_MM.root"
 
-        # The background of the campaign: its files (links in one folder), its datasets (Tardis computed on
-        # the whole background, Combine.yaml), then its files alternately in the halves A and B
+        # The background of the campaign: its files (links in one folder), its datasets, then its files alternately in the halves A and B
         backgrounds=${campaignBackgrounds[$campaign]}
         [ -n "$backgrounds" ] || continue
         files=()

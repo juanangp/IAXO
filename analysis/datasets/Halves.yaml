@@ -8,7 +8,6 @@
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("Halves.yaml", "halfB",
 #                        "Dataset_Background344-B_Combined_Calibrated.root",
 #                        "Dataset_Background344_Combined_Calibrated.root")'
-# The columns computed on the whole dataset (e.g. tardis_timeDelay of Combine.yaml) are kept as they are.
 
 halfA:
   class: "TRestDataSet"

@@ -54,10 +54,10 @@ ln -s <rest-common-data>/Dataset_IAXO_D1_Run00228_Background.root Dataset_Run228
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run228_MM.root \
     --set calibration=Dataset_Run229_MM.root
 restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_Run229_MM_Calibrated.root \
-    --set vetoes=false --set tardis=false \
+    --set vetoes=false \
     --set signal=Dataset_Run229_MM_Calibrated.root --set background=Dataset_Run228_MM_Calibrated.root
 restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_U238Body_MM_Calibrated.root \
-    --set vetoes=false --set tardis=false --set signal=Dataset_Run229_MM_BDTMM.root
+    --set vetoes=false --set signal=Dataset_Run229_MM_BDTMM.root
 restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_U238Body_MM_BDTMM.root \
     --set reference=Dataset_Run229_MM_BDTMM.root
 ```
