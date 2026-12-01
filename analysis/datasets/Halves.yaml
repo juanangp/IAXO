@@ -3,11 +3,11 @@
 # half A (runIndex 0, 2, 4...) and in the half B (1, 3, 5...). The BDT trained with a half classifies the
 # other one. Generated with the macro, the half, the output and the input dataset given as arguments:
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("Halves.yaml", "halfA",
-#                        "Dataset_Background344-A_Combined_Calibrated.root",
-#                        "Dataset_Background344_Combined_Calibrated.root")'
+#                        "Dataset_Background346-A_Combined_Calibrated.root",
+#                        "Dataset_Background346_Combined_Calibrated.root")'
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("Halves.yaml", "halfB",
-#                        "Dataset_Background344-B_Combined_Calibrated.root",
-#                        "Dataset_Background344_Combined_Calibrated.root")'
+#                        "Dataset_Background346-B_Combined_Calibrated.root",
+#                        "Dataset_Background346_Combined_Calibrated.root")'
 
 halfA:
   class: "TRestDataSet"

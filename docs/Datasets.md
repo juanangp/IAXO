@@ -8,7 +8,7 @@ datasets by their names in the working folder.
 ## Names
 
 A dataset is named `Dataset_<sample>_<kind>[_<step>...].root`: the sample without "_" (e.g. `Calibration`,
-`Background344-A`, `Fe55`, `U238Body`, `MuonsCRY`), its kind, and the steps of the chain it went through,
+`Background346-A`, `Fe55`, `U238Body`, `MuonsCRY`), its kind, and the steps of the chain it went through,
 each one adding its own (the tags `[sample]` and `[kind]` of their `inputFormat` carry them to the output):
 
 | Kind or step | Configuration | Name |
@@ -139,20 +139,21 @@ The script writes the campaigns before starting, and the summary has them in its
    `VetoAnalysis.yaml`, in the folder of its run (`<output dir>/<run>`), `jobs` files at a time (8 by
    default, 1-2 GB of memory each). A file already processed (marker `<output>.done`) is skipped, so the
    script can be launched again after a stop, or with other runs, without analysing a file twice.
-2. In `<output dir>/datasets`, for each campaign `<N>`:
+2. In `<output dir>/datasets`, for each campaign `<N>` (its calibration run), each dataset named after its
+   own runs: the calibration after `<N>`, the background after its runs `<B>` (joined by `+`, e.g.
+   `339+342`):
    - the calibration: `Dataset_Calibration<N>_MM`, `_Veto`, `_Combined` and `_Combined_Calibrated`;
    - the whole background of the campaign the same way (its files linked in `<output dir>/campaigns/<N>`):
-     `Dataset_Background<N>_MM` ... `_Combined_Calibrated` (the time since the previous event computed on
-     all of it), then its files (sorted by run and subrun) alternately in two halves, A and B
-     (`datasets/Halves.yaml`): `Dataset_Background<N>-A_Combined_Calibrated.root` and `-B_...`;
+     `Dataset_Background<B>_MM` ... `_Combined_Calibrated`, then its files (sorted by run and subrun) alternately in two halves, A and B
+     (`datasets/Halves.yaml`): `Dataset_Background<B>-A_Combined_Calibrated.root` and `-B_...`;
    - two BDTs, of the Micromegas and the vetoes (`BDT`) and of the Micromegas alone (`BDTMM`, the vetoes
      then only the veto cut, as for the simulations), each one trained twice, with the calibration as
      signal and each half of the background (`Dataset_Calibration<N>-TrainA_Combined_BDT.root`...); each
      half is classified by the BDT trained with the other half (two-fold: no background event is classified
      by a BDT trained with it) and selected at 80 % of the calibration
-     (`Dataset_Background<N>-A_Combined_BDT_Selected.root`...);
+     (`Dataset_Background<B>-A_Combined_BDT_Selected.root`...);
    - `BackgroundPlots.yaml` on the whole background before the BDTs and on the two halves summed after
-     each one (`BackgroundPlots_Background<N>_Combined_Calibrated.pdf`, `..._BDT_Selected.pdf`,
+     each one (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._BDT_Selected.pdf`,
      `..._BDTMM_Selected.pdf`).
 
    Then the summary of the campaigns (`datasets/DataChainSummary.C`: `logs/summary.log` and
@@ -163,8 +164,8 @@ The script writes the campaigns before starting, and the summary has them in its
    (BDT with the vetoes, BDT of the Micromegas alone, and that BDT with the veto cut) at the 55Fe peak and
    at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm and in 1-7 and 1-10 keV, and
    the hitmaps of the main track. It can be made again alone, in the folder of the datasets, of some
-   campaigns:
-   `restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "333 340 344")'`.
+   campaigns (`<calibration>/<background runs>`, as the summary names them in its tables and figures):
+   `restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "333/334 340/339+342")'`.
 
 A campaign needs at least two background files (the two halves). The spread of the gain of the files of a
 calibration (`Gain RMS` of the summary and its page of the gain in time) shows a calibration with a gain

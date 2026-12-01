@@ -10,8 +10,8 @@
 #   restManager --c BackgroundPlots.yaml --set sample=Background_Combined_BDT_Selected
 #   restManager --c BackgroundPlots.yaml --set sample=Background_Combined_Calibrated
 # A pattern of several datasets is summed; `name` then names the output (BackgroundPlots_<name>.pdf):
-#   restManager --c BackgroundPlots.yaml --set sample="Background344-*_Combined_BDT_Selected" \
-#       --set name=Background344_Combined_BDT_Selected
+#   restManager --c BackgroundPlots.yaml --set sample="Background346-*_Combined_BDT_Selected" \
+#       --set name=Background346_Combined_BDT_Selected
 # time: the time of the rates, in hours: runLength for the data (the length of the runs), exposureTime for
 #   the simulations of cosmic rays (their exposure: the real time they represent, not their computing
 #   time, written by restG4 for the cosmic and cry generators and kept by the chain):

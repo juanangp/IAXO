@@ -9,21 +9,22 @@
 #      without error), so the script can be launched again after a stop;
 #   2. datasets (in <output dir>/datasets), for each campaign <N> (its calibration run):
 #      - the calibration: Dataset_Calibration<N>_MM.root (Micromegas, datasets/DataSet.yaml),
-#        _Veto.root (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes) and _Combined_Calibrated.root (datasets/Calibration.yaml,
+#        _Veto.root (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes) and
+#        _Combined_Calibrated.root (datasets/Calibration.yaml,
 #        with the calibration of the campaign);
-#      - the background of the campaign, all its files (links in <output dir>/campaigns/<N>), the same:
-#        Dataset_Background<N>_MM.root ... _Combined_Calibrated.root, then
-#        its files (sorted by run and subrun) alternately in two halves, A and B (datasets/Halves.yaml):
-#        Dataset_Background<N>-A_Combined_Calibrated.root and -B_...;
+#      - the background of the campaign, all its files (links in <output dir>/campaigns/<N>), the same,
+#        named after its runs <B> (joined by +, e.g. 339+342): Dataset_Background<B>_MM.root ...
+#        _Combined_Calibrated.root, then its files (sorted by run and subrun) alternately in two halves, A
+#        and B (datasets/Halves.yaml): Dataset_Background<B>-A_Combined_Calibrated.root and -B_...;
 #      - two BDTs (datasets/TMVA.yaml): BDT, of the Micromegas and the vetoes, and BDTMM, of the Micromegas
 #        alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the simulations); each one
 #        trained twice, with the calibration as signal and each half of the background
 #        (Dataset_Calibration<N>-TrainA_Combined_BDT.root...), and each half classified by the BDT trained
 #        with the other half (two-fold: no background event is classified by a BDT trained with it) and
-#        selected at 80 % of the calibration (datasets/Selection.yaml: Dataset_Background<N>-A_Combined_BDT_
+#        selected at 80 % of the calibration (datasets/Selection.yaml: Dataset_Background<B>-A_Combined_BDT_
 #        Selected.root...);
 #      - the spectra of the background of the campaign (datasets/BackgroundPlots.yaml): before the BDTs and
-#        after each one, the two halves summed (BackgroundPlots_Background<N>_Combined_*.pdf);
+#        after each one, the two halves summed (BackgroundPlots_Background<B>_Combined_*.pdf);
 #      then the summary of the campaigns (datasets/DataChainSummary.C: runs of each campaign, calibrations,
 #      gain in time, efficiencies, background rates; table in logs/summary.log, DataChainSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
@@ -282,13 +283,20 @@ makeDataSets() {
 # Step 2: datasets of each campaign (docs/Datasets.md), with its calibration and its BDTs
 if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     changeTo "$outputDir/datasets" || exit 1
+    # The campaigns of the summary: <calibration>/<background runs joined by +>, the calibration alone
+    # without background
+    summaryCampaigns=""
     for campaign in $campaigns; do
         calibration=Calibration$campaign
         makeDataSets "$calibration" "$outputDir/$campaign" "Dataset_${calibration}_MM.root"
 
-        # The background of the campaign: its files (links in one folder), its datasets, then its files alternately in the halves A and B
+        # The background of the campaign: its files (links in one folder), its datasets, then its files
+        # alternately in the halves A and B
         backgrounds=${campaignBackgrounds[$campaign]}
-        [ -n "$backgrounds" ] || continue
+        if [ -z "$backgrounds" ]; then
+            summaryCampaigns+="$campaign "
+            continue
+        fi
         files=()
         for run in $backgrounds; do
             for file in "$outputDir/$run"/R*_ANA_*.root; do
@@ -298,6 +306,7 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         if [ "${#files[@]}" -lt 2 ]; then
             echo "# Campaign $campaign: ${#files[@]} background files (ANA) of the runs $backgrounds," \
                 "at least 2 are needed (two halves): background not analysed"
+            summaryCampaigns+="$campaign "
             continue
         fi
         links=$outputDir/campaigns/$campaign
@@ -311,7 +320,10 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
             doCommand ln -sfn "$ana" "$links/"
             [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
         done
-        background=Background$campaign
+        # The background named after its runs, e.g. Background339+342
+        backgroundRuns=$(echo $backgrounds | tr ' ' '+')
+        summaryCampaigns+="$campaign/$backgroundRuns "
+        background=Background$backgroundRuns
         makeDataSets "$background" "$links" "Dataset_${calibration}_MM.root"
         for half in A B; do
             macro="REST_GenerateDataSet(\"$config/datasets/Halves.yaml\", \"half$half\","
@@ -331,12 +343,12 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
                     --c "$config/datasets/TMVA.yaml" --i "Dataset_${calibration}_Combined_Calibrated.root" \
                     --o "Dataset_${calibration}-Train${half}_Combined_$bdt.root" --set vetoes=$vetoes \
                     --set signal="Dataset_${calibration}_Combined_Calibrated.root" \
-                    --set background="Dataset_Background$campaign-${half}_Combined_Calibrated.root"
+                    --set background="Dataset_$background-${half}_Combined_Calibrated.root"
             done
             for half in A B; do
                 other=B
                 [ "$half" = "B" ] && other=A
-                sample=Background$campaign-$half
+                sample=$background-$half
                 trained=Dataset_${calibration}-Train${other}_Combined_$bdt.root
                 execute "$logs/tmva_${sample}_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
                     --i "Dataset_${sample}_Combined_Calibrated.root" --set vetoes=$vetoes \
@@ -357,6 +369,6 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     done
     # Summary of the campaigns: table and DataChainSummary.pdf (datasets/DataChainSummary.C)
     execute "$logs/summary.log" 0 restRoot -l -b -q -e \
-        ".x $config/datasets/DataChainSummary.C+(\".\", \"${campaigns% }\")"
+        ".x $config/datasets/DataChainSummary.C+(\".\", \"${summaryCampaigns% }\")"
     [ "$dryRun" = "1" ] || echo "Datasets, plots and DataChainSummary.pdf in $outputDir/datasets"
 fi
