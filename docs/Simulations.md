@@ -51,8 +51,9 @@ only in the simulations without neutrons) and sources. Differences:
   enlarges the world to 10.2 m.
 - The environmental gammas are simulated with volume biasing (restG4 `biasingVolumes`: five nested virtual
   cubes through the lead around the chamber, total factor 1e5, `-n` instead of `-e`): without it none of
-  5e7 gammas reaches the gas. The output events have the weight 1e-5 (the dataset chain counts events: the
-  rates are scaled by hand).
+  5e7 gammas reaches the gas. The output events have the weight 1e-5 and each one represents 1e5 gammas of
+  the sphere: the exposure (`exposureTime`, with `flux`) is that of the equivalent number of gammas, so
+  `BackgroundPlots.yaml --set time=exposureTime` gives the rate without scaling by hand.
 - CRY is called by restG4 (built with CRY) during the simulation (`Cosmics.yaml`, generator cry): all the
   particles of a shower in an event, only those crossing the world simulated; its exposure is the time
   simulated by CRY. The spectra of CRY of the legacy (`cosmics/cry.root`, one particle per event) are not

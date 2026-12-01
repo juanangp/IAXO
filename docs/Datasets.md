@@ -63,6 +63,52 @@ fraction of the events with peaks in the window of the trigger and in a control 
 `VetoAnalysis.yaml`. The BDT needs no correction: its efficiency (80 %) is that of the calibration with its
 vetoes, accidental peaks included.
 
+### Campaigns
+
+`analysis/DataChain.sh` runs this chain on the data with vetoes by campaigns: a calibration and the
+background runs taken after it, analysed with that calibration and their own BDTs (the gain changes from a
+campaign to another). From any folder, with rest-for-physics-toolkit set up:
+
+```bash
+IAXO/analysis/DataChain.sh <data dir> <output dir> [jobs] 2>&1 | tee chain.log
+```
+
+1. Each FEMDAQ file of the runs (`Run<run>_..._<subrun>.root`) goes through `RawToTracks.yaml` and
+   `VetoAnalysis.yaml`, in the folder of its campaign (`<output dir>/<campaign>`), `jobs` files at a time
+   (8 by default, 1-2 GB of memory each). A file already processed (marker `<output>.done`) is skipped, so
+   the script can be launched again after a stop.
+2. In `<output dir>/datasets`, for each campaign (named after its first calibration run: samples
+   `Calibration<run>` and `Background<run>`): the datasets of the Micromegas and of the vetoes, combined and
+   calibrated with the calibration of the campaign; the BDT with the vetoes (`Dataset_<sample>-Vetoes_*`)
+   and the BDT of the Micromegas alone (`TMVA.yaml --set vetoes=false`, `Dataset_<sample>-Vetoes-MMBDT_*`,
+   the vetoes then the simple veto cut, as for the simulations), both trained with the calibration and the
+   background of the campaign and selected at 80 % of its calibration; `BackgroundPlots.yaml` before and
+   after each BDT. Then the spectra of all the campaigns together and their summary
+   (`datasets/DataChainSummary.C`: `logs/summary.log` and `DataChainSummary.pdf`): calibration peak and
+   resolution, gain and FWHM of each calibration file in time, efficiency of the three selections (BDT
+   with the vetoes, BDT of the Micromegas alone, and that BDT with the veto cut) at the 55Fe peak and at
+   the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm and in 1-7 and 1-10 keV, and the
+   hitmaps of the main track.
+
+Options by environment variables: `CAMPAIGNS` (the calibration runs and the background runs separated by
+":", the runs by ",", e.g. `"345:346"`), `STEP` (`all`, `files` or `datasets`), `RAW_TO_TRACKS_OPTIONS` and
+`VETO_OPTIONS` (e.g. `"--set sampling=20ns"`), `DRY_RUN=1` (the commands are written, not launched). The
+default campaigns are the runs with vetoes of October and November 2026, each background with the last
+good calibration before it (the runs left out and why: the header of the script):
+
+| Calibration | Background |
+|---|---|
+| 333 | 334 |
+| 335 | 336, 338, 339 |
+| 340 | 341, 342 |
+| 345 | 346 |
+
+The BDT of a campaign is trained with its whole background, so its selection on that background is
+optimistic; a background run out of the campaign is classified with the trained BDT
+(`Dataset_Calibration<run>-Vetoes_TMVA.root` as `signal` of `TMVA.yaml`, as above). The readout of the
+vetoes is that of the run 346: the DAQ channels of earlier runs are checked by the DaqID warnings of
+`VetoAnalysis.yaml`.
+
 ## Simulations
 
 The simulations are not analysed in the same way: reproducing the vetoes of the data (accidentals, gains,
