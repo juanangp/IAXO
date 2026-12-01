@@ -2,7 +2,7 @@
 # Analysis of the data of IAXO-D1 with vetoes (FEMDAQ files Run<run>_<tag>_<description>_<type>_<subrun>.root,
 # FEM 0 the strips, FEM 1 the vetoes, type Calibration or Background), with the configurations of this
 # repository (docs/Datasets.md), by campaigns: each background run is analysed with the last calibration run
-# before it among the runs given, and with the BDTs of that campaign:
+# before it among the runs given, and with the BDTs trained by the other campaigns:
 #   1. each file: RawToTracks.yaml (Micromegas, R<run>_<subrun>_ANA_...) and VetoAnalysis.yaml (vetoes,
 #      R<run>_<subrun>_VETO_...), in the folder of its run (<output dir>/<run>), several files at a time; a
 #      file already processed is skipped (a marker <output>.done is written when its restManager ends
@@ -14,19 +14,24 @@
 #        with the calibration of the campaign);
 #      - the background of the campaign, all its files (links in <output dir>/campaigns/<N>), the same,
 #        named after its runs <B> (joined by +, e.g. 339+342): Dataset_Background<B>_MM.root ...
-#        _Combined_Calibrated.root, then its files (sorted by run and subrun) alternately in two halves, A
-#        and B (datasets/Halves.yaml): Dataset_Background<B>-A_Combined_Calibrated.root and -B_...;
+#        _Combined_Calibrated.root;
 #      - two BDTs (datasets/TMVA.yaml): BDT, of the Micromegas and the vetoes, and BDTMM, of the Micromegas
-#        alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the simulations); each one
-#        trained twice, with the calibration as signal and each half of the background
-#        (Dataset_Calibration<N>-TrainA_Combined_BDT.root...), and each half classified by the BDT trained
-#        with the other half (two-fold: no background event is classified by a BDT trained with it) and
-#        selected at 80 % of the calibration (datasets/Selection.yaml: Dataset_Background<B>-A_Combined_BDT_
-#        Selected.root...);
-#      - the spectra of the background of the campaign (datasets/BackgroundPlots.yaml): before the BDTs and
-#        after each one, the two halves summed (BackgroundPlots_Background<B>_Combined_*.pdf);
-#      then the summary of the campaigns (datasets/DataChainSummary.C: runs of each campaign, calibrations,
-#      gain in time, efficiencies, background rates; table in logs/summary.log, DataChainSummary.pdf).
+#        alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the simulations), trained
+#        with the calibration of the campaign as signal and its whole background
+#        (Dataset_Calibration<N>-By<N>_Combined_BDT.root...);
+#      - the log odds of the Micromegas (datasets/LogOdds.yaml: the PDFs of the calibration, no training
+#        with the background) of the calibration and of the whole background, selected at 80 % of the
+#        calibration (datasets/LogOddsSelection.yaml: Dataset_Background<B>_Combined_LogOddsSelected.root);
+#      - the spectra of the background of the campaign (datasets/BackgroundPlots.yaml): before the
+#        selections and after the log odds (BackgroundPlots_Background<B>_Combined_*.pdf);
+#      then each campaign M classified by the BDTs trained by each campaign N, its calibration
+#      (Dataset_Calibration<M>-By<N>_Combined_BDT.root...) and its background
+#      (Dataset_Background<B>-By<N>_...), selected at 80 % of its calibration (datasets/Selection.yaml:
+#      Dataset_Background<B>-By<N>_Combined_BDT_Selected.root...): the background of a campaign classified by
+#      the BDTs of the other campaigns (never by a BDT trained with it: the result), and by its own one
+#      (biased, to compare); then the summary of the campaigns (datasets/DataChainSummary.C: runs of each
+#      campaign, calibrations, gain in time, efficiencies, background rates, matrices of the BDTs; table in
+#      logs/summary.log, DataChainSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/DataChain.sh <data dir> <output dir> <runs> [jobs]
 #   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 "333-334 339@340 342 344 346" 16 \
@@ -47,7 +52,7 @@
 #   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines, e.g. "--set sampling=20ns";
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
-# A campaign needs at least two background files (the two halves). The readout of the vetoes (IAXO_D1_Vetoes
+# The readout of the vetoes (IAXO_D1_Vetoes
 # of rest-common-readouts) is that of the run 346: check the DAQ channels of the vetoes of earlier runs
 # (DaqID warnings of VetoAnalysis.yaml). Needs bash 4.3 or later (wait -n).
 
@@ -286,12 +291,14 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     # The campaigns of the summary: <calibration>/<background runs joined by +>, the calibration alone
     # without background
     summaryCampaigns=""
+    # The campaigns with a background, which train the BDTs, and the name of their background
+    trainedCampaigns=""
+    declare -A backgroundName
     for campaign in $campaigns; do
         calibration=Calibration$campaign
         makeDataSets "$calibration" "$outputDir/$campaign" "Dataset_${calibration}_MM.root"
 
-        # The background of the campaign: its files (links in one folder), its datasets, then its files
-        # alternately in the halves A and B
+        # The background of the campaign: its files (links in one folder), its datasets
         backgrounds=${campaignBackgrounds[$campaign]}
         if [ -z "$backgrounds" ]; then
             summaryCampaigns+="$campaign "
@@ -303,9 +310,9 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
                 [ -f "$file" ] && files+=("$file")
             done
         done
-        if [ "${#files[@]}" -lt 2 ]; then
-            echo "# Campaign $campaign: ${#files[@]} background files (ANA) of the runs $backgrounds," \
-                "at least 2 are needed (two halves): background not analysed"
+        if [ "${#files[@]}" -eq 0 ]; then
+            echo "# Campaign $campaign: no background files (ANA) of the runs $backgrounds: background not" \
+                "analysed"
             summaryCampaigns+="$campaign "
             continue
         fi
@@ -324,47 +331,69 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         backgroundRuns=$(echo $backgrounds | tr ' ' '+')
         summaryCampaigns+="$campaign/$backgroundRuns "
         background=Background$backgroundRuns
+        backgroundName[$campaign]=$background
+        trainedCampaigns+="$campaign "
         makeDataSets "$background" "$links" "Dataset_${calibration}_MM.root"
-        for half in A B; do
-            macro="REST_GenerateDataSet(\"$config/datasets/Halves.yaml\", \"half$half\","
-            macro+=" \"Dataset_$background-${half}_Combined_Calibrated.root\","
-            macro+=" \"Dataset_${background}_Combined_Calibrated.root\")"
-            execute "$logs/dataset_$background-$half.log" 0 restRoot -l -b -q -e "$macro"
-        done
 
-        # The BDTs: BDT (Micromegas and vetoes) and BDTMM (Micromegas alone), each trained with each half
-        # of the background (the calibration processed keeps the BDT trained), each half classified by
-        # the BDT of the other half and selected at 80 % of the calibration
+        # The BDTs of the campaign: BDT (Micromegas and vetoes) and BDTMM (Micromegas alone), trained with
+        # its calibration as signal and its whole background (the calibration processed,
+        # Dataset_Calibration<N>-By<N>_Combined_<BDT>.root, keeps the BDT trained)
         for bdt in BDT BDTMM; do
             vetoes=true
             [ "$bdt" = "BDTMM" ] && vetoes=false
-            for half in A B; do
-                execute "$logs/tmva_$calibration-Train${half}_$bdt.log" 0 restManager \
-                    --c "$config/datasets/TMVA.yaml" --i "Dataset_${calibration}_Combined_Calibrated.root" \
-                    --o "Dataset_${calibration}-Train${half}_Combined_$bdt.root" --set vetoes=$vetoes \
-                    --set signal="Dataset_${calibration}_Combined_Calibrated.root" \
-                    --set background="Dataset_$background-${half}_Combined_Calibrated.root"
-            done
-            for half in A B; do
-                other=B
-                [ "$half" = "B" ] && other=A
-                sample=$background-$half
-                trained=Dataset_${calibration}-Train${other}_Combined_$bdt.root
-                execute "$logs/tmva_${sample}_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
-                    --i "Dataset_${sample}_Combined_Calibrated.root" --set vetoes=$vetoes \
-                    --set signal="$trained"
-                execute "$logs/selection_${sample}_$bdt.log" 0 restManager \
-                    --c "$config/datasets/Selection.yaml" --i "Dataset_${sample}_Combined_$bdt.root" \
-                    --set reference="$trained"
-            done
+            execute "$logs/tmva_$calibration-By${campaign}_$bdt.log" 0 restManager \
+                --c "$config/datasets/TMVA.yaml" --i "Dataset_${calibration}_Combined_Calibrated.root" \
+                --o "Dataset_${calibration}-By${campaign}_Combined_$bdt.root" --set vetoes=$vetoes \
+                --set signal="Dataset_${calibration}_Combined_Calibrated.root" \
+                --set background="Dataset_${background}_Combined_Calibrated.root"
         done
-        # The spectra of the background of the campaign (the two halves summed)
-        execute "$logs/plots_${background}_Combined_Calibrated.log" 0 restManager \
-            --c "$config/datasets/BackgroundPlots.yaml" --set sample="${background}_Combined_Calibrated"
-        for stage in Combined_BDT_Selected Combined_BDTMM_Selected; do
+        # The log odds (datasets/LogOdds.yaml: the PDFs of the calibration, no training with the
+        # background): the calibration and the whole background, selected at 80 % of the calibration
+        for sample in "$calibration" "$background"; do
+            execute "$logs/logodds_$sample.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
+                --i "Dataset_${sample}_Combined_Calibrated.root" \
+                --set reference="Dataset_${calibration}_Combined_Calibrated.root"
+        done
+        execute "$logs/logoddsselection_$background.log" 0 restManager \
+            --c "$config/datasets/LogOddsSelection.yaml" --i "Dataset_${background}_Combined_LogOdds.root" \
+            --set reference="Dataset_${calibration}_Combined_LogOdds.root"
+        # The spectra of the background of the campaign: before the selections and after the log odds
+        for stage in Combined_Calibrated Combined_LogOddsSelected; do
             execute "$logs/plots_${background}_$stage.log" 0 restManager \
-                --c "$config/datasets/BackgroundPlots.yaml" --set sample="$background-*_$stage" \
-                --set name="${background}_$stage"
+                --c "$config/datasets/BackgroundPlots.yaml" --set sample="${background}_$stage"
+        done
+    done
+
+    # Each campaign M classified by the BDTs trained by each campaign N: its calibration
+    # (Dataset_Calibration<M>-By<N>_Combined_<BDT>.root; for N = M, the training itself) and its background
+    # (Dataset_Background<B>-By<N>_...), selected at 80 % of its calibration classified by the same BDT
+    # (..._<BDT>_Selected.root). The BDT of a campaign classifies its own background, used in its training:
+    # biased, only in the matrices of the summary; the result of a campaign is the mean of the BDTs of the
+    # other campaigns
+    for campaign in $trainedCampaigns; do
+        calibration=Calibration$campaign
+        background=${backgroundName[$campaign]}
+        for by in $trainedCampaigns; do
+            for bdt in BDT BDTMM; do
+                vetoes=true
+                [ "$bdt" = "BDTMM" ] && vetoes=false
+                trained=Dataset_Calibration${by}-By${by}_Combined_$bdt.root
+                if [ "$by" != "$campaign" ]; then
+                    execute "$logs/tmva_$calibration-By${by}_$bdt.log" 0 restManager \
+                        --c "$config/datasets/TMVA.yaml" \
+                        --i "Dataset_${calibration}_Combined_Calibrated.root" \
+                        --o "Dataset_${calibration}-By${by}_Combined_$bdt.root" --set vetoes=$vetoes \
+                        --set signal="$trained"
+                fi
+                execute "$logs/tmva_$background-By${by}_$bdt.log" 0 restManager \
+                    --c "$config/datasets/TMVA.yaml" --i "Dataset_${background}_Combined_Calibrated.root" \
+                    --o "Dataset_${background}-By${by}_Combined_$bdt.root" --set vetoes=$vetoes \
+                    --set signal="$trained"
+                execute "$logs/selection_$background-By${by}_$bdt.log" 0 restManager \
+                    --c "$config/datasets/Selection.yaml" \
+                    --i "Dataset_${background}-By${by}_Combined_$bdt.root" \
+                    --set reference="Dataset_${calibration}-By${by}_Combined_$bdt.root"
+            done
         done
     done
     # Summary of the campaigns: table and DataChainSummary.pdf (datasets/DataChainSummary.C)

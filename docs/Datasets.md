@@ -62,7 +62,8 @@ restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=Back
 ```
 
 Here the BDT classifies the background it was trained with, so its selection is optimistic: the analysis of
-the data (`DataChain.sh`, below) trains it with a half of the background and classifies the other half.
+the data (`DataChain.sh`, below) trains a BDT per campaign and classifies the background of each campaign
+with the BDTs of the other campaigns.
 
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
@@ -144,30 +145,42 @@ The script writes the campaigns before starting, and the summary has them in its
    `339+342`):
    - the calibration: `Dataset_Calibration<N>_MM`, `_Veto`, `_Combined` and `_Combined_Calibrated`;
    - the whole background of the campaign the same way (its files linked in `<output dir>/campaigns/<N>`):
-     `Dataset_Background<B>_MM` ... `_Combined_Calibrated`, then its files (sorted by run and subrun) alternately in two halves, A and B
-     (`datasets/Halves.yaml`): `Dataset_Background<B>-A_Combined_Calibrated.root` and `-B_...`;
+     `Dataset_Background<B>_MM` ... `_Combined_Calibrated`;
    - two BDTs, of the Micromegas and the vetoes (`BDT`) and of the Micromegas alone (`BDTMM`, the vetoes
-     then only the veto cut, as for the simulations), each one trained twice, with the calibration as
-     signal and each half of the background (`Dataset_Calibration<N>-TrainA_Combined_BDT.root`...); each
-     half is classified by the BDT trained with the other half (two-fold: no background event is classified
-     by a BDT trained with it) and selected at 80 % of the calibration
-     (`Dataset_Background<B>-A_Combined_BDT_Selected.root`...);
-   - `BackgroundPlots.yaml` on the whole background before the BDTs and on the two halves summed after
-     each one (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._BDT_Selected.pdf`,
-     `..._BDTMM_Selected.pdf`).
+     then only the veto cut, as for the simulations), trained with the calibration of the campaign as
+     signal and its whole background (`Dataset_Calibration<N>-By<N>_Combined_BDT.root`...);
+   - the log odds of the Micromegas (`LogOdds.yaml`), with the PDFs of the calibration only (no training
+     with the background, so the whole background is classified), of the calibration and of the
+     background, selected at 80 % of the calibration (`LogOddsSelection.yaml`:
+     `Dataset_Background<B>_Combined_LogOddsSelected.root`): a reference independent of the background
+     for the BDTs;
+   - `BackgroundPlots.yaml` on the whole background before the selections and after the log odds
+     (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._LogOddsSelected.pdf`).
+
+   Then each campaign M is classified by the BDTs trained by each campaign N: its calibration
+   (`Dataset_Calibration<M>-By<N>_Combined_BDT.root`...) and its background
+   (`Dataset_Background<B>-By<N>_...`), selected at 80 % of its own calibration classified by the same BDT
+   (`Dataset_Background<B>-By<N>_Combined_BDT_Selected.root`...). The result of a campaign is the mean of
+   the BDTs of the other campaigns: no background event is classified by a BDT trained with it, and each
+   BDT is trained with a whole background. Its own BDT, trained with its background, is biased (it learns
+   the few signal-like events it then counts): it is only in the matrices of the summary, to compare. The
+   other campaigns' BDTs also show how much the result depends on the campaign of the training (gain,
+   noise, vetoes).
 
    Then the summary of the campaigns (`datasets/DataChainSummary.C`: `logs/summary.log` and
    `DataChainSummary.pdf`): the runs of each campaign, calibration peak and resolution, gain and FWHM of
    each calibration file in time, the cuts and the ROC integral of the BDTs, their observables sorted by
    their importance in the BDT, with their separation between signal and background (the mean over the
-   campaigns and the trainings: which observables are the best ones), efficiency of the three selections
-   (BDT with the vetoes, BDT of the Micromegas alone, and that BDT with the veto cut) at the 55Fe peak and
-   at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm and in 1-7 and 1-10 keV, and
-   the hitmaps of the main track. It can be made again alone, in the folder of the datasets, of some
+   campaigns: which observables are the best ones), efficiency of the five selections (BDT with the
+   vetoes, BDT of the Micromegas alone, that BDT with the veto cut, and the log odds without and with the
+   veto cut) at the 55Fe peak and at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm
+   and in 1-7 and 1-10 keV, the matrices of the BDTs (the background of each campaign left by the BDT of
+   each campaign, in 1-7 keV) and the hitmaps of the main track. It can be made again alone, in the folder
+   of the datasets, of some
    campaigns (`<calibration>/<background runs>`, as the summary names them in its tables and figures):
    `restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "333/334 340/339+342")'`.
 
-A campaign needs at least two background files (the two halves). The spread of the gain of the files of a
+The spread of the gain of the files of a
 calibration (`Gain RMS` of the summary and its page of the gain in time) shows a calibration with a gain
 change, to be left out of the list. Options by environment variables: `STEP` (`all`, `files`
 or `datasets`), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g. `"--set sampling=20ns"`), `DRY_RUN=1`. The
