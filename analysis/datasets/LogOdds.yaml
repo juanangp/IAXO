@@ -2,15 +2,16 @@
 # observables are built in the calibrated calibration dataset, with cuts on the calibrated energy
 # (calib_Energy) and the fiducial region, and the log odds are added to the dataset processed
 # (logOdds_<observable> and logOdds_total):
-#   restManager --c LogOdds.yaml --i Dataset_Background_Calibrated.root
-# (output Dataset_Background_LogOdds.root, from the tag of inputFormat)
-# The reference is used as it is: it must have the columns of the cuts (calib_Energy). reference: the
-# calibrated calibration, of the data or, for the simulations, the simulated 55Fe (same response):
-#   restManager --c LogOdds.yaml --i Dataset_U238Body_Calibrated.root \
-#       --set reference=Dataset_Fe55_Calibrated.root
+#   restManager --c LogOdds.yaml --i Dataset_Background_MM_Calibrated.root
+# (output Dataset_Background_MM_LogOdds.root, from the tags of inputFormat; also for a combined dataset,
+# _Combined_Calibrated.root). The reference is used as it is: it must have the columns of the cuts
+# (calib_Energy). reference: the calibrated calibration, of the data or, for the simulations, the simulated
+# 55Fe (same response):
+#   restManager --c LogOdds.yaml --i Dataset_U238Body_MM_Calibrated.root \
+#       --set reference=Dataset_Fe55_MM_Calibrated.root
 
 parameters:
-  reference: "Dataset_Calibration_Calibrated.root"
+  reference: "Dataset_Calibration_MM_Calibrated.root"
 
 manager:
   class: "TRestManager"
@@ -21,9 +22,9 @@ manager:
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
-    inputFileName: "Dataset_Background_Calibrated.root"  # --i
-    inputFormat: "Dataset_[sample]_Calibrated.root"
-    outputFileName: "Dataset_[sample]_LogOdds.root"  # --o
+    inputFileName: "Dataset_Background_MM_Calibrated.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind]_Calibrated.root"
+    outputFileName: "Dataset_[sample]_[kind]_LogOdds.root"  # --o
 
     logOdds:
       class: "TRestDataSetLogOdds"

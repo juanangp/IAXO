@@ -1,21 +1,25 @@
 # Energy calibration of datasets (TRestDataSetProcessManager) with the energy of the main track of a
 # TRestTrackAnalysisProcess named trackAnalysis (DataSet.yaml). The peaks are fitted in the
-# calibration dataset (generated with REST_GenerateDataSet), in the fiducial region; the same configuration
-# calibrates the calibration and the background datasets:
-#   restManager --c Calibration.yaml --i Dataset_Calibration.root
-#   restManager --c Calibration.yaml --i Dataset_Background.root
-# The outputs (Dataset_Calibration_Calibrated.root, Dataset_Background_Calibrated.root) are named with the
-# tag of inputFormat; [runNumber], [runInfo.key]... would be those of the first run of the input dataset.
-# With referenceFileName "Dataset_Calibration_Calibrated.root" the parameters are read from it (processed by
-# these processes) instead of fitted, e.g. after a refit of the gain map in restRoot (TRestDataSetGainMap).
-# Log odds and BDT of the calibrated datasets: LogOdds.yaml and TMVA.yaml. The calibration by segments of
-# the readout (gain map) is for special runs: GainMap.yaml.
-# calibration: the calibration dataset, e.g. that of the data combined with its vetoes, or the simulated
-# 55Fe for the simulations (their gain is that of the simulation, not of the data):
-#   restManager --c Calibration.yaml --i Dataset_U238Body.root --set calibration=Dataset_Fe55.root
+# calibration dataset of the Micromegas (Dataset_<sample>_MM.root, generated with REST_GenerateDataSet), in
+# the fiducial region; the same configuration calibrates the calibration and the background datasets, of
+# the Micromegas (_MM) or combined with the vetoes (_Combined, Combine.yaml):
+#   restManager --c Calibration.yaml --i Dataset_Calibration_Combined.root
+#   restManager --c Calibration.yaml --i Dataset_Background_Combined.root
+# The outputs (Dataset_Calibration_Combined_Calibrated.root, Dataset_Background_Combined_Calibrated.root)
+# keep the sample and the kind, the tags of inputFormat; [runNumber], [runInfo.key]... would be those of
+# the first run of the input dataset. With referenceFileName "Dataset_Calibration_MM_Calibrated.root" the
+# parameters are read from it (processed by these processes) instead of fitted, e.g. after a refit of the
+# gain map in restRoot (TRestDataSetGainMap). Log odds and BDT of the calibrated datasets: LogOdds.yaml and
+# TMVA.yaml. The calibration by segments of the readout (gain map) is for special runs: GainMap.yaml.
+# calibration: the calibration dataset of the Micromegas, of the data or the simulated 55Fe for the
+# simulations (their gain is that of the simulation, not of the data):
+#   restManager --c Calibration.yaml --i Dataset_U238Body_MM.root --set calibration=Dataset_Fe55_MM.root
+# The peaks: the 55Fe peak (the maximum of the spectrum) fitted on its low energy side (20 % below its
+# position, 5 % above: the K-beta line of 6.5 keV is above it), the argon escape peak in a wider window
+# (30 % on both sides: its resolution is worse); relative to their positions, so they follow the gain.
 
 parameters:
-  calibration: "Dataset_Calibration.root"
+  calibration: "Dataset_Calibration_MM.root"
 
 manager:
   class: "TRestManager"
@@ -25,9 +29,9 @@ manager:
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
-    inputFileName: "Dataset_Calibration.root"  # --i
-    inputFormat: "Dataset_[sample].root"
-    outputFileName: "Dataset_[sample]_Calibrated.root"  # --o
+    inputFileName: "Dataset_Calibration_MM.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind].root"
+    outputFileName: "Dataset_[sample]_[kind]_Calibrated.root"  # --o
 
     # Calibration of the whole detector: calib_Energy. With a pattern, e.g. "D_*_Calibration.root", and
     # referenceSelection: "closest", the calibration dataset closest in time is used; restManager --r
@@ -40,8 +44,8 @@ manager:
       nBins: 1024
       range: [0, 20000]
       peaks:
-        - {energy: "5.9 keV"}  # the maximum of the spectrum
-        - {energy: "2.9 keV"}
+        - {energy: "5.9 keV", window: [0.2, 0.05]}  # the maximum of the spectrum, its low energy side
+        - {energy: "2.9 keV", window: [0.3, 0.3]}
 
   # Energy spectrum of the output dataset (no inputFileName), one file per run, calibration or background:
   # EnergySpectrum_<run>_<type>.pdf

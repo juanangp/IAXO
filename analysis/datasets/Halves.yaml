@@ -1,0 +1,25 @@
+# The two halves of a dataset (TRestDataSet generated from a dataset, all its columns), for the two-fold BDT
+# of ../DataChain.sh: its runs (files, in the order of the dataset: by run and subrun) alternately in the
+# half A (runIndex 0, 2, 4...) and in the half B (1, 3, 5...). The BDT trained with a half classifies the
+# other one. Generated with the macro, the half, the output and the input dataset given as arguments:
+#   restRoot -l -b -q -e 'REST_GenerateDataSet("Halves.yaml", "halfA",
+#                        "Dataset_Background344-A_Combined_Calibrated.root",
+#                        "Dataset_Background344_Combined_Calibrated.root")'
+#   restRoot -l -b -q -e 'REST_GenerateDataSet("Halves.yaml", "halfB",
+#                        "Dataset_Background344-B_Combined_Calibrated.root",
+#                        "Dataset_Background344_Combined_Calibrated.root")'
+# The columns computed on the whole dataset (e.g. tardis_timeDelay of Combine.yaml) are kept as they are.
+
+halfA:
+  class: "TRestDataSet"
+  filePattern: "Dataset_Background_Combined_Calibrated.root"  # replaced by the fourth argument of the macro
+  runConditions:
+    half: "runIndex % 2 == 0"
+  outputFileName: "Dataset_Background-A_Combined_Calibrated.root"  # replaced by the third argument
+
+halfB:
+  class: "TRestDataSet"
+  filePattern: "Dataset_Background_Combined_Calibrated.root"  # replaced by the fourth argument of the macro
+  runConditions:
+    half: "runIndex % 2 == 1"
+  outputFileName: "Dataset_Background-B_Combined_Calibrated.root"  # replaced by the third argument

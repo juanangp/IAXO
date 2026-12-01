@@ -5,15 +5,16 @@
 // observable; e.g. the simulated 55Fe against the 55Fe of the run 229, the reference of the tuning of the
 // response of the Micromegas (../../simulations/Geant4ToRaw.yaml). From the working folder of the datasets
 // (outside the repository, e.g. datasets/ beside it; cuts.yaml is read beside this macro):
-//   restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_Calibrated.root",
-//                         "Dataset_Run229_Calibrated.root", "CompareSimData_Fe55.pdf")'
+//   restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_MM_Calibrated.root",
+//                         "Dataset_Run229_MM_Calibrated.root", "CompareSimData_Fe55.pdf")'
 // With the datasets selected by the log odds or the BDT of the data (LogOddsSelection.yaml or Selection.yaml
 // with the reference of the data, also for the simulation), it also gives the efficiency of the selection
 // in the energy window and the fiducial region, of the simulation and of the data (80 % by construction):
-//   restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_Calibrated.root",
-//                         "Dataset_Run229_Calibrated.root", "CompareSimData_Fe55.pdf",
-//                         "Dataset_Fe55RefData_LogOddsSelected.root", "Dataset_Run229_LogOddsSelected.root")'
-// The steps to obtain these datasets are in the README of the repository (Simulation and data).
+//   restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_MM_Calibrated.root",
+//                         "Dataset_Run229_MM_Calibrated.root", "CompareSimData_Fe55.pdf",
+//                         "Dataset_Fe55RefData_MM_LogOddsSelected.root",
+//                         "Dataset_Run229_MM_LogOddsSelected.root")'
+// The steps to obtain these datasets are in docs/SimulationAndData.md.
 
 #include <ROOT/RDataFrame.hxx>
 #include <TCanvas.h>
@@ -53,8 +54,8 @@ void PrintEfficiency(const std::string& label, const std::string& input, const s
 
 }  // namespace
 
-void CompareSimData(const std::string& simulation = "Dataset_Fe55_Calibrated.root",
-                    const std::string& data = "Dataset_Run229_Calibrated.root",
+void CompareSimData(const std::string& simulation = "Dataset_Fe55_MM_Calibrated.root",
+                    const std::string& data = "Dataset_Run229_MM_Calibrated.root",
                     const std::string& output = "CompareSimData_Fe55.pdf",
                     const std::string& simulationSelected = "", const std::string& dataSelected = "",
                     const std::string& cutsFile = "") {

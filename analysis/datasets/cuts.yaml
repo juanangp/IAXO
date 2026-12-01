@@ -29,12 +29,19 @@ fiducial2cm:
     inside: "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
              trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY < 400"
 
-# A simple veto cut (on a dataset combined with the vetoes, Combine.yaml): no veto peak (over the noise of
-# its veto, ../VetoAnalysis.yaml: no threshold in ADC, the gains of the vetoes differ) at the trigger, -1 to
-# 3 us (vetoPeaks_PeaksTime, us from the trigger: the prompt veto signals at 0.6 to 2.6 us in the run 346
-# and in the simulations, Geant4ToRawVetoes.yaml). It also rejects the events with an accidental veto peak
-# (~0.1 per us, ../VetoAccidentals.yaml); the BDT (TMVA.yaml) uses the vetoes instead. The events without
-# veto peaks pass (empty vectors).
+# A simple veto cut (on a dataset combined with the vetoes, Combine.yaml): an event passes if no veto, any
+# of them, has a peak in the window of the trigger, from -1 to 3 us (vetoPeaks_PeaksTime, us from the
+# trigger of the Micromegas; the prompt veto signals of muons are at 0.6 to 2.6 us in the run 346 and in the
+# simulations, Geant4ToRawVetoes.yaml). A veto peak (../VetoAnalysis.yaml) is a peak of a pulse of a veto
+# signal over the noise of that veto: the points over 3 sigmas of its baseline, a pulse of at least 3 such
+# points with a maximum over 5 sigmas (no threshold in ADC: the gains of the vetoes differ), then its peaks
+# over 20 ADC, one per pulse (5 us apart). It is not a threshold on the sum of the vetoes nor on a veto
+# being "on": one peak of one veto in the window rejects the event, whatever its amplitude, and the peaks
+# out of the window (before the trigger, or delayed, e.g. neutron captures) are not used. The events
+# without veto peaks pass (empty vectors), also those without veto data (vetoCombine_matched 0). It also
+# rejects the events with an accidental veto peak in the window (~0.1 per us, ../VetoAccidentals.yaml): its
+# efficiency on X-rays is that of the calibration passing it. The BDT (TMVA.yaml) uses the vetoes instead,
+# through the number of peaks in several time windows (VetoDataSet.yaml).
 vetoes:
   class: "TRestCut"
   conditions:

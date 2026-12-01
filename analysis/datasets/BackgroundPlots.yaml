@@ -3,17 +3,19 @@
 # fiducial, fiducial2cm: 3.14 and 12.57 cm2), as a rate (counts / keV / cm2 / s), and the counts and the mean
 # rate in each region in the energy windows 1 to 7 keV and 1 to 10 keV (cuts.yaml: backgroundWindow,
 # backgroundWindow10); for a dataset combined with its vetoes (Combine.yaml), also with a simple veto cut
-# (cuts.yaml: vetoes).
+# (cuts.yaml: vetoes, no veto peak at the trigger).
 # The input is a dataset of any step of the chain, e.g. the calibrated one or the one selected by the BDT
 # (Selection.yaml) or by the log odds (LogOddsSelection.yaml), given by `sample`: the input is
-# Dataset_<sample>.root (a pattern of several datasets is summed, e.g. "Background*-Vetoes_Selected") and the
-# output BackgroundPlots_<sample>.pdf:
-#   restManager --c BackgroundPlots.yaml --set sample=Background-Vetoes_Selected
-#   restManager --c BackgroundPlots.yaml --set sample=Background-Vetoes_Calibrated
+# Dataset_<sample>.root and the output BackgroundPlots_<sample>.pdf:
+#   restManager --c BackgroundPlots.yaml --set sample=Background_Combined_BDT_Selected
+#   restManager --c BackgroundPlots.yaml --set sample=Background_Combined_Calibrated
+# A pattern of several datasets is summed; `name` then names the output (BackgroundPlots_<name>.pdf):
+#   restManager --c BackgroundPlots.yaml --set sample="Background344-*_Combined_BDT_Selected" \
+#       --set name=Background344_Combined_BDT_Selected
 # time: the time of the rates, in hours: runLength for the data (the length of the runs), exposureTime for
 #   the simulations of cosmic rays (their exposure: the real time they represent, not their computing
 #   time, written by restG4 for the cosmic and cry generators and kept by the chain):
-#   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_Selected --set time=exposureTime
+#   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY_Combined_BDTMM_Selected --set time=exposureTime
 #   The simulations of contaminations, exposureTime with their activity (Contamination.yaml
 #   --set activity=...: the decays over the activity); without it, no time (the background per decay).
 #   The environmental simulations, exposureTime with their flux (Environmental.yaml --set flux=...: the
@@ -22,7 +24,8 @@
 # vetoes: true for a dataset combined with its vetoes, false without them (no veto cut).
 
 parameters:
-  sample: "Background-Vetoes_Selected"
+  sample: "Background_Combined_BDT_Selected"
+  name: "sample"  # the name of the output: that of the sample by default
   time: "runLength"
   vetoes: "true"
 
@@ -52,7 +55,11 @@ manager:
       cases:
         "true": [4, 3]
         "false": [4, 2]
-    save: "BackgroundPlots_${PARAM:sample}.pdf"
+    save:
+      select: "${PARAM:name}"
+      cases:
+        sample: "BackgroundPlots_${PARAM:sample}.pdf"
+        default: "BackgroundPlots_${PARAM:name}.pdf"
     panels:
       select: "${PARAM:vetoes}"
       cases:

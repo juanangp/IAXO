@@ -4,16 +4,16 @@
 # processed in that range are kept, whatever their energy and position (the cuts select only the
 # calibration: the background is analysed in the whole readout; the cuts apply to a calibration processed
 # with itself as reference):
-#   restManager --c LogOddsSelection.yaml --i Dataset_Background_LogOdds.root
-# (output Dataset_Background_LogOddsSelected.root, from the tag of inputFormat; the entries kept in each run
-# are its selectedEntries). The reference is the calibration processed by LogOdds.yaml
-# (restManager --c LogOdds.yaml --i Dataset_Calibration_Calibrated.root).
+#   restManager --c LogOddsSelection.yaml --i Dataset_Background_MM_LogOdds.root
+# (output Dataset_Background_MM_LogOddsSelected.root, from the tags of inputFormat; the entries kept in each
+# run are its selectedEntries). The reference is the calibration processed by LogOdds.yaml
+# (restManager --c LogOdds.yaml --i Dataset_Calibration_MM_Calibrated.root).
 # The same selection with the BDT score: Selection.yaml. For the simulations, the simulated 55Fe:
-#   restManager --c LogOddsSelection.yaml --i Dataset_U238Body_LogOdds.root \
-#       --set reference=Dataset_Fe55_LogOdds.root
+#   restManager --c LogOddsSelection.yaml --i Dataset_U238Body_MM_LogOdds.root \
+#       --set reference=Dataset_Fe55_MM_LogOdds.root
 
 parameters:
-  reference: "Dataset_Calibration_LogOdds.root"
+  reference: "Dataset_Calibration_MM_LogOdds.root"
 
 manager:
   class: "TRestManager"
@@ -24,9 +24,9 @@ manager:
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
-    inputFileName: "Dataset_Background_LogOdds.root"  # --i
-    inputFormat: "Dataset_[sample]_LogOdds.root"
-    outputFileName: "Dataset_[sample]_LogOddsSelected.root"  # --o
+    inputFileName: "Dataset_Background_MM_LogOdds.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind]_LogOdds.root"
+    outputFileName: "Dataset_[sample]_[kind]_LogOddsSelected.root"  # --o
 
     logOddsSelection:
       class: "TRestDataSetSignalSelection"

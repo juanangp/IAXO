@@ -1,7 +1,7 @@
 # Datasets (TRestDataSet) of the vetoes of IAXO-D1, from the outputs of ../VetoAnalysis.yaml (data or
 # simulation): the observables of each veto signal (vectors) and the number of veto peaks in time
 # windows around the trigger (vetoPeaks*Trigger, vetoPeaksDelayed*), with the TRestRun of each run. They are
-# added to the dataset of the Micromegas of the same runs by Combine.yaml:
+# added to the dataset of the Micromegas of the same runs (Dataset_<sample>_MM.root) by Combine.yaml:
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("VetoDataSet.yaml", "dataSet",
 #                        "Dataset_Background_Veto.root", "R*_VETO_*_Background.root")'
 

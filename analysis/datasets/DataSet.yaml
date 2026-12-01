@@ -5,11 +5,12 @@
 # or Selection.yaml; the vetoes are added with Combine.yaml. Generated with the macro, the output and the
 # files given as arguments (with -e: without it ROOT takes the call as a file name and does nothing):
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("DataSet.yaml", "dataSet",
-#                        "Dataset_Calibration.root", "R*_ANA_*_Calibration.root")'
+#                        "Dataset_Calibration_MM.root", "R*_ANA_*_Calibration.root")'
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("DataSet.yaml", "dataSet",
-#                        "Dataset_Background.root", "R*_ANA_*_Background.root")'
-# The same for a simulation, e.g. "R*_ANA_U238_*_IAXO.root"; the observables of the Geant4 truth (g4Ana_*,
-# quenching_*) can be added to `observables`.
+#                        "Dataset_Background_MM.root", "R*_ANA_*_Background.root")'
+# Named Dataset_<sample>_MM.root (the sample without "_"; the vetoes Dataset_<sample>_Veto.root,
+# VetoDataSet.yaml). The same for a simulation, e.g. "R*_ANA_U238_*_IAXO.root"; the observables of the
+# Geant4 truth (g4Ana_*, quenching_*) can be added to `observables`.
 
 # Events with tracks in both projections (X and Y strips)
 quality:

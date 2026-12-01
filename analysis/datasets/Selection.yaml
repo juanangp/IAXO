@@ -4,14 +4,17 @@
 # that range are kept, whatever their energy and position (the cuts select only the calibration: the
 # background is analysed in the whole readout; the cuts apply to a calibration processed with itself as
 # reference):
-#   restManager --c Selection.yaml --i Dataset_Background-Vetoes_TMVA.root
-# (output Dataset_Background-Vetoes_Selected.root, from the tag of inputFormat; the entries kept in each run
-# are its selectedEntries). The reference is the calibration processed by TMVA.yaml
-# (restManager --c TMVA.yaml --i Dataset_Calibration-Vetoes_Calibrated.root).
+#   restManager --c Selection.yaml --i Dataset_Background_Combined_BDT.root
+# (output Dataset_Background_Combined_BDT_Selected.root, from the tags of inputFormat; the entries kept in
+# each run are its selectedEntries). The reference is the calibration processed by the same BDT
+# (restManager --c TMVA.yaml --i Dataset_Calibration_Combined_Calibrated.root), e.g. for the BDT of the
+# Micromegas alone (_BDTMM):
+#   restManager --c Selection.yaml --i Dataset_U238Body_MM_BDTMM.root \
+#       --set reference=Dataset_Run229_MM_BDTMM.root
 # The same selection with the log odds of LogOdds.yaml: LogOddsSelection.yaml.
 
 parameters:
-  reference: "Dataset_Calibration-Vetoes_TMVA.root"
+  reference: "Dataset_Calibration_Combined_BDT.root"
 
 manager:
   class: "TRestManager"
@@ -22,9 +25,9 @@ manager:
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
-    inputFileName: "Dataset_Background-Vetoes_TMVA.root"  # --i
-    inputFormat: "Dataset_[sample]_TMVA.root"
-    outputFileName: "Dataset_[sample]_Selected.root"  # --o
+    inputFileName: "Dataset_Background_Combined_BDT.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind]_[bdt].root"
+    outputFileName: "Dataset_[sample]_[kind]_[bdt]_Selected.root"  # --o
 
     bdtSelection:
       class: "TRestDataSetSignalSelection"

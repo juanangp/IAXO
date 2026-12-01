@@ -5,8 +5,8 @@
 # chain (Calibration.yaml) does not compute it, as the legacy IAXO analysis (a single factor per run, 5.9 keV
 # over the 55Fe peak of the energy of the main track); no legacy gain map of IAXO-D1 exists (the legacy
 # example of TRestDataSetGainMap, framework/examples/calibrationCorrection.rml, is of TREX-DM):
-#   restManager --c GainMap.yaml --i Dataset_Calibration.root
-# (output Dataset_Calibration_GainMap.root and GainMap.pdf). The same configuration with another dataset
+#   restManager --c GainMap.yaml --i Dataset_Calibration_MM.root
+# (output Dataset_Calibration_MM_GainMap.root and GainMap.pdf). The same configuration with another dataset
 # (--i) applies the map of the reference (referenceFileName, or restManager --r gainMap=<dataset>).
 
 manager:
@@ -15,13 +15,13 @@ manager:
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
-    inputFileName: "Dataset_Calibration.root"  # --i
-    inputFormat: "Dataset_[sample].root"
-    outputFileName: "Dataset_[sample]_GainMap.root"  # --o
+    inputFileName: "Dataset_Calibration_MM.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind].root"
+    outputFileName: "Dataset_[sample]_[kind]_GainMap.root"  # --o
 
     gainMap:
       class: "TRestDataSetGainMap"
-      referenceFileName: "Dataset_Calibration.root"
+      referenceFileName: "Dataset_Calibration_MM.root"
       observable: "trackAnalysis_MaxTrackEnergy"
       spatialObservableX: "trackAnalysis_MaxTrack_XZ_MeanX"
       spatialObservableY: "trackAnalysis_MaxTrack_YZ_MeanY"

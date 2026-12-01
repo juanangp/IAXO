@@ -10,21 +10,21 @@ the log odds of the data as Fe55RefData):
 
 ```bash
 cd datasets
-ln -s <rest-common-data>/Dataset_IAXO_D1_Run00229_Calibration.root Dataset_Run229.root
-restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run229.root \
-    --set calibration=Dataset_Run229.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Run229_Calibrated.root \
-    --set reference=Dataset_Run229_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_Run229_LogOdds.root \
-    --set reference=Dataset_Run229_LogOdds.root
-cp Dataset_Fe55_Calibrated.root Dataset_Fe55RefData_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Fe55RefData_Calibrated.root \
-    --set reference=Dataset_Run229_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_Fe55RefData_LogOdds.root \
-    --set reference=Dataset_Run229_LogOdds.root
-restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_Calibrated.root",
-    "Dataset_Run229_Calibrated.root", "CompareSimData_Fe55.pdf", "Dataset_Fe55RefData_LogOddsSelected.root",
-    "Dataset_Run229_LogOddsSelected.root")'
+ln -s <rest-common-data>/Dataset_IAXO_D1_Run00229_Calibration.root Dataset_Run229_MM.root
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run229_MM.root \
+    --set calibration=Dataset_Run229_MM.root
+restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Run229_MM_Calibrated.root \
+    --set reference=Dataset_Run229_MM_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_Run229_MM_LogOdds.root \
+    --set reference=Dataset_Run229_MM_LogOdds.root
+cp Dataset_Fe55_MM_Calibrated.root Dataset_Fe55RefData_MM_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Fe55RefData_MM_Calibrated.root \
+    --set reference=Dataset_Run229_MM_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_Fe55RefData_MM_LogOdds.root \
+    --set reference=Dataset_Run229_MM_LogOdds.root
+restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_MM_Calibrated.root",
+    "Dataset_Run229_MM_Calibrated.root", "CompareSimData_Fe55.pdf",
+    "Dataset_Fe55RefData_MM_LogOddsSelected.root", "Dataset_Run229_MM_LogOddsSelected.root")'
 ```
 
 First comparison (2026-11-28, the response of `simulations/Geant4ToRaw.yaml` of the first tuning, see
@@ -50,15 +50,16 @@ run 228 of the pipeline tests as background), the dataset of the training keeps 
 (`--set signal=`) of the other datasets, and the selection (`Selection.yaml`) keeps 80 % of the run 229:
 
 ```bash
-ln -s <rest-common-data>/Dataset_IAXO_D1_Run00228_Background.root Dataset_Run228.root
-restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run228.root \
-    --set calibration=Dataset_Run229.root
-restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_Run229_Calibrated.root --set vetoes=false \
-    --set signal=Dataset_Run229_Calibrated.root --set background=Dataset_Run228_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_U238Body_Calibrated.root --set vetoes=false \
-    --set signal=Dataset_Run229_TMVA.root
-restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_U238Body_TMVA.root \
-    --set reference=Dataset_Run229_TMVA.root
+ln -s <rest-common-data>/Dataset_IAXO_D1_Run00228_Background.root Dataset_Run228_MM.root
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run228_MM.root \
+    --set calibration=Dataset_Run229_MM.root
+restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_Run229_MM_Calibrated.root \
+    --set vetoes=false --set tardis=false \
+    --set signal=Dataset_Run229_MM_Calibrated.root --set background=Dataset_Run228_MM_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_U238Body_MM_Calibrated.root \
+    --set vetoes=false --set tardis=false --set signal=Dataset_Run229_MM_BDTMM.root
+restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_U238Body_MM_BDTMM.root \
+    --set reference=Dataset_Run229_MM_BDTMM.root
 ```
 
 Trained this way (2026-11-28), the BDT has a ROC integral of 0.996; on its own training background, the run

@@ -1,13 +1,18 @@
-# Combination (TRestDataSetCombine) of the datasets of the Micromegas (DataSet.yaml, or a dataset processed
-# by the chain) and of the vetoes (VetoDataSet.yaml) of the same runs, processed apart (RawToTracks.yaml and
-# VetoAnalysis.yaml): the veto observables are added to the dataset of the Micromegas, matched by run,
-# eventID and subEventID:
-#   restManager --c Combine.yaml --i Dataset_Background.root --set vetoDataSet=Dataset_Background_Veto.root
-# (output Dataset_Background-Vetoes.root: a tag of inputFormat has no "_", so the next steps of the chain,
-# e.g. Calibration.yaml, take it as the sample Background-Vetoes). Combined before the calibration (the
-# steps after it name their output after the tag of their input). The events of the Micromegas
-# without veto signal are kept with vetoCombine_matched 0 and the veto columns NaN/0; the veto events
-# without Micromegas event are dropped. keepUnmatched: false keeps only the events with both.
+# Combination (TRestDataSetCombine) of the datasets of the Micromegas (DataSet.yaml, Dataset_<sample>_MM.root)
+# and of the vetoes (VetoDataSet.yaml, Dataset_<sample>_Veto.root) of the same runs, processed apart
+# (RawToTracks.yaml and VetoAnalysis.yaml): the veto observables are added to the dataset of the Micromegas,
+# matched by run, eventID and subEventID:
+#   restManager --c Combine.yaml --i Dataset_Background_MM.root --set vetoDataSet=Dataset_Background_Veto.root
+# (output Dataset_Background_Combined.root; the next steps of the chain, e.g. Calibration.yaml, keep the
+# sample and the kind, Combined, in the names of their outputs). Combined before the calibration. The
+# events of the Micromegas without veto signal are kept with vetoCombine_matched 0 and the veto columns
+# NaN/0; the veto events without Micromegas event are dropped. keepUnmatched: false keeps only the events
+# with both.
+# Then the time since the previous event (TRestDataSetTardis, tardis_timeDelay in seconds): the previous
+# event in time of the dataset, across its runs (files), wherever it is; NaN for the first event. The events
+# are those of the dataset, those of DataSet.yaml (with tracks in both projections), not every trigger of
+# the DAQ. Computed on the whole dataset: DataChain.sh splits the background in halves after it
+# (Halves.yaml), so the delays do not depend on the halves.
 
 parameters:
   vetoDataSet: "Dataset_Background_Veto.root"
@@ -18,12 +23,16 @@ manager:
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
-    inputFileName: "Dataset_Background.root"  # --i
-    inputFormat: "Dataset_[sample].root"
-    outputFileName: "Dataset_[sample]-Vetoes.root"  # --o
+    inputFileName: "Dataset_Background_MM.root"  # --i
+    inputFormat: "Dataset_[sample]_MM.root"
+    outputFileName: "Dataset_[sample]_Combined.root"  # --o
 
     vetoCombine:
       class: "TRestDataSetCombine"
       combineFileName: "${PARAM:vetoDataSet}"
       observables: ["veto*"]  # all the columns of VetoDataSet.yaml
       keepUnmatched: true
+
+    # tardis_timeDelay: seconds since the previous event of the dataset
+    tardis:
+      class: "TRestDataSetTardis"
