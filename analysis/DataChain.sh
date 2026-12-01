@@ -28,7 +28,7 @@
 #      gain in time, efficiencies, background rates; table in logs/summary.log, DataChainSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/DataChain.sh <data dir> <output dir> <runs> [jobs]
-#   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 "333-334 336 338-342 344 346" 16 \
+#   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 "333-334 339@340 342 344 346" 16 \
 #       2>&1 | tee chain.log
 # runs: the runs to analyse, separated by spaces, each a run or a range first-last (both included), e.g.
 #   "333-334 336 338-342 344 346"; a run without files in the data dir is warned and skipped. A run left out
@@ -36,6 +36,9 @@
 #   during the run), 337 (a single file), 343 (no background before 344) and 345 (another mesh voltage),
 #   the backgrounds 334 to 339 go with the calibration 333, 341 and 342 with 340, and 346 with 344. A
 #   background without a calibration before it in the list is skipped (warned).
+#   A background written <background>@<calibration> (e.g. 339@340) goes with that calibration instead,
+#   also a later one (a background without a calibration before it); both runs are analysed, e.g.
+#   "333-334 339@340 342 344 346": 334 with 333, 339 and 342 with 340, 346 with 344.
 # jobs: restManager processes at a time in step 1 (8 by default; each needs ~1-2 GB of memory). The outputs
 # are about as large as the inputs (~1 GB per file of 1.1 GB: ANA ~0.8 GB, VETO ~0.2 GB).
 # Environment variables (optional):
@@ -47,7 +50,7 @@
 # of rest-common-readouts) is that of the run 346: check the DAQ channels of the vetoes of earlier runs
 # (DaqID warnings of VetoAnalysis.yaml). Needs bash 4.3 or later (wait -n).
 
-usage="Usage: DataChain.sh <data dir> <output dir> <runs, e.g. \"333-334 336 338-342 344 346\"> [jobs]"
+usage="Usage: DataChain.sh <data dir> <output dir> <runs, e.g. \"333-334 339@340 342 344 346\"> [jobs]"
 dataDir=${1:?$usage}
 outputDir=${2:?$usage}
 runList=${3:?$usage}
@@ -63,15 +66,21 @@ logs=$outputDir/logs
 # The files of a run: Run<run>_<tag>_<description>_<type>_<subrun>.root
 filePattern="_*_[0-9][0-9][0-9].root"
 
-# The runs given: each a number or a range first-last (checked before anything is created), sorted
+# The runs given: each a number, a range first-last or a background with its calibration
+# background@calibration (checked before anything is created), sorted
 runs=""
+declare -A pairedCalibration
 for item in $runList; do
-    if [[ $item =~ ^([0-9]+)-([0-9]+)$ ]]; then
+    if [[ $item =~ ^([0-9]+)@([0-9]+)$ ]]; then
+        background=$((10#${BASH_REMATCH[1]}))
+        pairedCalibration[$background]=$((10#${BASH_REMATCH[2]}))
+        runs+="$background ${pairedCalibration[$background]} "
+    elif [[ $item =~ ^([0-9]+)-([0-9]+)$ ]]; then
         for ((run = 10#${BASH_REMATCH[1]}; run <= 10#${BASH_REMATCH[2]}; run++)); do runs+="$run "; done
     elif [[ $item =~ ^[0-9]+$ ]]; then
         runs+="$((10#$item)) "
     else
-        echo "Wrong run '$item': a number or a range first-last"
+        echo "Wrong run '$item': a number, a range first-last or background@calibration"
         exit 1
     fi
 done
@@ -104,20 +113,44 @@ if [ -z "$runs" ]; then
     exit 1
 fi
 
-# The campaigns: each background with the last calibration before it in the list
+# The runs given as background@calibration: the background and the calibration of the right types
+for background in "${!pairedCalibration[@]}"; do
+    paired=${pairedCalibration[$background]}
+    if [ -n "${runType[$background]}" ] && [ "${runType[$background]}" != "Background" ]; then
+        echo "Wrong pair $background@$paired: the run $background is not a background"
+        exit 1
+    fi
+    if [ -n "${runType[$paired]}" ] && [ "${runType[$paired]}" != "Calibration" ]; then
+        echo "Wrong pair $background@$paired: the run $paired is not a calibration"
+        exit 1
+    fi
+done
+
+# The campaigns: each background with the last calibration before it in the list, or with its calibration
+# given (background@calibration)
 declare -A campaignBackgrounds
 campaigns=""
+for run in $runs; do
+    if [ "${runType[$run]}" = "Calibration" ]; then
+        campaigns+="$run "
+        campaignBackgrounds[$run]=""
+    fi
+done
 calibration=""
 for run in $runs; do
     if [ "${runType[$run]}" = "Calibration" ]; then
         calibration=$run
-        campaigns+="$run "
-        campaignBackgrounds[$run]=""
-    elif [ -z "$calibration" ]; then
+        continue
+    fi
+    paired=${pairedCalibration[$run]:-$calibration}
+    if [ -n "${pairedCalibration[$run]}" ] && [ -z "${runType[$paired]}" ]; then
+        echo "# Background $run: its calibration $paired has no files, skipped"
+        runs=$(echo " $runs " | sed "s/ $run / /")
+    elif [ -z "$paired" ]; then
         echo "# Background $run: no calibration before it in the runs given, skipped"
         runs=$(echo " $runs " | sed "s/ $run / /")
     else
-        campaignBackgrounds[$calibration]+="$run "
+        campaignBackgrounds[$paired]+="$run "
     fi
 done
 echo "# Runs: $runs"

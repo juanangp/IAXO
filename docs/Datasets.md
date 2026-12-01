@@ -108,8 +108,8 @@ in a control window, on the output of `VetoAnalysis.yaml`. The BDT needs no corr
 ### DataChain.sh
 
 `analysis/DataChain.sh` analyses the data with vetoes, from any folder (rest-for-physics-toolkit set up),
-given the runs (numbers or ranges first-last, separated by spaces) and the number of files analysed at a
-time:
+given the runs (numbers, ranges first-last or pairs background@calibration, separated by spaces) and the
+number of files analysed at a time:
 
 ```bash
 IAXO/analysis/DataChain.sh <data dir> <output dir> "333-334 336 338-342 344 346" 16 2>&1 | tee chain.log
@@ -128,6 +128,10 @@ file), 343 (no background between it and 344) and 345 (another mesh voltage, 320
 | 333 | 334, 336, 338, 339 |
 | 340 | 341, 342 |
 | 344 | 346 |
+
+A background written `<background>@<calibration>` goes with that calibration instead, also with a later one
+(e.g. a background without a calibration before it: `"339@340 342"` analyses 339 and 342 with the
+calibration 340); both runs are analysed.
 
 The script writes the campaigns before starting, and the summary has them in its first table.
 
