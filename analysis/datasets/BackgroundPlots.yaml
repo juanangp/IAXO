@@ -16,6 +16,9 @@
 #   restManager --c BackgroundPlots.yaml --set sample=MuonsCRY-Vetoes_Selected --set time=exposureTime
 #   The simulations of contaminations, exposureTime with their activity (Contamination.yaml
 #   --set activity=...: the decays over the activity); without it, no time (the background per decay).
+#   The environmental simulations, exposureTime with their flux (Environmental.yaml --set flux=...: the
+#   equivalent particles, those of the biasing included, over the flux times the cross section of the
+#   sphere; no weight by hand); without it, no time.
 # vetoes: true for a dataset combined with its vetoes, false without them (no veto cut).
 
 parameters:
