@@ -7,7 +7,8 @@
 //     <sample>_Combined_BDT);
 //   - BDT MM only: the BDT of the observables of the Micromegas alone (TMVA.yaml vetoes=false, datasets
 //     <sample>_Combined_BDTMM, as for the simulations), the vetoes not used;
-//   - BDT MM + veto cut: that BDT and the simple veto cut (no veto peak at the trigger, cuts.yaml:vetoes);
+//   - BDT MM + veto cut: that BDT and the simple veto cut (fewer than two veto peaks at the trigger and none
+//     saturating, cuts.yaml:vetoes);
 //   - Log odds, and Log odds + veto cut: the log odds of the Micromegas (LogOdds.yaml, datasets
 //     <sample>_Combined_LogOdds; the PDFs of the calibration only, no training with the background: the
 //     whole background classified, Dataset_Background<B>_Combined_LogOddsSelected.root), without and with
@@ -16,8 +17,9 @@
 // (Dataset_Calibration<N>-By<N>_Combined_BDT.root), and classifies the calibration and the background of the
 // other campaigns M (Dataset_Calibration<M>-By<N>..., Dataset_Background<B>-By<N>...), cut at 80 % of the
 // calibration of M at the 55Fe peak: the result of a campaign is the mean of the BDTs trained by the other
-// campaigns (no background event classified by a BDT trained with it); its own BDT, trained with its
-// background, only in the matrices of the BDTs (biased). In the fiducial regions r < 1 cm and r < 2 cm and in
+// campaigns (no background event classified by a BDT trained with it), with DataChain.sh CROSS_BDT=1; its own
+// BDT, trained with its background, only in the matrices of the BDTs (biased); without CROSS_BDT, its own
+// BDT (optimistic). In the fiducial regions r < 1 cm and r < 2 cm and in
 // the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables (campaigns and their runs,
 // calibration files, efficiency of each selection on the calibration at the 55Fe peak and at the argon
 // escape peak, ~3 keV, background, matrices of the BDTs) and DataChainSummary.pdf, with
@@ -128,7 +130,8 @@ const std::array<const char*, 2> kEfficiencyNames = {"6 keV", "3 keV"};
 // The spectra of the calibration before and after the selections (keV)
 constexpr int kCalibrationBins = 50;
 constexpr double kCalibrationMax = 10;
-const char* kNoVeto = "vetoPeaksTrigger == 0";
+// The veto cut (cuts.yaml:vetoes): fewer than two veto peaks at the trigger (-1 to 3 us) and none saturating
+const char* kNoVeto = "vetoPeaksTrigger < 2 && vetoSaturatedTrigger == 0";
 const std::vector<int> kColors = {kRed + 1, kBlue + 1, kGreen + 2, kMagenta + 1, kOrange + 7, kCyan + 2,
                                   kViolet + 1, kGray + 2, kYellow + 3, kPink + 1};
 const std::array<int, kNSelections> kSelectionColors = {kBlue + 1, kGreen + 2, kRed + 1, kOrange + 7,
@@ -204,7 +207,10 @@ struct Campaign {
     // The background left by each BDT trained by each campaign (its own one included), in the region of
     // interest [BDT][training campaign][radius][veto cut]
     std::map<std::string, std::array<std::array<double, 2>, 2>> byTraining[2];
-    // The result of each method (a BDT: the mean of those trained by the other campaigns)
+    // Its background classified by its own BDTs (trained with it: optimistic), without those of the other
+    // campaigns (DataChain.sh without CROSS_BDT=1)
+    bool ownBDT = false;
+    // The result of each method (a BDT: the mean of those trained by the other campaigns, or its own one)
     bool selected[3] = {false, false, false};
     // [method][veto cut]...
     Efficiency efficiency[3][2][2];          // [window of kEfficiencyWindows]
@@ -586,6 +592,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             std::unique_ptr<TH1D> spectra[2][2];     // [radius][veto cut], summed over the BDTs
             std::set<double> seen[2];                // the events left by any of the BDTs [veto cut]
             size_t used = 0;
+            // The BDTs of the other campaigns (DataChain.sh CROSS_BDT=1); without them, its own BDT
+            bool others = false;
+            for (const auto& n : by) {
+                if (method.bdt && n != campaign.name && Exists(backgroundFile("-By" + n, method.selected))) {
+                    others = true;
+                }
+            }
+            if (method.bdt && !others) campaign.ownBDT = true;
             for (const auto& n : by) {
                 const bool own = method.bdt && n == campaign.name;
                 const std::string suffix = method.bdt ? "-By" + n : std::string();
@@ -618,7 +632,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
                         for (int v = 0; v < 2; v++) cell[r][v] = left.counts[r][0][v];
                     }
                 }
-                if (own) continue;
+                if (own && others) continue;
                 used++;
                 // Efficiency on the calibration at its peaks, the background under them subtracted (the
                 // background classified by the same method, scaled by the time of the calibration)
@@ -746,13 +760,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
 
     // The selections
     std::printf("\nSelections, cut at 80 %% of the calibration of each campaign at the 55Fe peak. Each BDT "
-                "is trained by\na campaign, with its calibration and its whole background, and classifies "
-                "the other campaigns: the\nresult of a campaign is the mean of the BDTs trained by the "
-                "others (its own background, used in\nits training, only in the matrices below)\n"
+                "is trained by\na campaign, with its calibration and its whole background; with "
+                "DataChain.sh CROSS_BDT=1 it also\nclassifies the other campaigns, and the result of a "
+                "campaign is the mean of the BDTs trained by the\nothers (its own BDT only in the matrices "
+                "below); otherwise its own BDT (optimistic)\n"
                 "  BDT MM+vetoes       BDT of the observables of the Micromegas and of the vetoes\n"
                 "  BDT MM only         BDT of the observables of the Micromegas only, the vetoes not used\n"
-                "  BDT MM + veto cut   BDT MM only and no veto peak at the trigger (vetoPeaksTrigger == "
-                "0)\n"
+                "  BDT MM + veto cut   BDT MM only and fewer than two veto peaks at the trigger, none "
+                "saturating\n                      (vetoPeaksTrigger < 2 && vetoSaturatedTrigger == 0)\n"
                 "  Log odds            log odds of the Micromegas (LogOdds.yaml: the PDFs of the "
                 "calibration, no\n                      training with the background), the whole background, "
                 "the vetoes not used\n"
@@ -765,9 +780,12 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
         std::printf("%-15s %15.4f %15.4f\n", c.Label().c_str(), c.roc[0], c.roc[1]);
     }
 
-    // The matrices of the BDTs: the background of each campaign (a row) left by the BDT trained by each
-    // campaign (a column), in the region of interest; its own BDT (*) trained with that background
-    for (size_t s = 0; s < kSelections.size(); s++) {
+    // The matrices of the BDTs (DataChain.sh CROSS_BDT=1): the background of each campaign (a row) left by
+    // the BDT trained by each campaign (a column), in the region of interest; its own BDT (*) trained with
+    // that background
+    bool cross = false;
+    for (const auto& c : campaigns) cross = cross || c.byTraining[0].size() > 1 || c.byTraining[1].size() > 1;
+    for (size_t s = 0; s < kSelections.size() && cross; s++) {
         const auto [b, v, name] = kSelections[s];
         if (b >= kNBDTs) continue;
         for (size_t r = 0; r < kRadii.size(); r++) {
@@ -865,7 +883,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     std::printf("\nBackground: each cell the counts and the rate (c/keV/cm2/s) +- its statistical error "
                 "(sqrt of the\ncounts); without counts, < the 68 %% upper limit; - the selection is missing "
                 "(no Dataset_Background\n<B>[-By<N>]_Combined_<method>_Selected.root); a BDT, the mean of "
-                "those trained by the other\ncampaigns\n");
+                "those trained by the other\ncampaigns (DataChain.sh CROSS_BDT=1); * its own BDTs, trained "
+                "with that background\n(optimistic)\n");
     for (size_t r = 0; r < kRadii.size(); r++) {
         for (size_t w = 0; w < kWindows.size(); w++) {
             const double area = AreaCm2(kRadii[r]);
@@ -877,7 +896,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             std::printf("\n");
             double totals[kNSelections] = {}, seconds[kNSelections] = {}, hours = 0;
             for (const auto& c : campaigns) {
-                std::printf("%-15s %7.1f", c.Label().c_str(), c.backgroundHours);
+                std::printf("%-15s %7.1f", (c.Label() + (c.ownBDT ? "*" : "")).c_str(), c.backgroundHours);
                 if (c.backgroundHours <= 0) {
                     std::printf("  no background (Dataset_Background%s_Combined_Calibrated.root)\n",
                                 c.background.empty() ? "<runs>" : c.background.c_str());

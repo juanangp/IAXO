@@ -29,20 +29,25 @@ fiducial2cm:
     inside: "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
              trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY < 400"
 
-# A simple veto cut (on a dataset combined with the vetoes, Combine.yaml): an event passes if no veto, any
-# of them, has a peak in the window of the trigger, from -1 to 3 us (vetoPeaks_PeaksTime, us from the
+# A simple veto cut (on a dataset combined with the vetoes, Combine.yaml): an event is rejected if the vetoes
+# have, in the window of the trigger, from -1 to 3 us, two peaks or more (any vetoes: a muon crossing the
+# shielding goes through several), or one saturating the ADC (over 3500 ADC from its baseline: a muon in a
+# veto of high gain) (vetoPeaks_PeaksTime, us from the
 # trigger of the Micromegas; the prompt veto signals of muons are at 0.6 to 2.6 us in the run 346 and in the
 # simulations, Geant4ToRawVetoes.yaml). A veto peak (../VetoAnalysis.yaml) is a peak of a pulse of a veto
 # signal over the noise of that veto: the points over 3 sigmas of its baseline, a pulse of at least 3 such
 # points with a maximum over 5 sigmas (no threshold in ADC: the gains of the vetoes differ), then its peaks
 # over 20 ADC, one per pulse (5 us apart). It is not a threshold on the sum of the vetoes nor on a veto
-# being "on": one peak of one veto in the window rejects the event, whatever its amplitude, and the peaks
-# out of the window (before the trigger, or delayed, e.g. neutron captures) are not used. The events
-# without veto peaks pass (empty vectors), also those without veto data (vetoCombine_matched 0). It also
-# rejects the events with an accidental veto peak in the window (~0.1 per us, ../VetoAccidentals.yaml): its
-# efficiency on X-rays is that of the calibration passing it. The BDT (TMVA.yaml) uses the vetoes instead,
+# being "on"; the peaks out of the window (before the trigger, or delayed, e.g. neutron captures) are not
+# used. A single peak below the saturation passes: mostly an accidental peak (~0.1 per us,
+# ../VetoAccidentals.yaml; with one peak rejecting, ~20 % of the X-rays were lost), or a muon seen by a single
+# veto. The events without veto peaks pass (empty vectors), also those without veto data
+# (vetoCombine_matched 0). Its efficiency on X-rays is that of the calibration passing it (two accidental
+# peaks, or a saturating one, in the window). The BDT (TMVA.yaml) uses the vetoes instead,
 # through the number of peaks in several time windows (VetoDataSet.yaml).
 vetoes:
   class: "TRestCut"
   conditions:
-    noVeto: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3) == 0"
+    noVeto: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3) < 2 &&
+             Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3 &&
+                 vetoPeaks_PeaksAmplitude > 3500) == 0"

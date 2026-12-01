@@ -24,12 +24,14 @@
 #        calibration (datasets/LogOddsSelection.yaml: Dataset_Background<B>_Combined_LogOddsSelected.root);
 #      - the spectra of the background of the campaign (datasets/BackgroundPlots.yaml): before the
 #        selections and after the log odds (BackgroundPlots_Background<B>_Combined_*.pdf);
-#      then each campaign M classified by the BDTs trained by each campaign N, its calibration
-#      (Dataset_Calibration<M>-By<N>_Combined_BDT.root...) and its background
-#      (Dataset_Background<B>-By<N>_...), selected at 80 % of its calibration (datasets/Selection.yaml:
-#      Dataset_Background<B>-By<N>_Combined_BDT_Selected.root...): the background of a campaign classified by
-#      the BDTs of the other campaigns (never by a BDT trained with it: the result), and by its own one
-#      (biased, to compare); then the summary of the campaigns (datasets/DataChainSummary.C: runs of each
+#      then the background of each campaign classified by its BDTs (Dataset_Background<B>-By<N>_..., N the
+#      campaign) and selected at 80 % of its calibration (datasets/Selection.yaml:
+#      Dataset_Background<B>-By<N>_Combined_BDT_Selected.root...); its BDTs were trained with it, so the
+#      selection is optimistic. With CROSS_BDT=1, each campaign M is also classified by the BDTs trained by
+#      every other campaign N, its calibration (Dataset_Calibration<M>-By<N>_Combined_BDT.root...) and its
+#      background, selected at 80 % of its calibration classified by the same BDT: the result of a campaign
+#      is then the mean of the BDTs of the other campaigns (no background event classified by a BDT trained
+#      with it); then the summary of the campaigns (datasets/DataChainSummary.C: runs of each
 #      campaign, calibrations, gain in time, efficiencies, background rates, matrices of the BDTs; table in
 #      logs/summary.log, DataChainSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
@@ -50,6 +52,8 @@
 # Environment variables (optional):
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
 #   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines, e.g. "--set sampling=20ns";
+#   CROSS_BDT=1: each campaign also classified by the BDTs of the other campaigns (N x N classifications of
+#     the calibrations and the backgrounds: much longer), the matrices of the summary;
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
 # The readout of the vetoes (IAXO_D1_Vetoes
@@ -63,6 +67,7 @@ runList=${3:?$usage}
 jobs=${4:-8}
 step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
+crossBDT=${CROSS_BDT:-0}
 
 config=$(realpath "${BASH_SOURCE[0]%/*}")
 dataDir=$(realpath -m "$dataDir")
@@ -364,16 +369,17 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         done
     done
 
-    # Each campaign M classified by the BDTs trained by each campaign N: its calibration
-    # (Dataset_Calibration<M>-By<N>_Combined_<BDT>.root; for N = M, the training itself) and its background
-    # (Dataset_Background<B>-By<N>_...), selected at 80 % of its calibration classified by the same BDT
-    # (..._<BDT>_Selected.root). The BDT of a campaign classifies its own background, used in its training:
-    # biased, only in the matrices of the summary; the result of a campaign is the mean of the BDTs of the
-    # other campaigns
+    # Each campaign M classified by its BDTs and, with CROSS_BDT=1, by the BDTs trained by each other
+    # campaign N: its calibration (Dataset_Calibration<M>-By<N>_Combined_<BDT>.root; for N = M, the training
+    # itself) and its background (Dataset_Background<B>-By<N>_...), selected at 80 % of its calibration
+    # classified by the same BDT (..._<BDT>_Selected.root). Its own BDTs were trained with its background
+    # (optimistic); with CROSS_BDT=1 the result of a campaign is the mean of the BDTs of the other campaigns
     for campaign in $trainedCampaigns; do
         calibration=Calibration$campaign
         background=${backgroundName[$campaign]}
-        for by in $trainedCampaigns; do
+        byCampaigns=$campaign
+        [ "$crossBDT" = "1" ] && byCampaigns=$trainedCampaigns
+        for by in $byCampaigns; do
             for bdt in BDT BDTMM; do
                 vetoes=true
                 [ "$bdt" = "BDTMM" ] && vetoes=false

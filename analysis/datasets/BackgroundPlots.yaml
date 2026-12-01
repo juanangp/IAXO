@@ -3,7 +3,7 @@
 # fiducial, fiducial2cm: 3.14 and 12.57 cm2), as a rate (counts / keV / cm2 / s), and the counts and the mean
 # rate in each region in the energy windows 1 to 7 keV and 1 to 10 keV (cuts.yaml: backgroundWindow,
 # backgroundWindow10); for a dataset combined with its vetoes (Combine.yaml), also with a simple veto cut
-# (cuts.yaml: vetoes, no veto peak at the trigger).
+# (cuts.yaml: vetoes, fewer than two veto peaks at the trigger and none saturating).
 # The input is a dataset of any step of the chain, e.g. the calibrated one or the one selected by the BDT
 # (Selection.yaml) or by the log odds (LogOddsSelection.yaml), given by `sample`: the input is
 # Dataset_<sample>.root and the output BackgroundPlots_<sample>.pdf:
@@ -89,7 +89,7 @@ manager:
           - textSize: 0.06
             cuts: ["fiducial", "backgroundWindow", "vetoes"]
             labels:
-              - {text: "Veto cut (no veto peak at the trigger)", position: [0.05, 0.75]}
+              - {text: "Veto cut (< 2 veto peaks at the trigger, none saturated)", position: [0.05, 0.75]}
               - {text: "r < 1 cm, 1-7 keV: {entries} counts", position: [0.05, 0.55]}
               - {text: "{entries/(${PARAM:time}*3600*3.14159*6)|3} c/keV/cm^{2}/s", position: [0.05, 0.42]}
           - textSize: 0.06

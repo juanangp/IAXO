@@ -84,15 +84,18 @@ special runs (e.g. a calibration illuminating the whole readout).
 
 ### The veto cut
 
-The veto cut (`cuts.yaml: vetoes`, in `BackgroundPlots.yaml` and in the summary of `DataChain.sh`) keeps an
-event if no veto, any of them, has a peak in the window of the trigger, from -1 to 3 us after the trigger of
-the Micromegas (the prompt signals of the muons in the vetoes are at 0.6 to 2.6 us, in the run 346 and in
+The veto cut (`cuts.yaml: vetoes`, in `BackgroundPlots.yaml` and in the summary of `DataChain.sh`) rejects
+an event if the vetoes have, in the window of the trigger, from -1 to 3 us after the trigger of the
+Micromegas, two peaks or more, or one saturating the ADC (over 3500 ADC from its baseline) (the prompt
+signals of the muons in the vetoes are at 0.6 to 2.6 us, in the run 346 and in
 the simulations). A veto peak is a peak of a pulse of a veto signal over the noise of that veto
 (`VetoAnalysis.yaml`): the points over 3 sigmas of the baseline of the signal, a pulse of at least 3 of
 them with its maximum over 5 sigmas, then its peaks over 20 ADC, one per pulse (5 us apart). So:
 
-- one peak of one veto in the window rejects the event, whatever its amplitude: it is not a threshold on the
-  sum of the vetoes, nor on a veto being "on" during the event;
+- two peaks in the window (of any vetoes: a muon crossing the shielding goes through several), or one
+  saturating (a muon in a veto of high gain), reject the event; a single peak below the saturation passes:
+  mostly an accidental peak (with one peak rejecting, about 20 % of the X-rays were lost), or a muon seen by
+  a single veto. It is not a threshold on the sum of the vetoes, nor on a veto being "on" during the event;
 - there is no threshold in ADC (the gains of the vetoes differ, a muon gives from ~300 to ~3300 ADC): the
   threshold is relative to the noise of each veto;
 - the peaks out of the window, before the trigger or delayed (e.g. neutron captures), are not used by the
@@ -157,15 +160,19 @@ The script writes the campaigns before starting, and the summary has them in its
    - `BackgroundPlots.yaml` on the whole background before the selections and after the log odds
      (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._LogOddsSelected.pdf`).
 
-   Then each campaign M is classified by the BDTs trained by each campaign N: its calibration
-   (`Dataset_Calibration<M>-By<N>_Combined_BDT.root`...) and its background
-   (`Dataset_Background<B>-By<N>_...`), selected at 80 % of its own calibration classified by the same BDT
-   (`Dataset_Background<B>-By<N>_Combined_BDT_Selected.root`...). The result of a campaign is the mean of
-   the BDTs of the other campaigns: no background event is classified by a BDT trained with it, and each
-   BDT is trained with a whole background. Its own BDT, trained with its background, is biased (it learns
-   the few signal-like events it then counts): it is only in the matrices of the summary, to compare. The
-   other campaigns' BDTs also show how much the result depends on the campaign of the training (gain,
-   noise, vetoes).
+   Then the background of each campaign is classified by its own BDTs and selected at 80 % of its
+   calibration (`Dataset_Background<B>-By<N>_Combined_BDT_Selected.root`...). Those BDTs were trained with
+   that background, so the selection is optimistic: the BDT learns the few signal-like events it then
+   counts.
+
+   With `CROSS_BDT=1`, each campaign M is also classified by the BDTs trained by every other campaign N:
+   its calibration (`Dataset_Calibration<M>-By<N>_Combined_BDT.root`...) and its background
+   (`Dataset_Background<B>-By<N>_...`), selected at 80 % of its own calibration classified by the same BDT.
+   The result of a campaign is then the mean of the BDTs of the other campaigns (no background event is
+   classified by a BDT trained with it, and each BDT is trained with a whole background), its own BDTs only
+   in the matrices of the summary, to compare; the matrices also show how much the result depends on the
+   campaign of the training (gain, noise, vetoes). It takes N x N classifications of the calibrations and
+   the backgrounds (much longer).
 
    Then the summary of the campaigns (`datasets/DataChainSummary.C`: `logs/summary.log` and
    `DataChainSummary.pdf`): the runs of each campaign, calibration peak and resolution, gain and FWHM of
@@ -174,8 +181,9 @@ The script writes the campaigns before starting, and the summary has them in its
    campaigns: which observables are the best ones), efficiency of the five selections (BDT with the
    vetoes, BDT of the Micromegas alone, that BDT with the veto cut, and the log odds without and with the
    veto cut) at the 55Fe peak and at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm
-   and in 1-7 and 1-10 keV, the matrices of the BDTs (the background of each campaign left by the BDT of
-   each campaign, in 1-7 keV) and the hitmaps of the main track. It can be made again alone, in the folder
+   and in 1-7 and 1-10 keV, with `CROSS_BDT=1` the matrices of the BDTs (the background of each campaign
+   left by the BDT of each campaign, in 1-7 keV) and the hitmaps of the main track. It can be made again
+   alone, in the folder
    of the datasets, of some
    campaigns (`<calibration>/<background runs>`, as the summary names them in its tables and figures):
    `restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "333/334 340/339+342")'`.
@@ -183,7 +191,8 @@ The script writes the campaigns before starting, and the summary has them in its
 The spread of the gain of the files of a
 calibration (`Gain RMS` of the summary and its page of the gain in time) shows a calibration with a gain
 change, to be left out of the list. Options by environment variables: `STEP` (`all`, `files`
-or `datasets`), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g. `"--set sampling=20ns"`), `DRY_RUN=1`. The
+or `datasets`), `CROSS_BDT=1` (above), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g.
+`"--set sampling=20ns"`), `DRY_RUN=1`. The
 readout of the vetoes is that of the run 346: the DAQ channels of earlier runs are checked by the DaqID
 warnings of `VetoAnalysis.yaml`.
 
