@@ -1,7 +1,8 @@
 # Boosted decision tree (TRestDataSetTMVA, ROOT TMVA) of the Micromegas and the vetoes, on datasets of the
 # Micromegas combined with their vetoes (Combine.yaml) and calibrated (Calibration.yaml). It is trained
-# with the calibration as signal (cuts on the calibrated energy, calib_Energy, and the fiducial region) and
-# a background (in the whole readout), and its score is added to the dataset processed (bdt_score):
+# with the calibration as signal (the 55Fe and argon escape peaks, cuts.yaml:trainingEnergy, in the fiducial
+# region) and a background (1-10 keV, cuts.yaml:backgroundWindow10, in the whole readout), and its score is
+# added to the dataset processed (bdt_score):
 #   restManager --c TMVA.yaml --i Dataset_Calibration_Combined_Calibrated.root
 #   restManager --c TMVA.yaml --i Dataset_Background_Combined_Calibrated.root
 # (outputs Dataset_<sample>_<kind>_BDT.root, or _BDTMM.root with vetoes=false, from the tags of
@@ -11,14 +12,21 @@
 # other datasets without training again. The references are used as they are: they must have the columns of
 # the cuts (calib_Energy).
 #
+# Background of the training in 1-10 keV (2026-12-02): with the background at any energy, mostly long tracks
+# of muons separated by any observable, the BDT selected as the log odds (its 8 observables: 44 and 46
+# counts in r < 1 cm, 1-7 keV, BDT and log odds of the Micromegas) and rejected the X-rays out of the 55Fe
+# peak (the observables depend on the energy). The cut of the selection stays at 80 % of the 55Fe peak
+# (Selection.yaml, cuts.yaml:energy).
+#
 # Input variables:
 #   - Micromegas: the observables of the main track of the legacy IAXO analysis (those of LogOdds.yaml), with
 #     the ranges of LogOdds.yaml as sanity cuts (`ranges`, keep them equal): the entries out of them are left
 #     out of the training and get a NaN score (never selected; in the calibration they count as rejected, as
 #     the 1000 of the log odds). Without them MaxTrackSigmaZ2 (bulk below 1 mm2, a tail up to 2e4 mm2) was
 #     unused: the cuts tried by the BDT (nCuts) are spread between the minimum and the maximum.
-#   - Vetoes (VetoDataSet.yaml): the number of veto peaks at the trigger, -1 to 3 us (vetoPeaksTrigger), and
-#     of those over 1400 ADC, the pulse of a muon (vetoLargeTrigger). Not the windows before and after the
+#   - Vetoes (VetoDataSet.yaml): the number of veto peaks at the trigger, -1 to 3 us (vetoPeaksTrigger), of
+#     their pairs within 0.5 us (vetoCoincidentTrigger), and of those over 1400 ADC, the pulse of a muon
+#     (vetoLargeTrigger). Not the windows before and after the
 #     trigger (vetoPeaksBefore*, vetoPeaksDelayed*, 2026-12-02): mostly accidental peaks, whose rate differs
 #     from run to run, without separation (0.001-0.006) but an importance of 0.18 in the BDT: it learnt the
 #     conditions of the runs (the background of a campaign with its own BDT, 11 counts in 1-7 keV, r < 1 cm,
@@ -51,7 +59,8 @@ manager:
   class: "TRestManager"
   name: "manager"
 
-  energy: {include: "cuts.yaml:energy"}
+  trainingEnergy: {include: "cuts.yaml:trainingEnergy"}
+  backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
   fiducial: {include: "cuts.yaml:fiducial"}
 
   dataSetProcessing:
@@ -67,9 +76,9 @@ manager:
     bdt:
       class: "TRestDataSetTMVA"
       referenceFileName: "${PARAM:signal}"
-      cuts: ["energy", "fiducial"]
+      cuts: ["trainingEnergy", "fiducial"]
       backgroundFileName: "${PARAM:background}"
-      backgroundCuts: []  # the background in the whole readout
+      backgroundCuts: ["backgroundWindow10"]  # the background in 1-10 keV, in the whole readout
       method: "BDT"
       options: "NTrees=800:MinNodeSize=2.5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"
       # The 8 observables of the Micromegas, with or without the vetoes
@@ -80,7 +89,7 @@ manager:
                    "trackAnalysis_MaxTrack_XZ_NHits", "trackAnalysis_MaxTrack_YZ_NHits",
                    "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
                    "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ",
-                   "vetoPeaksTrigger", "vetoLargeTrigger"]
+                   "vetoPeaksTrigger", "vetoCoincidentTrigger", "vetoLargeTrigger"]
           "false": ["MaxTrackSigmaZ2", "trackAnalysis_EnergyBalance_XZ_YZ",
                     "trackAnalysis_MaxTrack_XZ_NHits", "trackAnalysis_MaxTrack_YZ_NHits",
                     "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",

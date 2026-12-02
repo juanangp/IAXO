@@ -33,7 +33,9 @@ the same runs are combined event by event (`Combine.yaml`) and calibrated (`Cali
 the energy of the main track of the calibration of the Micromegas; the 55Fe peak fitted on its low energy
 side, the escape peak of argon in a wider window). A BDT (`TMVA.yaml`) is trained with the observables of
 the Micromegas (those of the legacy IAXO analysis) and of the vetoes, with the
-calibration as signal (4-8 keV, fiducial region r < 1 cm) and the background in the whole readout. Not the
+calibration as signal (the 55Fe peak, 4-8 keV, and the escape peak of argon, 2.5-3.5 keV, fiducial region
+r < 1 cm) and the background in 1-10 keV in the whole readout (at any energy, mostly tracks of muons, it
+selected as the log odds and rejected the X-rays out of the 55Fe peak). Not the
 time since the previous event (`TRestDataSetTardis`): it depends on the rate of the run (milliseconds in a
 55Fe calibration, seconds in a background run), the BDT learns that difference and the X-rays of a
 background run (the signal searched) look like background in it; with it the background selected was far
@@ -68,8 +70,9 @@ with the BDTs of the other campaigns.
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
 the pulses over the noise of each veto, times in us from the trigger, and
-`TRestDetectorSignalPeaksFinderProcess`), and the BDT uses two of their observables (`VetoDataSet.yaml`):
-the number of veto peaks at the trigger (`vetoPeaksTrigger`, -1 to 3 us) and of those over 1400 ADC
+`TRestDetectorSignalPeaksFinderProcess`), and the BDT uses three of their observables (`VetoDataSet.yaml`):
+the number of veto peaks at the trigger (`vetoPeaksTrigger`, -1 to 3 us), of their pairs within 0.5 us
+(`vetoCoincidentTrigger`) and of those over 1400 ADC
 (`vetoLargeTrigger`, the pulse of a muon; the accidental peaks have a median of 243 ADC). The BDT has the
 ranges of the log odds as sanity cuts (`ranges` in `TMVA.yaml`): an entry with an observable out of them
 gets no score and is never selected. The numbers of veto peaks before the trigger
@@ -89,14 +92,17 @@ special runs (e.g. a calibration illuminating the whole readout).
 
 The veto cut (`cuts.yaml: vetoes`, in `BackgroundPlots.yaml` and in the summary of `DataChain.sh`) rejects
 an event if the vetoes have, in the window of the trigger, from -1 to 3 us after the trigger of the
-Micromegas, two peaks or more, or one over 1400 ADC from its baseline (the prompt
-signals of the muons in the vetoes are at 0.6 to 2.6 us, in the run 346 and in
-the simulations). A veto peak is a peak of a pulse of a veto signal over the noise of that veto
+Micromegas, two peaks within 0.5 us (`vetoCoincidentTrigger`), or one over 1400 ADC from its baseline
+(the prompt signals of the muons in the vetoes are at 0.6 to 2.6 us, in the run 346 and in the
+simulations). A veto peak is a peak of a pulse of a veto signal over the noise of that veto
 (`VetoAnalysis.yaml`): the points over 3 sigmas of the baseline of the signal, a pulse of at least 3 of
 them with its maximum over 5 sigmas, then its peaks over 20 ADC, one per pulse (5 us apart). So:
 
-- two peaks in the window (of any vetoes: a muon crossing the shielding goes through several), or one
-  over 1400 ADC (a muon seen by a single veto), reject the event; a single smaller peak passes: mostly an
+- two peaks within 0.5 us (of any vetoes: a muon crossing the shielding goes through several at once, the
+  crosstalk between vetoes is 0 to 0.4 us late), or one over 1400 ADC (a muon seen by a single veto),
+  reject the event. Until 2026-12-02 two peaks anywhere in the window rejected it, also two accidental
+  peaks (~2.5 % of the X-rays; within 0.5 us ~0.6 %); 34 of the 35 events of 1 to 10 keV rejected by two
+  peaks or more below 1400 ADC have a pair within 0.5 us. A single smaller peak passes: mostly an
   accidental peak (with one peak rejecting, about 20 % of the X-rays were lost; ~10 % of the accidental
   peaks are over 1400 ADC). Until 2026-12-02 the single peak had to saturate the ADC (3500 ADC): 10 of the
   98 events of 1 to 10 keV in r < 2 cm selected by the BDT of the Micromegas in the four campaigns passed

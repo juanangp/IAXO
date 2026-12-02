@@ -11,7 +11,8 @@ dataSet:
   observables: ["vetoAna_*", "vetoToSignal_*", "vetoPeaks_*"]
   # Observables of the vetoes: the number of veto peaks (vetoPeaks of ../VetoAnalysis.yaml: pulses over the
   # noise of each veto, a detection threshold, times in us from the trigger) in time windows. The BDT of the
-  # data (TMVA.yaml) uses only those at the trigger (vetoPeaksTrigger, vetoLargeTrigger): those out of it
+  # data (TMVA.yaml) uses only those at the trigger (vetoPeaksTrigger, vetoCoincidentTrigger,
+  # vetoLargeTrigger): those out of it
   # count mostly accidental peaks, whose rate differs from run to run (groups of two vetoes before the
   # trigger: 0.146 per event in the calibration 344, 0.129 in the background 346), with no separation
   # between X-rays and background (0.001-0.006), and the BDT learnt the conditions of the runs (2026-12-02).
@@ -25,11 +26,18 @@ dataSet:
   #     no excess seen in the runs 344 and 346, of 7 h);
   #   - vetoPeaksTrigger, -1 to 3 us: at the trigger (the prompt veto signals peak at 0.6 to 2.6 us): a
   #     muon crosses several vetoes;
+  #   - vetoCoincidentTrigger: the pairs of those peaks within 0.5 us (a muon crossing several vetoes, or a
+  #     shower, gives simultaneous peaks; the electronic crosstalk between vetoes is 0 to 0.4 us late), the
+  #     multiplicity of the veto cut (cuts.yaml): two accidental peaks in the window are within 0.5 us only
+  #     in 23 % of the cases (two peaks anywhere in the window rejected ~2.5 % of the X-rays, a pair within
+  #     0.5 us ~0.6 %), while 34 of the 35 events of 1-10 keV rejected by two peaks or more below 1400 ADC
+  #     have such a pair (2026-12-02); the indices of the pairs by Combinations(t, t), as Combinations(t, 2)
+  #     throws with fewer than two peaks;
   #   - vetoLargeTrigger: those of them over 1400 ADC, the pulse of a muon (the median of the peaks at the
   #     trigger of the background 346 is 1751 ADC, that of the accidental peaks 243 ADC, ~10 % of them over
   #     1270 ADC; the ADC saturates at ~3800 ADC over the baseline). A muon seen by a single veto passes
-  #     vetoPeaksTrigger < 2 but not this: 10 of the 98 events of 1-10 keV, r < 2 cm, selected by the BDT
-  #     of the Micromegas and passing the cut with the saturation (3500 ADC) instead (2026-12-02);
+  #     vetoCoincidentTrigger == 0 but not this: 10 of the 98 events of 1-10 keV, r < 2 cm, selected by the
+  #     BDT of the Micromegas and passing the cut with the saturation (3500 ADC) instead (2026-12-02);
   #   - vetoPeaksDelayed3to10us, vetoPeaksDelayed10to30us, vetoPeaksDelayed30to60us: after the trigger,
   #     e.g. the capture of a neutron in the cadmium of the vetoes, delayed from the muon or the recoil of
   #     the trigger (the signals end ~61 us after the trigger).
@@ -37,6 +45,11 @@ dataSet:
     vetoPeaksBefore28to10us: "Sum(vetoPeaks_PeaksTime >= -28 && vetoPeaks_PeaksTime < -10)"
     vetoPeaksBefore10to1us: "Sum(vetoPeaks_PeaksTime >= -10 && vetoPeaks_PeaksTime < -1)"
     vetoPeaksTrigger: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3)"
+    vetoCoincidentTrigger: "auto peakTimes = vetoPeaks_PeaksTime[vetoPeaks_PeaksTime >= -1 &&
+      vetoPeaks_PeaksTime < 3]; if (peakTimes.size() < 2) return 0;
+      auto pairs = ROOT::VecOps::Combinations(peakTimes, peakTimes);
+      return static_cast<int>(Sum(pairs[0] < pairs[1] &&
+        abs(Take(peakTimes, pairs[0]) - Take(peakTimes, pairs[1])) < 0.5));"
     vetoLargeTrigger: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3 &&
       vetoPeaks_PeaksAmplitude > 1400)"
     vetoPeaksDelayed3to10us: "Sum(vetoPeaks_PeaksTime >= 3 && vetoPeaks_PeaksTime < 10)"
