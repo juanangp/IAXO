@@ -37,7 +37,8 @@
 // The fiducial region is the position of the main track (its mean in the XZ and YZ projections, the centre of
 // the readout at 0), as cuts.yaml:fiducial; the calibration peak in 4-8 keV; the rates over the area of the
 // fiducial region (pi r^2) and the time of the runs (sum of their lengths). A selection whose datasets are
-// missing (e.g. the BDTs before HighLevel.sh) is left out.
+// missing (e.g. the BDTs before HighLevel.sh) is left out. Runs without vetoes (../DataChain.sh VETOES=0,
+// datasets Dataset_<sample>_MM_... instead of _Combined_...): only the BDT MM only and the log odds.
 
 #include <ROOT/RDataFrame.hxx>
 #include <TAxis.h>
@@ -103,7 +104,7 @@ const std::array<Selection, kNSelections> kSelections = {{{0, 0, "BDT MM+vetoes"
                                                           {1, 1, "BDT MM + veto cut"},
                                                           {2, 0, "Log odds"},
                                                           {2, 1, "Log odds + veto cut"}}};
-// The selections compared on the rate page
+// The selections compared on the rate page (without vetoes, those shown)
 const std::array<size_t, 3> kRateSelections = {0, 2, 4};
 constexpr std::array<double, 2> kRadii = {10, 20};  // mm
 // The energy windows of the background (keV), the first one the region of interest (hitmaps)
@@ -130,6 +131,20 @@ constexpr double kCalibrationMax = 10;
 // The veto cut (cuts.yaml:vetoes): no two veto peaks within 0.5 us at the trigger (-1 to 3 us), none over
 // 1400 ADC
 const char* kNoVeto = "vetoCoincidentTrigger == 0 && vetoLargeTrigger == 0";
+// The runs with vetoes (datasets Dataset_<sample>_Combined_..., the Micromegas combined with the vetoes) or
+// without them (Dataset_<sample>_MM_..., ../DataChain.sh VETOES=0: no veto cut, no BDT of the vetoes), from
+// the datasets of the first calibration of the file of pairs
+bool gVetoes = true;
+std::string gKind = "Combined";
+std::string NoVeto() { return gVetoes ? kNoVeto : "true"; }
+// The selections shown: all with vetoes; without them, those without the veto cut nor the BDT of the vetoes
+std::vector<size_t> ShownSelections() {
+    std::vector<size_t> shown;
+    for (size_t s = 0; s < kNSelections; s++) {
+        if (gVetoes || (kSelections[s].vetoCut == 0 && kSelections[s].bdt != 0)) shown.push_back(s);
+    }
+    return shown;
+}
 const std::vector<int> kColors = {kRed + 1, kBlue + 1, kGreen + 2, kMagenta + 1, kOrange + 7, kCyan + 2,
                                   kViolet + 1, kGray + 2, kYellow + 3, kPink + 1};
 const std::array<int, kNSelections> kSelectionColors = {kBlue + 1, kGreen + 2, kRed + 1, kOrange + 7,
@@ -343,7 +358,7 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
     TRestDataSet tmva(scoreFile);
     auto fiducial = tmva.GetDataFrame().Filter(Fiducial(kRadii[0])).Define("score", score);
     auto passed = fiducial.Filter("score >= " + std::to_string(cut));
-    auto passedVeto = passed.Filter(kNoVeto);
+    auto passedVeto = passed.Filter(NoVeto());
     const ROOT::RDF::TH1DModel model("h", "", kCalibrationBins, 0, kCalibrationMax);
     auto all = fiducial.Histo1D(model, "calib_Energy");
     ROOT::RDF::RResultPtr<TH1D> spectra[2] = {passed.Histo1D(model, "calib_Energy"),
@@ -354,7 +369,7 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
         auto peakPassed = peak.Filter("score >= " + std::to_string(cut));
         parity[p][0] = peak.Count();
         parity[p][1] = peakPassed.Count();
-        parity[p][2] = peakPassed.Filter(kNoVeto).Count();
+        parity[p][2] = peakPassed.Filter(NoVeto()).Count();
     }
     for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
         const auto [lo, hi] = kEfficiencyWindows[w];
@@ -401,13 +416,13 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
     ROOT::RDF::RResultPtr<TH1D> spectra[2][2];
     ROOT::RDF::RResultPtr<std::vector<double>> events[2][2];  // [veto cut][x, y]
     for (int v = 0; v < 2; v++) {
-        auto left = frame.Filter(roi).Filter(v == 0 ? "true" : kNoVeto);
+        auto left = frame.Filter(roi).Filter(v == 0 ? std::string("true") : NoVeto());
         events[v][0] = left.Define("x", kPositionX).Take<double>("x");
         events[v][1] = left.Define("y", kPositionY).Take<double>("y");
     }
     for (size_t r = 0; r < kRadii.size(); r++) {
         auto region = frame.Filter(Fiducial(kRadii[r]));
-        auto regionVeto = region.Filter(kNoVeto);
+        auto regionVeto = region.Filter(NoVeto());
         spectra[r][0] = region.Histo1D({"s", "", nBins, 0, 14}, "calib_Energy");
         spectra[r][1] = regionVeto.Histo1D({"v", "", nBins, 0, 14}, "calib_Energy");
         for (size_t w = 0; w < kWindows.size(); w++) {
@@ -443,7 +458,7 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
 
 // The pairs of a file of pairs (../ReadPairs.sh: <calibration> <excluded> <background> <excluded>, - for
 // none, # a comment): <calibration run>/<background run>, or the calibration run alone; those without the
-// calibrated dataset of their calibration in the folder skipped
+// calibrated dataset of their calibration in the folder skipped. Sets gVetoes and gKind
 std::vector<std::string> ReadPairs(const std::string& directory, const std::string& pairsFile) {
     std::vector<std::string> names;
     std::ifstream file(pairsFile);
@@ -459,8 +474,14 @@ std::vector<std::string> ReadPairs(const std::string& directory, const std::stri
         calibration = std::to_string(std::stoi(calibration));
         if (background == "-") background.clear();
         if (!background.empty()) background = std::to_string(std::stoi(background));
-        const std::string fileName =
-            directory + "/Dataset_Calibration" + calibration + "_Combined_Calibrated.root";
+        // The kind of the datasets (with or without vetoes) from the first calibration
+        const std::string prefix = directory + "/Dataset_Calibration" + calibration;
+        if (names.empty() && !Exists(prefix + "_Combined_Calibrated.root") &&
+            Exists(prefix + "_MM_Calibrated.root")) {
+            gVetoes = false;
+            gKind = "MM";
+        }
+        const std::string fileName = prefix + "_" + gKind + "_Calibrated.root";
         if (!Exists(fileName)) {
             std::printf("No %s: pair skipped\n", fileName.c_str());
             continue;
@@ -480,6 +501,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         std::printf("No pair of %s with its datasets in %s\n", pairsFile.c_str(), directory.c_str());
         return;
     }
+    const std::vector<size_t> shownSelections = ShownSelections();
     std::vector<Pair> pairs;
     std::array<Ranking, 2> rankings;  // the observables of each BDT [BDT]
     // The 55Fe peak in ADC of each file of the calibrations, per pair: time (unix seconds), peak, error
@@ -496,7 +518,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     double roc[kNBDTs] = {NAN, NAN};
     for (size_t b = 0; b < kNBDTs; b++) {
         const std::string training =
-            directory + "/Dataset_TrainingSignal_Combined_" + kMethods[b].name + ".root";
+            directory + "/Dataset_TrainingSignal_" + gKind + "_" + kMethods[b].name + ".root";
         if (!Exists(training)) continue;
         try {
             TRestDataSetTMVA tmva;
@@ -518,10 +540,10 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         pair.firstOfCalibration = calibrationsSeen.insert(pair.name).second;
         const std::string base = directory + "/Dataset_";
         const std::string calibrationFile =
-            base + "Calibration" + pair.name + "_Combined_Calibrated.root";
-        // A dataset of a run: Dataset_<sample>_Combined_<stage>.root
+            base + "Calibration" + pair.name + "_" + gKind + "_Calibrated.root";
+        // A dataset of a run: Dataset_<sample>_<kind>_<stage>.root
         auto backgroundFile = [&](const std::string& sample, const std::string& stage) {
-            return base + sample + "_Combined_" + stage + ".root";
+            return base + sample + "_" + gKind + "_" + stage + ".root";
         };
         const std::string backgroundSample = "Background" + pair.background;
         const std::string tag = pair.name + "_" + pair.background;
@@ -746,16 +768,16 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                 "2.5-3.5 keV); the\nbackground under the peaks (classified by the same method, scaled by "
                 "time) subtracted; binomial\nerrors. All: each calibration once\n");
     std::printf("%-15s", "");
-    for (const auto& s : kSelections) std::printf(" %-25s", s.name);
+    for (size_t s : shownSelections) std::printf(" %-25s", kSelections[s].name);
     std::printf("\n%-15s", "Pair");
-    for (size_t i = 0; i < kSelections.size(); i++) {
+    for (size_t i = 0; i < shownSelections.size(); i++) {
         std::printf(" %12s %12s", kEfficiencyNames[0], kEfficiencyNames[1]);
     }
     std::printf("\n");
     Efficiency allEfficiencies[kNSelections][2];  // [selection][window]
     for (const auto& c : pairs) {
         std::printf("%-15s", c.Label().c_str());
-        for (size_t s = 0; s < kSelections.size(); s++) {
+        for (size_t s : shownSelections) {
             for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
                 const auto& e = c.efficiency[kSelections[s].bdt][kSelections[s].vetoCut][w];
                 std::printf(" %12s", EfficiencyCell(e).c_str());
@@ -767,7 +789,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         std::printf("\n");
     }
     std::printf("%-15s", "All");
-    for (size_t s = 0; s < kSelections.size(); s++) {
+    for (size_t s : shownSelections) {
         for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
             std::printf(" %12s", EfficiencyCell(allEfficiencies[s][w]).c_str());
         }
@@ -784,12 +806,12 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                 "training); Odd - even: their difference in\nstandard deviations (all the pairs)\n",
                 kRadii.back() / 10, kWindows[checkWindow].first, kWindows[checkWindow].second);
     std::printf("%-15s", "");
-    for (const auto& s : kSelections) {
-        if (s.bdt < kNBDTs) std::printf(" %-41s", s.name);
+    for (size_t s : shownSelections) {
+        if (kSelections[s].bdt < kNBDTs) std::printf(" %-41s", kSelections[s].name);
     }
     std::printf("\n%-15s", "Pair");
-    for (const auto& s : kSelections) {
-        if (s.bdt >= kNBDTs) continue;
+    for (size_t s : shownSelections) {
+        if (kSelections[s].bdt >= kNBDTs) continue;
         std::printf(" %12s %12s %7s %7s", "6 keV odd", "6 keV even", "Bkg odd", "even");
     }
     std::printf("\n");
@@ -797,7 +819,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     double allParityCounts[kNSelections][2] = {};
     for (const auto& c : pairs) {
         std::printf("%-15s", c.Label().c_str());
-        for (size_t s = 0; s < kSelections.size(); s++) {
+        for (size_t s : shownSelections) {
             const auto [b, v, name] = kSelections[s];
             if (b >= kNBDTs) continue;
             for (size_t p = 0; p < kParities.size(); p++) {
@@ -819,7 +841,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         std::printf("\n");
     }
     std::printf("%-15s", "All");
-    for (size_t s = 0; s < kSelections.size(); s++) {
+    for (size_t s : shownSelections) {
         if (kSelections[s].bdt >= kNBDTs) continue;
         for (size_t p = 0; p < kParities.size(); p++) {
             std::printf(" %12s", EfficiencyCell(allParity[s][p]).c_str());
@@ -827,7 +849,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         for (size_t p = 0; p < kParities.size(); p++) std::printf(" %7.0f", allParityCounts[s][p]);
     }
     std::printf("\n%-15s", "Odd - even");
-    for (size_t s = 0; s < kSelections.size(); s++) {
+    for (size_t s : shownSelections) {
         if (kSelections[s].bdt >= kNBDTs) continue;
         const auto& odd = allParity[s][0];
         const auto& even = allParity[s][1];
@@ -844,8 +866,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     // Background: a table per fiducial region and energy window, a column per selection (counts and rate)
     std::printf("\nBackground: each cell the counts and the rate (c/keV/cm2/s) +- its statistical error "
                 "(sqrt of the\ncounts); without counts, < the 68 %% upper limit; - the selection is missing "
-                "(no Dataset_Background\n<B>_Combined_<method>_Selected.root); Bkg h: the time of the "
-                "runs\n");
+                "(no Dataset_Background\n<B>_<kind>_<method>_Selected.root); Bkg h: the time of the runs\n");
     for (size_t r = 0; r < kRadii.size(); r++) {
         for (size_t w = 0; w < kWindows.size(); w++) {
             const double area = AreaCm2(kRadii[r]);
@@ -853,18 +874,18 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             std::printf("\nBackground in r < %.0f cm (%.2f cm2), %.0f-%.0f keV\n", kRadii[r] / 10, area,
                         kWindows[w].first, kWindows[w].second);
             std::printf("%-15s %7s", "Pair", "Bkg h");
-            for (const auto& s : kSelections) std::printf(" %26s", s.name);
+            for (size_t s : shownSelections) std::printf(" %26s", kSelections[s].name);
             std::printf("\n");
             double totals[kNSelections] = {}, seconds[kNSelections] = {}, hours = 0;
             for (const auto& c : pairs) {
                 std::printf("%-15s %7.1f", c.Label().c_str(), c.backgroundHours);
                 if (c.backgroundHours <= 0) {
-                    std::printf("  no background (Dataset_Background%s_Combined_Calibrated.root)\n",
-                                c.background.empty() ? "<run>" : c.background.c_str());
+                    std::printf("  no background (Dataset_Background%s_%s_Calibrated.root)\n",
+                                c.background.empty() ? "<run>" : c.background.c_str(), gKind.c_str());
                     continue;
                 }
                 hours += c.backgroundHours;
-                for (size_t s = 0; s < kSelections.size(); s++) {
+                for (size_t s : shownSelections) {
                     const auto [b, v, name] = kSelections[s];
                     if (!c.selected[b]) {
                         std::printf(" %26s", "-");
@@ -879,7 +900,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             }
             // All the pairs with each selection
             std::printf("%-15s %7.1f", "All", hours);
-            for (size_t s = 0; s < kSelections.size(); s++) {
+            for (size_t s : shownSelections) {
                 const auto t = MakeCounts(totals[s], seconds[s], area, width);
                 std::printf(" %26s", seconds[s] > 0 ? Cell(t).c_str() : "-");
             }
@@ -1000,7 +1021,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         legend->AddEntry(all, "All", "l");
         // The selections whose datasets are missing are left out
         std::vector<size_t> shown;
-        for (size_t s = 0; s < kSelections.size(); s++) {
+        for (size_t s : shownSelections) {
             if (!std::isnan(allEfficiencies[s][0].Value())) shown.push_back(s);
         }
         for (size_t s : shown) {
@@ -1047,11 +1068,12 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
 
     // 4. Background spectra after each selection (a column) in each fiducial region (a row)
     canvas.Clear();
-    canvas.Divide(kSelections.size(), kRadii.size());
+    canvas.Divide(shownSelections.size(), kRadii.size());
     for (size_t r = 0; r < kRadii.size(); r++) {
-        for (size_t s = 0; s < kSelections.size(); s++) {
+        for (size_t i = 0; i < shownSelections.size(); i++) {
+            const size_t s = shownSelections[i];
             const auto [b, v, name] = kSelections[s];
-            canvas.cd(r * kSelections.size() + s + 1);
+            canvas.cd(r * shownSelections.size() + i + 1);
             gPad->SetLogy();
             auto legend = std::make_unique<TLegend>(0.65, 0.6, 0.88, 0.88);
             double maximum = 0, seconds = 0;
@@ -1103,7 +1125,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         const size_t firstGraph = graphs.size();
         int index = 0;
         for (size_t r = 0; r < kRadii.size(); r++) {
-            for (size_t s : kRateSelections) {
+            for (size_t s : gVetoes ? std::vector<size_t>(kRateSelections.begin(), kRateSelections.end())
+                                    : shownSelections) {
                 const auto [b, v, name] = kSelections[s];
                 auto graph = std::make_unique<TGraphAsymmErrors>();
                 for (size_t c = 0; c < pairs.size(); c++) {
@@ -1174,10 +1197,11 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         keep.clear();
     }
     canvas.Clear();
-    canvas.Divide(kSelections.size(), 1);
-    for (size_t s = 0; s < kSelections.size(); s++) {
+    canvas.Divide(shownSelections.size(), 1);
+    for (size_t i = 0; i < shownSelections.size(); i++) {
+        const size_t s = shownSelections[i];
         const auto [b, v, name] = kSelections[s];
-        canvas.cd(s + 1);
+        canvas.cd(i + 1);
         SquareFrame(400, 800, 0.4, 0.17);
         auto frame = std::make_unique<TH2D>(Form("hitmapFrame%zu", s),
                                             Form("After %s, %s;X (mm);Y (mm)", name, roiName.c_str()), 1,

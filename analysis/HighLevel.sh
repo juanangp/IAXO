@@ -19,10 +19,12 @@
 #      the log odds and of the BDTs; table in logs/summary.log, datasets/DataChainSummary.pdf), with the
 #      check of the training: the efficiency and the background of the BDTs in the events of odd eventID
 #      (seen by the training) and of even eventID (never seen), compatible if the BDT is not overtrained.
-# Usage, with the same output dir and file of pairs as DataChain.sh:
+# Usage, with the same output dir, file of pairs and VETOES as DataChain.sh:
 #   IAXO/analysis/HighLevel.sh <output dir> <file of pairs> 2>&1 | tee highlevel.log
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
-# Environment variables (optional): DRY_RUN=1, the commands are written, not launched.
+# Environment variables (optional): DRY_RUN=1, the commands are written, not launched; VETOES=0, runs
+# without vetoes (DataChain.sh VETOES=0): the datasets Dataset_<sample>_MM_..., only the BDT of the
+# Micromegas (BDTMM), no veto cut.
 
 usage="Usage: HighLevel.sh <output dir> <file of pairs, e.g. <output dir>/pairs.txt>"
 outputDir=${1:?$usage}
@@ -33,6 +35,15 @@ config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 outputDir=$(realpath -m "$outputDir")
 pairsFile=$(realpath -m "$pairsFile")
 logs=$outputDir/logs
+# The kind of the datasets of the runs (as DataChain.sh) and the BDTs
+kind=Combined
+bdts="BDT BDTMM"
+plotVetoes=true
+if [ "${VETOES:-1}" = "0" ]; then
+    kind=MM
+    bdts=BDTMM
+    plotVetoes=false
+fi
 source "$config/ReadPairs.sh"
 readPairs "$pairsFile" || exit 1
 if [ "${#backgrounds[@]}" -eq 0 ]; then
@@ -44,9 +55,9 @@ fi
 for run in "${calibrations[@]}" "${backgrounds[@]}"; do
     sample=Background$run
     [ -z "${calibrationOf[$run]}" ] && sample=Calibration$run
-    file=$outputDir/datasets/Dataset_${sample}_Combined_Calibrated.root
+    file=$outputDir/datasets/Dataset_${sample}_${kind}_Calibrated.root
     if [ ! -f "$file" ] && [ "$dryRun" != "1" ]; then
-        echo "No $file: launch DataChain.sh with $pairsFile first"
+        echo "No $file: launch DataChain.sh with $pairsFile (and the same VETOES) first"
         exit 1
     fi
 done
@@ -89,27 +100,27 @@ generate() {
 }
 
 # 1. The samples of the training: all the runs of the file, their odd events
-for kind in signal background; do
-    doCommand mkdir -p "training/$kind"
-    doCommand find "training/$kind" -maxdepth 1 -type l -delete
+for role in signal background; do
+    doCommand mkdir -p "training/$role"
+    doCommand find "training/$role" -maxdepth 1 -type l -delete
 done
 for run in "${calibrations[@]}"; do
-    doCommand ln -sfn "../../Dataset_Calibration${run}_Combined_Calibrated.root" training/signal/
+    doCommand ln -sfn "../../Dataset_Calibration${run}_${kind}_Calibrated.root" training/signal/
 done
 for run in "${backgrounds[@]}"; do
-    doCommand ln -sfn "../../Dataset_Background${run}_Combined_Calibrated.root" training/background/
+    doCommand ln -sfn "../../Dataset_Background${run}_${kind}_Calibrated.root" training/background/
 done
-generate signal Dataset_TrainingSignal_Combined_Calibrated.root "training/signal/*.root"
-generate background Dataset_TrainingBackground_Combined_Calibrated.root "training/background/*.root"
+generate signal "Dataset_TrainingSignal_${kind}_Calibrated.root" "training/signal/*.root"
+generate background "Dataset_TrainingBackground_${kind}_Calibrated.root" "training/background/*.root"
 
 # 2. The BDTs, trained with them (the output keeps the BDT: the signal of the classifications)
-for bdt in BDT BDTMM; do
+for bdt in $bdts; do
     vetoes=true
     [ "$bdt" = "BDTMM" ] && vetoes=false
     execute "$logs/tmva_Training_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
-        --i Dataset_TrainingSignal_Combined_Calibrated.root --set vetoes=$vetoes \
-        --set signal=Dataset_TrainingSignal_Combined_Calibrated.root \
-        --set background=Dataset_TrainingBackground_Combined_Calibrated.root
+        --i "Dataset_TrainingSignal_${kind}_Calibrated.root" --set vetoes=$vetoes \
+        --set signal="Dataset_TrainingSignal_${kind}_Calibrated.root" \
+        --set background="Dataset_TrainingBackground_${kind}_Calibrated.root"
 done
 
 # 3. All the events of each run, classified by the BDTs; each background selected at 80 % of its
@@ -117,19 +128,19 @@ done
 for run in "${calibrations[@]}" "${backgrounds[@]}"; do
     sample=Background$run
     [ -z "${calibrationOf[$run]}" ] && sample=Calibration$run
-    for bdt in BDT BDTMM; do
+    for bdt in $bdts; do
         vetoes=true
         [ "$bdt" = "BDTMM" ] && vetoes=false
         execute "$logs/tmva_${sample}_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
-            --i "Dataset_${sample}_Combined_Calibrated.root" --set vetoes=$vetoes \
-            --set signal="Dataset_TrainingSignal_Combined_$bdt.root"
+            --i "Dataset_${sample}_${kind}_Calibrated.root" --set vetoes=$vetoes \
+            --set signal="Dataset_TrainingSignal_${kind}_$bdt.root"
     done
 done
 for run in "${backgrounds[@]}"; do
-    for bdt in BDT BDTMM; do
+    for bdt in $bdts; do
         execute "$logs/selection_Background${run}_$bdt.log" 0 restManager \
-            --c "$config/datasets/Selection.yaml" --i "Dataset_Background${run}_Combined_$bdt.root" \
-            --set reference="Dataset_Calibration${calibrationOf[$run]}_Combined_$bdt.root"
+            --c "$config/datasets/Selection.yaml" --i "Dataset_Background${run}_${kind}_$bdt.root" \
+            --set reference="Dataset_Calibration${calibrationOf[$run]}_${kind}_$bdt.root"
     done
 done
 
@@ -137,14 +148,14 @@ done
 doCommand mkdir -p AllBDT
 doCommand find AllBDT -maxdepth 1 -type l -delete
 for run in "${backgrounds[@]}"; do
-    for bdt in BDT BDTMM; do
-        doCommand ln -sfn "../Dataset_Background${run}_Combined_${bdt}_Selected.root" AllBDT/
+    for bdt in $bdts; do
+        doCommand ln -sfn "../Dataset_Background${run}_${kind}_${bdt}_Selected.root" AllBDT/
     done
 done
 changeTo AllBDT
-for bdt in BDT BDTMM; do
+for bdt in $bdts; do
     execute "$logs/plots_All_$bdt.log" 0 restManager --c "$config/datasets/BackgroundPlots.yaml" \
-        --set sample="Background*_Combined_${bdt}_Selected" --set name="All_$bdt"
+        --set sample="Background*_${kind}_${bdt}_Selected" --set name="All_$bdt" --set vetoes="$plotVetoes"
 done
 changeTo ..
 

@@ -1,10 +1,12 @@
 #!/bin/bash
-# Analysis of the data of IAXO-D1 with vetoes (FEMDAQ files Run<run>_<tag>_<description>_<type>_<subrun>.root,
-# FEM 0 the strips, FEM 1 the vetoes, type Calibration or Background), with the configurations of this
-# repository (docs/Datasets.md), in two steps:
+# Analysis of the data of IAXO-D1 (FEMDAQ files Run<run>_<tag>_<description>_<type>_<subrun>.root, FEM 0 the
+# strips, FEM 1 the vetoes if any, type Calibration or Background), with the configurations of this
+# repository (docs/Datasets.md), with vetoes (the IAXOLab) or without them (VETOES=0, e.g. the LSC), in two
+# steps:
 #   1. every file of every run of the data dir (Calibration and Background, all of them, whether they are
 #      used in the selection or not): RawToTracks.yaml (Micromegas, R<run>_<subrun>_ANA_...) and
-#      VetoAnalysis.yaml (vetoes, R<run>_<subrun>_VETO_...), in the folder of its run (<output dir>/<run>),
+#      VetoAnalysis.yaml (vetoes, R<run>_<subrun>_VETO_...; not with VETOES=0), in the folder of its run
+#      (<output dir>/<run>),
 #      several files at a time; a file already processed is skipped (a marker <output>.done is written when
 #      its restManager ends without error), so the script can be launched again after a stop, e.g. when new
 #      runs are taken;
@@ -16,14 +18,16 @@
 #        Dataset_<sample>_MM.root (Micromegas, datasets/DataSet.yaml), _Veto.root
 #        (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes) and
 #        _Combined_Calibrated.root (datasets/Calibration.yaml, with its calibration; a calibration with
-#        itself), <sample> Calibration<run> or Background<run>;
+#        itself), <sample> Calibration<run> or Background<run>; with VETOES=0, Dataset_<sample>_MM.root and
+#        _MM_Calibrated.root, and _MM instead of _Combined in the names below;
 #      - the log odds of the Micromegas (datasets/LogOdds.yaml, the PDFs of the calibration: no training
 #        with the background) of each run, a background selected at 80 % of its calibration
 #        (datasets/LogOddsSelection.yaml: Dataset_Background<run>_Combined_LogOddsSelected.root);
 #      - the spectra of each background (datasets/BackgroundPlots.yaml) before the selections and after the
 #        log odds (BackgroundPlots_Background<run>_Combined_*.pdf);
-#      - the background of all the runs of the file after the log odds, without and with the veto cut
-#        (datasets/All/BackgroundPlots_All.pdf: counts and rates in r < 1, 2 cm and 1-7, 1-10 keV, spectra).
+#      - the background of all the runs of the file after the log odds, without and with the veto cut (not
+#        with VETOES=0; datasets/All/BackgroundPlots_All.pdf: counts and rates in r < 1, 2 cm and 1-7, 1-10
+#        keV, spectra).
 # The BDT, trained with all the runs of the file, and the summary are HighLevel.sh, after this one.
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/DataChain.sh <data dir> <output dir> <file of pairs> [jobs]
@@ -33,7 +37,16 @@
 # are about as large as the inputs (~1 GB per file of 1.1 GB: ANA ~0.8 GB, VETO ~0.2 GB).
 # Environment variables (optional):
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
-#   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines, e.g. "--set sampling=20ns";
+#   VETOES: 1 (default), the runs have vetoes (FEM 1); 0, without vetoes: only the Micromegas;
+#   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines for every run, e.g.
+#     "--set sampling=20ns";
+#   RUN_OPTIONS: a file of options of RawToTracks.yaml per run (after RAW_TO_TRACKS_OPTIONS), e.g. the drift
+#     field when it changes from run to run: a line per run or range of runs, the first line of the run
+#     used, # a comment, e.g.
+#       156-190  --set driftField=100V/cm
+#       191      --set driftField=95V/cm --set sampling=20ns
+#     (values with units without spaces); a run not in the file, only RAW_TO_TRACKS_OPTIONS. A file already
+#     processed is not processed again when its options change: remove its .done marker;
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
 # The readout of the vetoes (IAXO_D1_Vetoes
@@ -47,6 +60,15 @@ pairsFile=${3:?$usage}
 jobs=${4:-8}
 step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
+vetoes=${VETOES:-1}
+runOptionsFile=${RUN_OPTIONS:-}
+# The kind of the datasets of a run: the Micromegas combined with the vetoes, or the Micromegas alone
+if [ "$vetoes" != "0" ] && [ "$vetoes" != "1" ]; then
+    echo "VETOES must be 0 or 1"
+    exit 1
+fi
+kind=Combined
+[ "$vetoes" = "0" ] && kind=MM
 
 config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 dataDir=$(realpath -m "$dataDir")
@@ -54,6 +76,32 @@ outputDir=$(realpath -m "$outputDir")
 pairsFile=$(realpath -m "$pairsFile")
 logs=$outputDir/logs
 source "$config/ReadPairs.sh"
+if [ -n "$runOptionsFile" ]; then
+    runOptionsFile=$(realpath -m "$runOptionsFile")
+    if [ ! -f "$runOptionsFile" ]; then
+        echo "No file of options per run $runOptionsFile (RUN_OPTIONS)"
+        exit 1
+    fi
+fi
+
+# The options of RawToTracks.yaml of a run in the file RUN_OPTIONS (empty if none): runOptions <run>
+runOptions() {
+    local run=$((10#$1)) range rest first last
+    [ -z "$runOptionsFile" ] && return 0
+    while read -r range rest; do
+        [ -z "$range" ] || [[ $range == \#* ]] && continue
+        if ! [[ $range =~ ^[0-9]+(-[0-9]+)?$ ]]; then
+            echo "$runOptionsFile: wrong run or range '$range'" >&2
+            continue
+        fi
+        first=$((10#${range%-*}))
+        last=$((10#${range#*-}))
+        if [ "$run" -ge "$first" ] && [ "$run" -le "$last" ]; then
+            echo "${rest%%#*}"
+            return 0
+        fi
+    done <"$runOptionsFile"
+}
 
 # The runs of the data dir with their type (Calibration or Background) from the name of their first file:
 # Run<run>_<tag>_<description>_<type>_<subrun>.root
@@ -139,7 +187,8 @@ changeTo() {
     [ "$dryRun" = "1" ] || cd "$1"
 }
 
-# Step 1: a file of the DAQ through RawToTracks.yaml and VetoAnalysis.yaml, in the folder of its run; the
+# Step 1: a file of the DAQ through RawToTracks.yaml and VetoAnalysis.yaml (not with VETOES=0, and with
+# the options of its run in RUN_OPTIONS), in the folder of its run; the
 # output of each restManager only to its log (several at a time), the screen says when each one starts and
 # ends (follow one with tail -f <log>)
 processFile() {
@@ -153,17 +202,19 @@ processFile() {
     middle=${middle%_*}
     local ana=$folder/R${run}_${subrun}_ANA_${middle}.root
     local veto=$folder/R${run}_${subrun}_VETO_${middle}.root
+    local options
+    options=$(runOptions "$run")
     changeTo "$folder" || return 1
     if [ ! -f "$ana.done" ]; then
-        [ "$dryRun" = "1" ] || echo "Start RawToTracks $base (log $logs/${base}_ANA.log)"
+        [ "$dryRun" = "1" ] || echo "Start RawToTracks $base $options (log $logs/${base}_ANA.log)"
         if execute "$logs/${base}_ANA.log" 1 restManager --c "$config/RawToTracks.yaml" --i "$file" \
-            $RAW_TO_TRACKS_OPTIONS; then
+            $RAW_TO_TRACKS_OPTIONS $options; then
             [ "$dryRun" = "1" ] || [ ! -f "$ana" ] || touch "$ana.done"
         else
             echo "FAILED RawToTracks: $file (log $logs/${base}_ANA.log)"
         fi
     fi
-    if [ ! -f "$veto.done" ]; then
+    if [ "$vetoes" != "0" ] && [ ! -f "$veto.done" ]; then
         [ "$dryRun" = "1" ] || echo "Start VetoAnalysis $base (log $logs/${base}_VETO.log)"
         if execute "$logs/${base}_VETO.log" 1 restManager --c "$config/VetoAnalysis.yaml" --i "$file" \
             $VETO_OPTIONS; then
@@ -199,7 +250,8 @@ if [ "$step" = "all" ] || [ "$step" = "files" ]; then
 fi
 
 # The datasets of a run from its analysis outputs without the excluded subruns (links in files/<sample>): of
-# the Micromegas and of the vetoes, combined, and calibrated with its calibration
+# the Micromegas and of the vetoes, combined, and calibrated with its calibration; with VETOES=0, of the
+# Micromegas, calibrated
 #   makeDataSets <sample> <run> <calibration dataset of the Micromegas>
 makeDataSets() {
     local sample=$1 run=$2 calibrationDataSet=$3
@@ -215,14 +267,20 @@ makeDataSets() {
             echo "# $name excluded"
             continue
         fi
+        doCommand ln -sfn "$ana" "$links/"
+        [ "$vetoes" = "0" ] && continue
         veto=${ana%/*}/${name/_ANA_/_VETO_}
         [ -f "$veto" ] || echo "# Missing $veto: its events without veto data"
-        doCommand ln -sfn "$ana" "$links/"
         [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
     done
     local macro="REST_GenerateDataSet(\"$config/datasets/DataSet.yaml\", \"dataSet\","
     macro+=" \"Dataset_${sample}_MM.root\", \"$links/R*_ANA_*.root\")"
     execute "$logs/dataset_${sample}_MM.log" 0 restRoot -l -b -q -e "$macro"
+    if [ "$vetoes" = "0" ]; then
+        execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
+            --i "Dataset_${sample}_MM.root" --set calibration="$calibrationDataSet"
+        return
+    fi
     macro="REST_GenerateDataSet(\"$config/datasets/VetoDataSet.yaml\", \"dataSet\","
     macro+=" \"Dataset_${sample}_Veto.root\", \"$links/R*_VETO_*.root\")"
     execute "$logs/dataset_${sample}_Veto.log" 0 restRoot -l -b -q -e "$macro"
@@ -234,14 +292,16 @@ makeDataSets() {
 
 # Step 2: the datasets of the runs of the pairs, the log odds and the background (docs/Datasets.md)
 if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
+    plotVetoes=true
+    [ "$vetoes" = "0" ] && plotVetoes=false
     changeTo "$outputDir/datasets" || exit 1
     # Each calibration with itself, its log odds with its own PDFs
     for run in "${calibrations[@]}"; do
         calibration=Calibration$run
         makeDataSets "$calibration" "$run" "Dataset_${calibration}_MM.root"
         execute "$logs/logodds_$calibration.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
-            --i "Dataset_${calibration}_Combined_Calibrated.root" \
-            --set reference="Dataset_${calibration}_Combined_Calibrated.root"
+            --i "Dataset_${calibration}_${kind}_Calibrated.root" \
+            --set reference="Dataset_${calibration}_${kind}_Calibrated.root"
     done
     # Each background with its calibration: the log odds with the PDFs of the calibration, selected at 80 %
     # of the calibration, and its spectra before the selections and after the log odds
@@ -250,14 +310,15 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         calibration=Calibration${calibrationOf[$run]}
         makeDataSets "$background" "$run" "Dataset_${calibration}_MM.root"
         execute "$logs/logodds_$background.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
-            --i "Dataset_${background}_Combined_Calibrated.root" \
-            --set reference="Dataset_${calibration}_Combined_Calibrated.root"
+            --i "Dataset_${background}_${kind}_Calibrated.root" \
+            --set reference="Dataset_${calibration}_${kind}_Calibrated.root"
         execute "$logs/logoddsselection_$background.log" 0 restManager \
-            --c "$config/datasets/LogOddsSelection.yaml" --i "Dataset_${background}_Combined_LogOdds.root" \
-            --set reference="Dataset_${calibration}_Combined_LogOdds.root"
-        for stage in Combined_Calibrated Combined_LogOddsSelected; do
-            execute "$logs/plots_${background}_$stage.log" 0 restManager \
-                --c "$config/datasets/BackgroundPlots.yaml" --set sample="${background}_$stage"
+            --c "$config/datasets/LogOddsSelection.yaml" --i "Dataset_${background}_${kind}_LogOdds.root" \
+            --set reference="Dataset_${calibration}_${kind}_LogOdds.root"
+        for stage in Calibrated LogOddsSelected; do
+            execute "$logs/plots_${background}_${kind}_$stage.log" 0 restManager \
+                --c "$config/datasets/BackgroundPlots.yaml" --set sample="${background}_${kind}_$stage" \
+                --set vetoes="$plotVetoes"
         done
     done
     # The background of all the runs together after the log odds: their LogOddsSelected datasets linked in
@@ -266,11 +327,11 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         doCommand mkdir -p All
         doCommand find All -maxdepth 1 -type l -delete
         for run in "${backgrounds[@]}"; do
-            doCommand ln -sfn "../Dataset_Background${run}_Combined_LogOddsSelected.root" All/
+            doCommand ln -sfn "../Dataset_Background${run}_${kind}_LogOddsSelected.root" All/
         done
         changeTo All
         execute "$logs/plots_All.log" 0 restManager --c "$config/datasets/BackgroundPlots.yaml" \
-            --set sample="Background*_Combined_LogOddsSelected" --set name=All
+            --set sample="Background*_${kind}_LogOddsSelected" --set name=All --set vetoes="$plotVetoes"
         changeTo ..
     fi
     [ "$dryRun" = "1" ] || echo "Datasets in $outputDir/datasets, background after the log odds in" \

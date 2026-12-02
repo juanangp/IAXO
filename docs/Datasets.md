@@ -197,7 +197,8 @@ or background) is checked against its file names. The scripts write the pairs be
      and at the escape peak of argon (~3 keV), the check of the training (efficiency at the 55Fe peak and
      background of the BDTs in the events of odd eventID, seen by the training, and of even eventID, never
      seen: the same within their errors if the BDT is not overtrained), background rates in r < 1 and 2 cm
-     and in 1-7 and 1-10 keV, and the hitmaps of the main track. It can be made again alone, in the folder of the datasets:
+     and in 1-7 and 1-10 keV, and the hitmaps of the main track. It can be made again alone, in the folder
+     of the datasets:
 
      ```bash
      restRoot -l -b -q -e \
@@ -211,6 +212,34 @@ calibration with a gain change, to be left out of the file. Options of `DataChai
 variables: `STEP` (`all`, `files` or `datasets`), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g.
 `"--set sampling=20ns"`), `DRY_RUN=1` (also of `HighLevel.sh`). The readout of the vetoes is that of the run
 346: the DAQ channels of earlier runs are checked by the DaqID warnings of `VetoAnalysis.yaml`.
+
+### Without vetoes (IAXO-D1 at the LSC)
+
+The runs of IAXO-D1 in the Canfranc Underground Laboratory (LSC) have no vetoes (a single FEM): the same
+scripts with `VETOES=0` (both of them) analyse the Micromegas alone, without `VetoAnalysis.yaml`: the
+datasets `Dataset_<sample>_MM.root` calibrated directly (`Dataset_<sample>_MM_Calibrated.root`,
+`_MM_LogOdds`, `_MM_LogOddsSelected`...), only the BDT of the Micromegas (`BDTMM`) and no veto cut
+(`BackgroundPlots.yaml vetoes=false`); the summary finds the `_MM_` datasets and shows the BDT of the
+Micromegas and the log odds. The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field changes from
+run to run: it enters the drift velocity, hence the observables along z (e.g. `MaxTrackSigmaZ2`), and is
+given per run by a file of options (`RUN_OPTIONS`, a line per run or range of runs, the first one of the run
+used):
+
+```text
+# runs     options of RawToTracks.yaml (values with units without spaces)
+156-190    --set driftField=100V/cm
+191-221    --set driftField=95V/cm
+```
+
+In an output dir of its own, with its own file of pairs, never mixed with the runs of the IAXOLab:
+
+```bash
+VETOES=0 RUN_OPTIONS=lsc/runoptions.txt IAXO/analysis/DataChain.sh <data dir> lsc lsc/pairs.txt 16 \
+    2>&1 | tee lsc_chain.log
+VETOES=0 IAXO/analysis/HighLevel.sh lsc lsc/pairs.txt 2>&1 | tee lsc_highlevel.log
+```
+
+A file already processed is not processed again when its options change (remove its `.done` marker).
 
 ## Simulations
 
