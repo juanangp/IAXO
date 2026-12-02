@@ -1,48 +1,40 @@
-// Summary of the datasets of the data of IAXO-D1 by campaigns (../DataChain.sh): for each campaign <N>/<B>
-// (its calibration run: Dataset_Calibration<N>_Combined_Calibrated.root, and its background runs <B>, e.g.
-// 339+342, Dataset_Background<B>_Combined_Calibrated.root), the runs of its background, the calibration
-// (55Fe peak of the main track in ADC and in keV, resolution, the gain and the resolution of each file of the
-// calibration in time) and the background after five selections (Selection.yaml, LogOddsSelection.yaml):
-//   - BDT MM+vetoes: the BDT of the observables of the Micromegas and of the vetoes (TMVA.yaml, datasets
-//     <sample>_Combined_BDT);
-//   - BDT MM only: the BDT of the observables of the Micromegas alone (TMVA.yaml vetoes=false, datasets
-//     <sample>_Combined_BDTMM, as for the simulations), the vetoes not used;
+// Summary of the datasets of the data of IAXO-D1 (../DataChain.sh and ../HighLevel.sh) for the pairs of a
+// file as ../pairs.txt: for each pair <N>/<B> (the background run B with its calibration run N:
+// Dataset_Calibration<N>_Combined_Calibrated.root, Dataset_Background<B>_Combined_Calibrated.root), the
+// calibration (55Fe peak of the main track in ADC and in keV, resolution, the gain and the resolution of each
+// file of the calibration in time) and the background after five selections:
+//   - BDT MM+vetoes: the BDT of the observables of the Micromegas and of the vetoes (TMVA.yaml);
+//   - BDT MM only: the BDT of the observables of the Micromegas alone (TMVA.yaml vetoes=false, as for the
+//     simulations), the vetoes not used;
 //   - BDT MM + veto cut: that BDT and the simple veto cut (no two veto peaks within 0.5 us at the trigger
 //     and none over 1400 ADC, cuts.yaml:vetoes);
 //   - Log odds, and Log odds + veto cut: the log odds of the Micromegas (LogOdds.yaml, datasets
-//     <sample>_Combined_LogOdds; the PDFs of the calibration only, no training with the background: the
-//     whole background classified, Dataset_Background<B>_Combined_LogOddsSelected.root), without and with
-//     the veto cut;
-// each BDT is trained by each campaign N, with its calibration as signal and its whole background
-// (Dataset_Calibration<N>-By<N>_Combined_BDT.root), and classifies the calibration and the background of the
-// other campaigns M (Dataset_Calibration<M>-By<N>..., Dataset_Background<B>-By<N>...), cut at 80 % of the
-// calibration of M at the 55Fe peak: the result of a campaign is the mean of the BDTs trained by the other
-// campaigns (no background event classified by a BDT trained with it), with DataChain.sh CROSS_BDT=1; its own
-// BDT, trained with its background, only in the matrices of the BDTs (biased); without CROSS_BDT, its own
-// BDT (optimistic). In the fiducial regions r < 1 cm and r < 2 cm and in
-// the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables (campaigns and their runs,
-// calibration files, efficiency of each selection on the calibration at the 55Fe peak and at the argon
-// escape peak, ~3 keV, background, matrices of the BDTs) and DataChainSummary.pdf, with
-//   1. the calibrated spectra of the calibrations (r < 1 cm, normalized), one per campaign;
+//     <sample>_Combined_LogOdds and Dataset_Background<B>_Combined_LogOddsSelected.root; the PDFs of the
+//     calibration, no training with the background: all the events), without and with the veto cut.
+// The BDTs are trained once with all the runs of the file (HighLevel.sh), with their events of odd eventID
+// (Dataset_TrainingSignal_Combined_BDT.root...), and classify the events of even eventID of each run
+// (Dataset_<sample>-Even_Combined_BDT.root..., Dataset_Background<B>-Even_Combined_BDT_Selected.root...): the
+// cut at 80 % of the even events of the calibration at the 55Fe peak, the background over half of the time of
+// the runs. In the fiducial regions r < 1 cm and r < 2 cm and in the energy windows 1-7 keV (the region of
+// interest) and 1-10 keV. Tables (pairs, calibration files, the BDTs, efficiency of each selection on the
+// calibration at the 55Fe peak and at the argon escape peak, ~3 keV, background) and DataChainSummary.pdf:
+//   1. the calibrated spectra of the calibrations (r < 1 cm, normalized);
 //   2. the 55Fe peak in ADC (the gain) and its FWHM of each file of the calibrations against time;
 //   3. the spectrum of all the calibrations (r < 1 cm) before and after each selection, and the efficiency of
 //      each selection against the energy;
-//   4. the background spectra after each selection in each fiducial region (rate, all the campaigns and
-//      their sum);
-//   5. the rate of each campaign in each energy window and fiducial region: BDT MM+vetoes and BDT MM + veto
-//      cut;
+//   4. the background spectra after each selection in each fiducial region (rate, each pair and their sum);
+//   5. the rate of each pair in each energy window and fiducial region: BDT MM+vetoes, BDT MM + veto cut and
+//      log odds + veto cut;
 //   6. the hitmaps (position of the main track) of all the runs, with the fiducial rings: the calibrations
-//      (all their events), the background before the BDTs in the region of interest, and the events left by
-//      each selection in the region of interest (a colour per campaign).
-// Launched in the folder of the datasets (<output dir>/datasets of DataChain.sh), with the campaigns
-// (<calibration run>/<background runs joined by +>, separated by spaces; a calibration alone has no
-// background; all the calibrations of the folder, without background, if empty):
-//   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "333/334 340/339+342")'
-//   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+("/scratch/iaxo-d1/datasets")'
+//      (all their events), the background before the selections in the region of interest, and the events
+//      left by each selection in the region of interest (a colour per pair);
+//   7. the observables of the BDTs: their importance and their separation between signal and background.
+// Launched in the folder of the datasets (<output dir>/datasets) with the file of pairs (HighLevel.sh does):
+//   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "<IAXO>/analysis/pairs.txt")'
 // The fiducial region is the position of the main track (its mean in the XZ and YZ projections, the centre of
 // the readout at 0), as cuts.yaml:fiducial; the calibration peak in 4-8 keV; the rates over the area of the
-// fiducial region (pi r^2) and the time of the runs (sum of their lengths). A BDT whose datasets are missing
-// is left out.
+// fiducial region (pi r^2) and the time of the runs (sum of their lengths). A selection whose datasets are
+// missing (e.g. the BDTs before HighLevel.sh) is left out.
 
 #include <ROOT/RDataFrame.hxx>
 #include <TAxis.h>
@@ -71,6 +63,7 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <set>
@@ -82,14 +75,16 @@
 namespace {
 
 // The methods of selection: the name of their datasets (_<name>; the background selected, _<selected>), their
-// score (the events above the score of the 80 % of the calibration kept) and whether it is a BDT, trained per
-// campaign with its calibration and its whole background and classifying the other campaigns, or the log
-// odds (LogOdds.yaml, the PDFs of the calibration only)
+// score (the events above the score of the 80 % of the calibration kept) and whether it is a BDT, trained
+// with the odd events of all the runs and classifying the even ones (datasets Dataset_<sample>-Even_..., the
+// time of the runs halved), or the log odds (LogOdds.yaml, the PDFs of the calibration only, all the events)
 struct Method {
     const char* name;
     const char* selected;
     const char* score;
     bool bdt;
+    std::string Sample(const std::string& sample) const { return bdt ? sample + "-Even" : sample; }
+    double TimeFraction() const { return bdt ? 0.5 : 1; }
 };
 const std::array<Method, 3> kMethods = {{{"BDT", "BDT_Selected", "double(bdt_score)", true},
                                          {"BDTMM", "BDTMM_Selected", "double(bdt_score)", true},
@@ -193,41 +188,36 @@ std::unique_ptr<TH2D> Detach(const TH2D& h, const std::string& name) {
     return copy;
 }
 
-struct Campaign {
+struct Pair {
     std::string name;        // the calibration run
-    std::string background;  // the background runs joined by +, e.g. 339+342 (empty: no background)
+    std::string background;  // the background run (empty: a calibration alone)
+    // The first pair of its calibration: the calibration in the tables, plots and sums of the calibrations
+    bool firstOfCalibration = true;
     std::vector<CalibrationFile> files;
     double calibrationHours = 0, backgroundHours = 0;
     long long calibrationEntries = 0;
     double peakADC = 0, peakEnergy = 0, fwhm = 0;
-    std::vector<int> backgroundRuns;  // the runs of its background
-    size_t backgroundFiles = 0;       // the files of its background
-    // The cut of each method on its calibration: of the BDT trained by the campaign, of the log odds
+    size_t backgroundFiles = 0;  // the files of its background
+    // The cut of each method on its calibration (a BDT: on its even events)
     double bdtCut[3] = {NAN, NAN, NAN};
-    double roc[2] = {NAN, NAN};  // ROC integral (test sample) of the BDTs trained by the campaign
-    // The background left by each BDT trained by each campaign (its own one included), in the region of
-    // interest [BDT][training campaign][radius][veto cut]
-    std::map<std::string, std::array<std::array<double, 2>, 2>> byTraining[2];
-    // Its background classified by its own BDTs (trained with it: optimistic), without those of the other
-    // campaigns (DataChain.sh without CROSS_BDT=1)
-    bool ownBDT = false;
-    // The result of each method (a BDT: the mean of those trained by the other campaigns, or its own one)
+    // The result of each method, and the time of its background (s; a BDT: half of the time of the runs)
     bool selected[3] = {false, false, false};
+    double seconds[3] = {0, 0, 0};
     // [method][veto cut]...
     Efficiency efficiency[3][2][2];          // [window of kEfficiencyWindows]
     Counts counts[3][2][2][2];               // [radius][window]
     std::unique_ptr<TH1D> spectra[3][2][2];  // [radius], rate per keV and cm2
     std::vector<double> selectedX[3][2], selectedY[3][2];  // positions of the events left, region of interest
     std::unique_ptr<TH1D> calibrationPassed[3][2];         // calibration (r < 1 cm) left by the selection
-    std::unique_ptr<TH1D> calibrationAll;                  // calibration (r < 1 cm), same binning
+    std::unique_ptr<TH1D> calibrationAll[3];               // calibration (r < 1 cm) of each method
     std::unique_ptr<TH1D> calibrationSpectrum;             // normalized, page 1
     // Hitmaps: the calibration and the background before the BDTs (region of interest)
     std::unique_ptr<TH2D> calibrationHitmap, backgroundHitmap;
-    // The name shown: the calibration run and the background runs, e.g. "340/339+342"
+    // The name shown: the calibration run and the background run, e.g. "340/342"
     std::string Label() const { return name + "/" + (background.empty() ? "-" : background); }
 };
 
-// The observables of a BDT, over all its trainings (campaigns): their importance in the BDT
+// The observables of a BDT: their importance in the BDT
 // (TRestDataSetTMVA variableImportance, sum 1) and their separation between signal and background
 // (variableSeparation, 0 to 1)
 struct Ranking {
@@ -376,11 +366,11 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
 
 // A background dataset selected by a method: the counts in each fiducial region and window ([radius][window]
 // [veto cut]), the spectra ([radius][veto cut], counts) and the events left in the region of interest
-// ([veto cut]: a key runIndex * 1e9 + eventID, and their position)
+// ([veto cut]: their position)
 struct SelectedEvents {
     double counts[2][2][2] = {};
     std::unique_ptr<TH1D> spectra[2][2];
-    std::vector<double> keys[2], x[2], y[2];
+    std::vector<double> x[2], y[2];
 };
 SelectedEvents CountSelected(const std::string& fileName, const std::string& roi, int nBins,
                              const std::string& name) {
@@ -389,16 +379,11 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
     auto frame = selected.GetDataFrame();
     ROOT::RDF::RResultPtr<ULong64_t> counts[2][2][2];
     ROOT::RDF::RResultPtr<TH1D> spectra[2][2];
-    ROOT::RDF::RResultPtr<std::vector<double>> events[2][3];  // [veto cut][key, x, y]
+    ROOT::RDF::RResultPtr<std::vector<double>> events[2][2];  // [veto cut][x, y]
     for (int v = 0; v < 2; v++) {
-        auto left = frame.Filter(roi)
-                        .Filter(v == 0 ? "true" : kNoVeto)
-                        .Define("key", "double(runIndex) * 1e9 + double(eventID)")
-                        .Define("x", kPositionX)
-                        .Define("y", kPositionY);
-        events[v][0] = left.Take<double>("key");
-        events[v][1] = left.Take<double>("x");
-        events[v][2] = left.Take<double>("y");
+        auto left = frame.Filter(roi).Filter(v == 0 ? "true" : kNoVeto);
+        events[v][0] = left.Define("x", kPositionX).Take<double>("x");
+        events[v][1] = left.Define("y", kPositionY).Take<double>("y");
     }
     for (size_t r = 0; r < kRadii.size(); r++) {
         auto region = frame.Filter(Fiducial(kRadii[r]));
@@ -420,100 +405,103 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
         }
     }
     for (int v = 0; v < 2; v++) {
-        result.keys[v] = *events[v][0];
-        result.x[v] = *events[v][1];
-        result.y[v] = *events[v][2];
+        result.x[v] = *events[v][0];
+        result.y[v] = *events[v][1];
     }
     return result;
 }
 
-// The campaigns: those given (<calibration run>/<background runs>, separated by spaces), or all the
-// calibrations of the folder (without background), the names <N> of Dataset_Calibration<N>_Combined_
-// Calibrated.root
-std::vector<std::string> FindCampaigns(const std::string& directory, const std::string& given) {
-    const std::string prefix = "Dataset_Calibration", suffix = "_Combined_Calibrated.root";
+// The pairs of a file as ../pairs.txt (<calibration> <excluded> <background> <excluded>, - for none, # a
+// comment): <calibration run>/<background run>, or the calibration run alone; those without the calibrated
+// dataset of their calibration in the folder skipped
+std::vector<std::string> ReadPairs(const std::string& directory, const std::string& pairsFile) {
     std::vector<std::string> names;
-    if (!given.empty()) {
-        std::istringstream list(given);
-        for (std::string name; list >> name;) {
-            const std::string calibration = name.substr(0, name.find('/'));
-            if (Exists(directory + "/" + prefix + calibration + suffix)) {
-                names.push_back(name);
-            } else {
-                std::printf("No %s%s%s in %s: campaign skipped\n", prefix.c_str(), calibration.c_str(),
-                            suffix.c_str(), directory.c_str());
-            }
-        }
+    std::ifstream file(pairsFile);
+    if (!file) {
+        std::printf("Cannot open the file of pairs %s\n", pairsFile.c_str());
         return names;
     }
-    TSystemDirectory folder("datasets", directory.c_str());
-    std::unique_ptr<TList> files(folder.GetListOfFiles());
-    if (!files) return names;
-    for (auto object : *files) {
-        const std::string file = object->GetName();
-        if (file.size() <= prefix.size() + suffix.size() || file.rfind(prefix, 0) != 0) continue;
-        if (file.compare(file.size() - suffix.size(), suffix.size(), suffix) != 0) continue;
-        names.push_back(file.substr(prefix.size(), file.size() - prefix.size() - suffix.size()));
+    for (std::string line; std::getline(file, line);) {
+        std::istringstream words(line.substr(0, line.find('#')));
+        std::string calibration, calibrationExcluded, background;
+        if (!(words >> calibration)) continue;
+        words >> calibrationExcluded >> background;
+        calibration = std::to_string(std::stoi(calibration));
+        if (background == "-") background.clear();
+        if (!background.empty()) background = std::to_string(std::stoi(background));
+        const std::string fileName =
+            directory + "/Dataset_Calibration" + calibration + "_Combined_Calibrated.root";
+        if (!Exists(fileName)) {
+            std::printf("No %s: pair skipped\n", fileName.c_str());
+            continue;
+        }
+        names.push_back(background.empty() ? calibration : calibration + "/" + background);
     }
-    std::stable_sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
-        return a.size() != b.size() ? a.size() < b.size() : a < b;
-    });
     return names;
 }
 
 }  // namespace
 
-void DataChainSummary(const std::string& directory = ".", const std::string& campaignList = "",
+void DataChainSummary(const std::string& directory = ".", const std::string& pairsFile = "pairs.txt",
                       const std::string& outputFileName = "DataChainSummary.pdf") {
     gStyle->SetOptStat(0);
-    const auto names = FindCampaigns(directory, campaignList);
+    const auto names = ReadPairs(directory, pairsFile);
     if (names.empty()) {
-        std::printf("No Dataset_Calibration<N>_Combined_Calibrated.root in %s\n", directory.c_str());
+        std::printf("No pair of %s with its datasets in %s\n", pairsFile.c_str(), directory.c_str());
         return;
     }
-    std::vector<Campaign> campaigns;
+    std::vector<Pair> pairs;
     std::array<Ranking, 2> rankings;  // the observables of each BDT [BDT]
-    // The 55Fe peak in ADC of each file of the calibrations, per campaign: time (unix seconds), peak, error
+    // The 55Fe peak in ADC of each file of the calibrations, per pair: time (unix seconds), peak, error
     std::vector<std::unique_ptr<TGraphErrors>> gains;
-    // The FWHM (%) of the 55Fe peak of each file of the calibrations, per campaign
+    // The FWHM (%) of the 55Fe peak of each file of the calibrations, per pair
     std::vector<std::unique_ptr<TGraph>> resolutions;
     const int nBins = static_cast<int>(14 / kBinWidth);
     const std::string roi = EnergyWindow(kWindows[0].first, kWindows[0].second);
     const ROOT::RDF::TH2DModel hitmapModel("hitmap", "", kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize,
                                            kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize);
 
-    // The campaigns that trained the BDTs (with their calibration and their whole background)
-    std::vector<std::string> trained;
-    for (const auto& name : names) {
-        const size_t slash = name.find('/');
-        if (slash == std::string::npos) continue;
-        const std::string n = name.substr(0, slash);
-        const std::string trainingFile =
-            directory + "/Dataset_Calibration" + n + "-By" + n + "_Combined_BDT.root";
-        if (Exists(trainingFile)) trained.push_back(n);
+    // The BDTs trained with the odd events of all the runs (HighLevel.sh): their ROC integral (test sample),
+    // the importance and separation of their observables
+    double roc[kNBDTs] = {NAN, NAN};
+    for (size_t b = 0; b < kNBDTs; b++) {
+        const std::string training =
+            directory + "/Dataset_TrainingSignal_Combined_" + kMethods[b].name + ".root";
+        if (!Exists(training)) continue;
+        try {
+            TRestDataSetTMVA tmva;
+            tmva.ReadFromFile(training, "bdt");
+            roc[b] = tmva.fROCIntegral;
+            rankings[b].Add(tmva);
+        } catch (const std::exception& error) {
+            std::printf("%s: %s\n", training.c_str(), error.what());
+        }
     }
+    std::set<std::string> calibrationsSeen;
 
     for (size_t c = 0; c < names.size(); c++) {
-        Campaign campaign;
-        // <calibration run>/<background runs>, or the calibration run alone (no background)
+        Pair pair;
+        // <calibration run>/<background run>, or the calibration run alone (no background)
         const size_t slash = names[c].find('/');
-        campaign.name = names[c].substr(0, slash);
-        if (slash != std::string::npos) campaign.background = names[c].substr(slash + 1);
+        pair.name = names[c].substr(0, slash);
+        if (slash != std::string::npos) pair.background = names[c].substr(slash + 1);
+        pair.firstOfCalibration = calibrationsSeen.insert(pair.name).second;
         const std::string base = directory + "/Dataset_";
         const std::string calibrationFile =
-            base + "Calibration" + campaign.name + "_Combined_Calibrated.root";
-        // A dataset of the background: Dataset_Background<B><by>_Combined_<stage>.root, by "-By<N>" when
-        // classified by the BDT trained by the campaign N
-        auto backgroundFile = [&](const std::string& by, const std::string& stage) {
-            return base + "Background" + campaign.background + by + "_Combined_" + stage + ".root";
+            base + "Calibration" + pair.name + "_Combined_Calibrated.root";
+        // A dataset of the background: Dataset_Background<B>[-Even]_Combined_<stage>.root
+        auto backgroundFile = [&](const std::string& sample, const std::string& stage) {
+            return base + sample + "_Combined_" + stage + ".root";
         };
+        const std::string backgroundSample = "Background" + pair.background;
+        const std::string tag = pair.name + "_" + pair.background;
 
         // Calibration: the peak in ADC and in keV in the fiducial region r < 1 cm, the gain of each file
         auto gain = std::make_unique<TGraphErrors>();
         auto resolution = std::make_unique<TGraph>();
         {
             TRestDataSet calibration(calibrationFile);
-            campaign.calibrationHours = calibration.GetTotalTime() / 3600;
+            pair.calibrationHours = calibration.GetTotalTime() / 3600;
             auto fiducial = calibration.GetDataFrame().Filter(Fiducial(kRadii[0]));
             auto entries = calibration.GetDataFrame().Count();
             auto raw = fiducial.Histo1D({"raw", "", 400, 0, 20000}, "trackAnalysis_MaxTrackEnergy");
@@ -528,15 +516,15 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
                 perRun.push_back(fiducial.Filter("runIndex == " + std::to_string(i))
                                      .Histo1D({"run", "", 400, 0, 20000}, "trackAnalysis_MaxTrackEnergy"));
             }
-            campaign.calibrationEntries = *entries;
-            campaign.peakADC = FitPeak(*raw, 0, 20000).first;
+            pair.calibrationEntries = *entries;
+            pair.peakADC = FitPeak(*raw, 0, 20000).first;
             const auto [mean, sigma] = FitPeak(*energy, 4, 8);
-            campaign.peakEnergy = mean;
-            campaign.fwhm = 2.355 * sigma / mean * 100;
-            campaign.calibrationSpectrum = Detach(*energy, "cal" + campaign.name);
-            auto spectrum = campaign.calibrationSpectrum.get();
+            pair.peakEnergy = mean;
+            pair.fwhm = 2.355 * sigma / mean * 100;
+            pair.calibrationSpectrum = Detach(*energy, "cal" + tag);
+            auto spectrum = pair.calibrationSpectrum.get();
             if (spectrum->Integral() > 0) spectrum->Scale(1 / spectrum->Integral());
-            campaign.calibrationHitmap = Detach(*hitmap, "calHitmap" + campaign.name);
+            pair.calibrationHitmap = Detach(*hitmap, "calHitmap" + tag);
             for (size_t i = 0; i < runs.size(); i++) {
                 CalibrationFile file;
                 file.run = runs[i].run->GetRunNumber();
@@ -554,179 +542,104 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
                     gain->SetPointError(n, 0, file.peakError);
                     resolution->SetPoint(n, file.start + file.seconds / 2, file.fwhm);
                 }
-                campaign.files.push_back(file);
+                pair.files.push_back(file);
             }
         }
         gains.push_back(std::move(gain));
         resolutions.push_back(std::move(resolution));
-        // The background: its runs, its time (of the runs, the same in the selected datasets) and the hitmap
-        // before the selections in the region of interest
+        // The background: its files, its time (of the runs, the same in the selected datasets) and the
+        // hitmap before the selections in the region of interest
         double seconds = 0;
-        if (!campaign.background.empty() && Exists(backgroundFile("", "Calibrated"))) {
-            TRestDataSet background(backgroundFile("", "Calibrated"));
+        if (!pair.background.empty() && Exists(backgroundFile(backgroundSample, "Calibrated"))) {
+            TRestDataSet background(backgroundFile(backgroundSample, "Calibrated"));
             seconds = background.GetTotalTime();
-            campaign.backgroundFiles = background.GetRuns().size();
-            std::set<int> backgroundRuns;
-            for (const auto& run : background.GetRuns()) backgroundRuns.insert(run.run->GetRunNumber());
-            campaign.backgroundRuns.assign(backgroundRuns.begin(), backgroundRuns.end());
+            pair.backgroundFiles = background.GetRuns().size();
             auto hitmap = background.GetDataFrame()
                               .Filter(roi)
                               .Define("x", kPositionX)
                               .Define("y", kPositionY)
                               .Histo2D(hitmapModel, "x", "y");
-            campaign.backgroundHitmap = Detach(*hitmap, "bkgHitmap" + campaign.name);
+            pair.backgroundHitmap = Detach(*hitmap, "bkgHitmap" + tag);
         }
-        campaign.backgroundHours = seconds / 3600;
+        pair.backgroundHours = seconds / 3600;
 
-        // Each method: each BDT trained by a campaign N (with its calibration and its whole background)
-        // classifies the calibration and the background of this one (Dataset_Calibration<M>-By<N>...,
-        // Dataset_Background<B>-By<N>...), the log odds once: the cut at 80 % of the calibration of this
-        // campaign, the efficiency on it, and the background left (without and with the veto cut). The BDT
-        // trained by this campaign classifies its own background, used in the training: only in the matrix of
-        // the BDTs (biased); the result of a BDT is the mean of those trained by the other campaigns
+        // Each method: the cut at 80 % of the calibration (a BDT: its even events), the efficiency on it, and
+        // the background left (without and with the veto cut; a BDT: the even events, over half of the time)
         for (size_t b = 0; b < kMethods.size(); b++) {
             const Method& method = kMethods[b];
-            const std::vector<std::string> by = method.bdt ? trained : std::vector<std::string>{""};
-            Efficiency efficiency[2][2];  // [veto cut][window], summed over the BDTs
-            std::unique_ptr<TH1D> calibrationPassed[2];
-            double counts[2][2][2] = {};             // [radius][window][veto cut], summed over the BDTs
-            std::unique_ptr<TH1D> spectra[2][2];     // [radius][veto cut], summed over the BDTs
-            std::set<double> seen[2];                // the events left by any of the BDTs [veto cut]
-            size_t used = 0;
-            // The BDTs of the other campaigns (DataChain.sh CROSS_BDT=1); without them, its own BDT
-            bool others = false;
-            for (const auto& n : by) {
-                if (method.bdt && n != campaign.name && Exists(backgroundFile("-By" + n, method.selected))) {
-                    others = true;
-                }
+            const std::string calibrationScores =
+                backgroundFile(method.Sample("Calibration" + pair.name), method.name);
+            if (!Exists(calibrationScores)) continue;
+            const double cut = Cut(calibrationScores, method.score);
+            pair.bdtCut[b] = cut;
+            const std::string backgroundScores = backgroundFile(method.Sample(backgroundSample), method.name);
+            const std::string selectedFile = backgroundFile(method.Sample(backgroundSample), method.selected);
+            if (std::isnan(cut) || seconds <= 0 || !Exists(backgroundScores) || !Exists(selectedFile)) {
+                continue;
             }
-            if (method.bdt && !others) campaign.ownBDT = true;
-            for (const auto& n : by) {
-                const bool own = method.bdt && n == campaign.name;
-                const std::string suffix = method.bdt ? "-By" + n : std::string();
-                const std::string calibrationScores =
-                    base + "Calibration" + campaign.name + suffix + "_Combined_" + method.name + ".root";
-                if (!Exists(calibrationScores)) continue;
-                // The training of a BDT: its ROC integral, the importance and separation of its observables
-                if (own) {
-                    try {
-                        TRestDataSetTMVA tmva;
-                        tmva.ReadFromFile(calibrationScores, "bdt");
-                        campaign.roc[b] = tmva.fROCIntegral;
-                        rankings[b].Add(tmva);
-                    } catch (const std::exception& error) {
-                        std::printf("%s: %s\n", calibrationScores.c_str(), error.what());
-                    }
-                }
-                const double cut = Cut(calibrationScores, method.score);
-                if (own || !method.bdt) campaign.bdtCut[b] = cut;
-                const std::string backgroundScores = backgroundFile(suffix, method.name);
-                const std::string selectedFile = backgroundFile(suffix, method.selected);
-                if (std::isnan(cut) || seconds <= 0 || !Exists(backgroundScores) || !Exists(selectedFile)) {
-                    continue;
-                }
-                const std::string tag = Form("%s_%zu_%s", campaign.name.c_str(), b, n.c_str());
-                auto left = CountSelected(selectedFile, roi, nBins, "bkg" + tag);
-                if (method.bdt) {
-                    auto& cell = campaign.byTraining[b][n];
-                    for (size_t r = 0; r < kRadii.size(); r++) {
-                        for (int v = 0; v < 2; v++) cell[r][v] = left.counts[r][0][v];
-                    }
-                }
-                if (own && others) continue;
-                used++;
-                // Efficiency on the calibration at its peaks, the background under them subtracted (the
-                // background classified by the same method, scaled by the time of the calibration)
-                auto cal = CountScores(calibrationScores, method.score, cut, "cal" + tag);
-                auto bkg = CountScores(backgroundScores, method.score, cut, "bkgScores" + tag);
-                const double scale = campaign.calibrationHours * 3600 / seconds;
-                for (int v = 0; v < 2; v++) {
-                    for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
-                        efficiency[v][w].total += cal.counts[w][v][0] - scale * bkg.counts[w][v][0];
-                        efficiency[v][w].passed += cal.counts[w][v][1] - scale * bkg.counts[w][v][1];
-                    }
-                    if (calibrationPassed[v]) {
-                        calibrationPassed[v]->Add(cal.passed[v].get());
-                    } else {
-                        calibrationPassed[v] = std::move(cal.passed[v]);
-                    }
-                }
-                if (b == 0 && !campaign.calibrationAll) campaign.calibrationAll = std::move(cal.all);
-                // The background left: counts and spectra summed, the events left by any of the BDTs once
-                for (size_t r = 0; r < kRadii.size(); r++) {
-                    for (size_t w = 0; w < kWindows.size(); w++) {
-                        for (int v = 0; v < 2; v++) counts[r][w][v] += left.counts[r][w][v];
-                    }
-                    for (int v = 0; v < 2; v++) {
-                        if (spectra[r][v]) {
-                            spectra[r][v]->Add(left.spectra[r][v].get());
-                        } else {
-                            spectra[r][v] = std::move(left.spectra[r][v]);
-                        }
-                    }
-                }
-                for (int v = 0; v < 2; v++) {
-                    for (size_t i = 0; i < left.keys[v].size(); i++) {
-                        if (!seen[v].insert(left.keys[v][i]).second) continue;
-                        campaign.selectedX[b][v].push_back(left.x[v][i]);
-                        campaign.selectedY[b][v].push_back(left.y[v][i]);
-                    }
-                }
-            }
-            if (used == 0) continue;
-            // The mean over the BDTs (the same events of the calibration and of the background in all)
-            campaign.selected[b] = true;
+            const std::string methodTag = Form("%s_%zu", tag.c_str(), b);
+            const double methodSeconds = method.TimeFraction() * seconds;
+            auto left = CountSelected(selectedFile, roi, nBins, "bkg" + methodTag);
+            // Efficiency on the calibration at its peaks, the background under them subtracted (the
+            // background classified by the same method, scaled by the time of the calibration: the same
+            // fraction of the events in both)
+            auto cal = CountScores(calibrationScores, method.score, cut, "cal" + methodTag);
+            auto bkg = CountScores(backgroundScores, method.score, cut, "bkgScores" + methodTag);
+            const double scale = pair.calibrationHours * 3600 / seconds;
             for (int v = 0; v < 2; v++) {
                 for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
-                    auto& e = campaign.efficiency[b][v][w];
-                    e.total = efficiency[v][w].total / used;
-                    e.passed = efficiency[v][w].passed / used;
+                    auto& e = pair.efficiency[b][v][w];
+                    e.total = cal.counts[w][v][0] - scale * bkg.counts[w][v][0];
+                    e.passed = cal.counts[w][v][1] - scale * bkg.counts[w][v][1];
                 }
-                calibrationPassed[v]->Scale(1. / used);
-                campaign.calibrationPassed[b][v] = std::move(calibrationPassed[v]);
+                pair.calibrationPassed[b][v] = std::move(cal.passed[v]);
             }
+            pair.calibrationAll[b] = std::move(cal.all);
+            pair.selected[b] = true;
+            pair.seconds[b] = methodSeconds;
             for (size_t r = 0; r < kRadii.size(); r++) {
                 const double area = AreaCm2(kRadii[r]);
                 for (size_t w = 0; w < kWindows.size(); w++) {
                     const double width = kWindows[w].second - kWindows[w].first;
                     for (int v = 0; v < 2; v++) {
-                        campaign.counts[b][v][r][w] =
-                            MakeCounts(counts[r][w][v] / used, seconds, area, width);
+                        pair.counts[b][v][r][w] =
+                            MakeCounts(left.counts[r][w][v], methodSeconds, area, width);
                     }
                 }
                 for (int v = 0; v < 2; v++) {
-                    auto& h = spectra[r][v];
+                    auto& h = left.spectra[r][v];
                     h->Sumw2();
-                    h->Scale(1 / (used * seconds * area * kBinWidth));
-                    campaign.spectra[b][v][r] = std::move(h);
+                    h->Scale(1 / (methodSeconds * area * kBinWidth));
+                    pair.spectra[b][v][r] = std::move(h);
                 }
             }
+            for (int v = 0; v < 2; v++) {
+                pair.selectedX[b][v] = left.x[v];
+                pair.selectedY[b][v] = left.y[v];
+            }
         }
-        campaigns.push_back(std::move(campaign));
+        pairs.push_back(std::move(pair));
     }
 
     // Tables
     const std::string folder = directory == "." ? gSystem->WorkingDirectory() : directory;
-    std::printf("\nCampaigns of %s: each background run with the last calibration run before it among the "
-                "runs\nanalysed (or the calibration given, background@calibration). In the tables and the "
-                "figures each\ncampaign is <calibration run>/<background runs>\n",
-                folder.c_str());
-    std::printf("%-15s %11s %7s  %s\n", "Campaign", "Calibration", "Files", "Background runs");
-    for (const auto& c : campaigns) {
-        std::string runs;
-        for (int run : c.backgroundRuns) runs += (runs.empty() ? "" : " ") + std::to_string(run);
-        std::printf("%-15s %11s %7zu  %s\n", c.Label().c_str(), c.name.c_str(), c.backgroundFiles,
-                    runs.empty() ? "none" : runs.c_str());
+    std::printf("\nPairs of %s in %s: each background run with its calibration run, <calibration>/"
+                "<background>\nin the tables and the figures\n",
+                pairsFile.c_str(), folder.c_str());
+    std::printf("%-15s %11s %10s %7s\n", "Pair", "Calibration", "Background", "Files");
+    for (const auto& c : pairs) {
+        std::printf("%-15s %11s %10s %7zu\n", c.Label().c_str(), c.name.c_str(),
+                    c.background.empty() ? "none" : c.background.c_str(), c.backgroundFiles);
     }
 
-    std::printf("\nCalibrations (r < 1 cm); cuts at 80 %% of the calibration: BDT score of the BDTs trained "
-                "by the\ncampaign; log odds max, the total log odds of the 80 %% of the calibration with the "
-                "lowest\n");
+    std::printf("\nCalibrations (r < 1 cm); cuts at 80 %% of the calibration: BDT score (its even events); "
+                "log odds max,\nthe total log odds of the 80 %% of the calibration with the lowest\n");
     std::printf("Gain RMS: the spread of the 55Fe peak in ADC of the files of the calibration\n");
-    std::printf("%-15s %7s %8s %5s %8s %8s %7s %6s %15s %15s %12s %7s\n", "Campaign", "Cal h", "Cal ev",
+    std::printf("%-11s %7s %8s %5s %8s %8s %7s %6s %15s %15s %12s\n", "Calibration", "Cal h", "Cal ev",
                 "Files", "Peak ADC", "Gain RMS", "E keV", "FWHM%", "Cut MM+vetoes", "Cut MM only",
-                "Log odds max", "Bkg h");
-    for (const auto& c : campaigns) {
+                "Log odds max");
+    for (const auto& c : pairs) {
+        if (!c.firstOfCalibration) continue;
         double sum = 0, sum2 = 0;
         int n = 0;
         for (const auto& f : c.files) {
@@ -737,20 +650,21 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
         }
         const double mean = n > 0 ? sum / n : NAN;
         const double rms = n > 1 ? std::sqrt(std::max(0.0, sum2 / n - mean * mean)) / mean * 100 : NAN;
-        std::printf("%-15s %7.1f %8lld %5zu %8.0f %8s %7.2f %6.1f %15.3f %15.3f %12.2f %7.1f\n",
-                    c.Label().c_str(), c.calibrationHours, c.calibrationEntries, c.files.size(), c.peakADC,
+        std::printf("%-11s %7.1f %8lld %5zu %8.0f %8s %7.2f %6.1f %15.3f %15.3f %12.2f\n", c.name.c_str(),
+                    c.calibrationHours, c.calibrationEntries, c.files.size(), c.peakADC,
                     std::isnan(rms) ? "-" : Form("%.1f%%", rms), c.peakEnergy, c.fwhm, c.bdtCut[0],
-                    c.bdtCut[1], -c.bdtCut[2], c.backgroundHours);
+                    c.bdtCut[1], -c.bdtCut[2]);
     }
 
     // Each file of the calibrations: the 55Fe peak of the main track in r < 1 cm (ADC) and its FWHM
     std::printf("\nCalibration files (r < 1 cm; start in UTC; - fewer than 100 events)\n");
-    std::printf("%-15s %6s %4s %16s %6s %7s %9s %6s\n", "Campaign", "Run", "Sub", "Start", "Hours", "Events",
-                "Peak ADC", "FWHM%");
-    for (const auto& c : campaigns) {
+    std::printf("%6s %4s %16s %6s %7s %9s %6s\n", "Run", "Sub", "Start", "Hours", "Events", "Peak ADC",
+                "FWHM%");
+    for (const auto& c : pairs) {
+        if (!c.firstOfCalibration) continue;
         for (const auto& f : c.files) {
-            std::printf("%-15s %6d %4d %16s %6.2f %7lld", c.Label().c_str(), f.run, f.subRun,
-                        Date(f.start).c_str(), f.seconds / 3600, f.events);
+            std::printf("%6d %4d %16s %6.2f %7lld", f.run, f.subRun, Date(f.start).c_str(), f.seconds / 3600,
+                        f.events);
             if (std::isnan(f.peak)) {
                 std::printf(" %9s %6s\n", "-", "-");
             } else {
@@ -760,113 +674,58 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     }
 
     // The selections
-    std::printf("\nSelections, cut at 80 %% of the calibration of each campaign at the 55Fe peak. Each BDT "
-                "is trained by\na campaign, with its calibration and its whole background; with "
-                "DataChain.sh CROSS_BDT=1 it also\nclassifies the other campaigns, and the result of a "
-                "campaign is the mean of the BDTs trained by the\nothers (its own BDT only in the matrices "
-                "below); otherwise its own BDT (optimistic)\n"
+    std::printf("\nSelections, cut at 80 %% of the calibration of each pair at the 55Fe peak. The BDTs are "
+                "trained once\nwith the events of odd eventID of all the runs of the pairs (calibrations as "
+                "signal, backgrounds in\n1-10 keV as background) and classify the events of even eventID, "
+                "never seen by them: the cut on the\neven events of the calibration, the background over "
+                "half of the time of the runs\n"
                 "  BDT MM+vetoes       BDT of the observables of the Micromegas and of the vetoes\n"
                 "  BDT MM only         BDT of the observables of the Micromegas only, the vetoes not used\n"
                 "  BDT MM + veto cut   BDT MM only and no two veto peaks within 0.5 us at the trigger, "
                 "none over\n                      1400 ADC (vetoCoincidentTrigger == 0 && "
                 "vetoLargeTrigger == 0)\n"
                 "  Log odds            log odds of the Micromegas (LogOdds.yaml: the PDFs of the "
-                "calibration, no\n                      training with the background), the whole background, "
+                "calibration, no\n                      training with the background), all the events, "
                 "the vetoes not used\n"
                 "  Log odds + veto cut log odds and the veto cut\n");
 
-    // The BDTs: ROC integral of each training, and their observables sorted by importance
-    std::printf("\nROC integral (test sample) of the BDTs trained by each campaign\n");
-    std::printf("%-15s %15s %15s\n", "Campaign", "BDT MM+vetoes", "BDT MM only");
-    for (const auto& c : campaigns) {
-        std::printf("%-15s %15.4f %15.4f\n", c.Label().c_str(), c.roc[0], c.roc[1]);
-    }
-
-    // The matrices of the BDTs (DataChain.sh CROSS_BDT=1): the background of each campaign (a row) left by
-    // the BDT trained by each campaign (a column), in the region of interest; its own BDT (*) trained with
-    // that background
-    bool cross = false;
-    for (const auto& c : campaigns) cross = cross || c.byTraining[0].size() > 1 || c.byTraining[1].size() > 1;
-    for (size_t s = 0; s < kSelections.size() && cross; s++) {
-        const auto [b, v, name] = kSelections[s];
-        if (b >= kNBDTs) continue;
-        for (size_t r = 0; r < kRadii.size(); r++) {
-            std::printf("\nMatrix of the %s: counts in r < %.0f cm, %.0f-%.0f keV of the background of each "
-                        "campaign (rows)\nleft by the BDT trained by each campaign (columns); * its own BDT, "
-                        "trained with that background\n(biased); Others: the mean of the other BDTs, the "
-                        "result\n",
-                        name, kRadii[r] / 10, kWindows[0].first, kWindows[0].second);
-            std::printf("%-15s", "Background");
-            for (const auto& t : trained) {
-                for (const auto& c : campaigns) {
-                    if (c.name == t) std::printf(" %14s", c.Label().c_str());
-                }
-            }
-            std::printf(" %8s\n", "Others");
-            for (const auto& c : campaigns) {
-                if (c.byTraining[b].empty()) continue;
-                std::printf("%-15s", c.Label().c_str());
-                double others = 0;
-                int nOthers = 0;
-                for (const auto& t : trained) {
-                    const auto cell = c.byTraining[b].find(t);
-                    if (cell == c.byTraining[b].end()) {
-                        std::printf(" %14s", "-");
-                        continue;
-                    }
-                    const double counts = cell->second[r][v];
-                    std::printf(" %14s", Form("%.0f%s", counts, t == c.name ? "*" : ""));
-                    if (t != c.name) {
-                        others += counts;
-                        nOthers++;
-                    }
-                }
-                std::printf(" %8s\n", nOthers > 0 ? Form("%.1f", others / nOthers) : "-");
-            }
-        }
-    }
+    // The BDTs: ROC integral, and their observables sorted by importance
     const std::array<const char*, 2> bdtNames = {"BDT MM+vetoes", "BDT MM only"};
+    std::printf("\nROC integral (test sample of the training): BDT MM+vetoes %.4f, BDT MM only %.4f\n",
+                roc[0], roc[1]);
     for (size_t b = 0; b < kNBDTs; b++) {
         auto& ranking = rankings[b];
         if (ranking.observables.empty()) continue;
-        std::printf("\nObservables of the %s, sorted by their importance in the BDT (sum 1) and their "
-                    "separation between\nsignal and background (0: the same distributions, 1: disjoint); "
-                    "the mean, minimum and maximum\nover the campaigns\n",
+        std::printf("\nObservables of the %s, sorted by their importance in the BDT (sum 1), and their "
+                    "separation\nbetween signal and background (0: the same distributions, 1: disjoint)\n",
                     bdtNames[b]);
-        std::printf("%-36s %10s %15s %10s %15s\n", "Observable", "Importance", "(min-max)", "Separation",
-                    "(min-max)");
+        std::printf("%-36s %10s %10s\n", "Observable", "Importance", "Separation");
         for (const auto& name : ranking.Sorted()) {
-            const auto& importance = ranking.importance[name];
-            const auto& separation = ranking.separation[name];
-            auto range = [](const std::vector<double>& values) -> std::string {
-                if (values.empty()) return "-";
-                const auto [low, high] = std::minmax_element(values.begin(), values.end());
-                return Form("(%.3f-%.3f)", *low, *high);
-            };
-            std::printf("%-36s %10.3f %15s %10.3f %15s\n", name.c_str(), Ranking::Mean(importance),
-                        range(importance).c_str(), Ranking::Mean(separation), range(separation).c_str());
+            std::printf("%-36s %10.3f %10.3f\n", name.c_str(), Ranking::Mean(ranking.importance[name]),
+                        Ranking::Mean(ranking.separation[name]));
         }
     }
 
     // Efficiency of each selection on the calibration at its two peaks
     std::printf("\nEfficiency (%%) of the selections on the calibration (r < 1 cm): at the 55Fe peak (6 keV, "
                 "4-8 keV,\nwhere the cut of the BDT is set at 80 %%) and at the argon escape peak (3 keV, "
-                "2.5-3.5 keV); the\nbackground under the peaks (classified by the same BDT, scaled by time) "
-                "subtracted; the mean of the\nBDTs trained by the other campaigns; binomial errors\n");
+                "2.5-3.5 keV); the\nbackground under the peaks (classified by the same method, scaled by "
+                "time) subtracted; a BDT on the\neven events; binomial errors. All: each calibration once\n");
     std::printf("%-15s", "");
     for (const auto& s : kSelections) std::printf(" %-25s", s.name);
-    std::printf("\n%-15s", "Campaign");
+    std::printf("\n%-15s", "Pair");
     for (size_t i = 0; i < kSelections.size(); i++) {
         std::printf(" %12s %12s", kEfficiencyNames[0], kEfficiencyNames[1]);
     }
     std::printf("\n");
     Efficiency allEfficiencies[kNSelections][2];  // [selection][window]
-    for (const auto& c : campaigns) {
+    for (const auto& c : pairs) {
         std::printf("%-15s", c.Label().c_str());
         for (size_t s = 0; s < kSelections.size(); s++) {
             for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
                 const auto& e = c.efficiency[kSelections[s].bdt][kSelections[s].vetoCut][w];
                 std::printf(" %12s", EfficiencyCell(e).c_str());
+                if (!c.firstOfCalibration) continue;
                 allEfficiencies[s][w].total += e.total;
                 allEfficiencies[s][w].passed += e.passed;
             }
@@ -884,24 +743,23 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     // Background: a table per fiducial region and energy window, a column per selection (counts and rate)
     std::printf("\nBackground: each cell the counts and the rate (c/keV/cm2/s) +- its statistical error "
                 "(sqrt of the\ncounts); without counts, < the 68 %% upper limit; - the selection is missing "
-                "(no Dataset_Background\n<B>[-By<N>]_Combined_<method>_Selected.root); a BDT, the mean of "
-                "those trained by the other\ncampaigns (DataChain.sh CROSS_BDT=1); * its own BDTs, trained "
-                "with that background\n(optimistic)\n");
+                "(no Dataset_Background\n<B>[-Even]_Combined_<method>_Selected.root); a BDT, the even events "
+                "over half of the time\n(Bkg h: the time of the runs)\n");
     for (size_t r = 0; r < kRadii.size(); r++) {
         for (size_t w = 0; w < kWindows.size(); w++) {
             const double area = AreaCm2(kRadii[r]);
             const double width = kWindows[w].second - kWindows[w].first;
             std::printf("\nBackground in r < %.0f cm (%.2f cm2), %.0f-%.0f keV\n", kRadii[r] / 10, area,
                         kWindows[w].first, kWindows[w].second);
-            std::printf("%-15s %7s", "Campaign", "Bkg h");
+            std::printf("%-15s %7s", "Pair", "Bkg h");
             for (const auto& s : kSelections) std::printf(" %26s", s.name);
             std::printf("\n");
             double totals[kNSelections] = {}, seconds[kNSelections] = {}, hours = 0;
-            for (const auto& c : campaigns) {
-                std::printf("%-15s %7.1f", (c.Label() + (c.ownBDT ? "*" : "")).c_str(), c.backgroundHours);
+            for (const auto& c : pairs) {
+                std::printf("%-15s %7.1f", c.Label().c_str(), c.backgroundHours);
                 if (c.backgroundHours <= 0) {
                     std::printf("  no background (Dataset_Background%s_Combined_Calibrated.root)\n",
-                                c.background.empty() ? "<runs>" : c.background.c_str());
+                                c.background.empty() ? "<run>" : c.background.c_str());
                     continue;
                 }
                 hours += c.backgroundHours;
@@ -911,14 +769,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
                         std::printf(" %26s", "-");
                         continue;
                     }
-                    seconds[s] += c.backgroundHours * 3600;
+                    seconds[s] += c.seconds[b];
                     const auto& k = c.counts[b][v][r][w];
                     std::printf(" %26s", Cell(k).c_str());
                     totals[s] += k.counts;
                 }
                 std::printf("\n");
             }
-            // All the campaigns with each selection
+            // All the pairs with each selection
             std::printf("%-15s %7.1f", "All", hours);
             for (size_t s = 0; s < kSelections.size(); s++) {
                 const auto t = MakeCounts(totals[s], seconds[s], area, width);
@@ -929,7 +787,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     }
 
     // Plots
-    TCanvas canvas("summary", "IAXO-D1 campaigns", 1200, 800);
+    TCanvas canvas("summary", "IAXO-D1 pairs", 1200, 800);
     canvas.Print((outputFileName + "[").c_str());
     std::vector<std::unique_ptr<TObject>> keep;  // objects drawn on the current page
 
@@ -937,15 +795,16 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     canvas.Clear();
     auto calibrationLegend = std::make_unique<TLegend>(0.12, 0.55, 0.42, 0.88);
     bool first = true;
-    for (size_t c = 0; c < campaigns.size(); c++) {
-        auto h = campaigns[c].calibrationSpectrum.get();
+    for (size_t c = 0; c < pairs.size(); c++) {
+        if (!pairs[c].firstOfCalibration) continue;
+        auto h = pairs[c].calibrationSpectrum.get();
         h->SetTitle("Calibrations (r < 1 cm);Energy (keV);Fraction of the events");
         h->SetLineColor(kColors[c % kColors.size()]);
         h->Draw(first ? "hist" : "hist same");
         first = false;
         calibrationLegend->AddEntry(h,
-                                    Form("%s: %.2f keV, FWHM %.1f %%", campaigns[c].Label().c_str(),
-                                         campaigns[c].peakEnergy, campaigns[c].fwhm),
+                                    Form("%s: %.2f keV, FWHM %.1f %%", pairs[c].name.c_str(),
+                                         pairs[c].peakEnergy, pairs[c].fwhm),
                                     "l");
     }
     calibrationLegend->SetTextSize(0.03);
@@ -958,7 +817,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     for (int panel = 0; panel < 2; panel++) {
         canvas.cd(panel + 1);
         auto all = std::make_unique<TGraph>();
-        for (size_t c = 0; c < campaigns.size(); c++) {
+        for (size_t c = 0; c < pairs.size(); c++) {
+            if (!pairs[c].firstOfCalibration) continue;
             const TGraph* g = panel == 0 ? static_cast<TGraph*>(gains[c].get()) : resolutions[c].get();
             for (int i = 0; i < g->GetN(); i++) all->SetPoint(all->GetN(), g->GetPointX(i), g->GetPointY(i));
         }
@@ -976,14 +836,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             all->SetMaximum(1.3 * TMath::MaxElement(all->GetN(), all->GetY()));
         }
         auto legend = std::make_unique<TLegend>(0.12, 0.7, 0.3, 0.88);
-        for (size_t c = 0; c < campaigns.size(); c++) {
+        for (size_t c = 0; c < pairs.size(); c++) {
             TGraph* g = panel == 0 ? static_cast<TGraph*>(gains[c].get()) : resolutions[c].get();
-            if (g->GetN() == 0) continue;
+            if (g->GetN() == 0 || !pairs[c].firstOfCalibration) continue;
             g->SetMarkerStyle(20);
             g->SetMarkerColor(kColors[c % kColors.size()]);
             g->SetLineColor(kColors[c % kColors.size()]);
             g->Draw("P same");
-            legend->AddEntry(g, campaigns[c].Label().c_str(), "p");
+            legend->AddEntry(g, pairs[c].name.c_str(), "p");
         }
         legend->SetTextSize(0.05);
         legend->Draw();
@@ -993,44 +853,60 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     canvas.Print(outputFileName.c_str());
     keep.clear();
 
-    // 3. The calibrations (r < 1 cm, all the campaigns) before and after each selection, and the efficiency
-    // against the energy (the background under the peaks not subtracted here)
+    // 3. The calibrations (r < 1 cm, each calibration once) before and after each selection, and the
+    // efficiency against the energy (the background under the peaks not subtracted here). The events of each
+    // method (a BDT: the even ones) are its reference; drawn, those left by a BDT scaled to all the events
     {
-        auto all = std::make_unique<TH1D>("calAll", "", kCalibrationBins, 0, kCalibrationMax);
-        all->SetDirectory(nullptr);
-        std::vector<std::unique_ptr<TH1D>> passed;
+        std::vector<std::unique_ptr<TH1D>> allBy, passed;  // [method], [selection]
+        for (size_t b = 0; b < kMethods.size(); b++) {
+            allBy.push_back(
+                std::make_unique<TH1D>(Form("calAll%zu", b), "", kCalibrationBins, 0, kCalibrationMax));
+            allBy.back()->SetDirectory(nullptr);
+        }
         for (size_t s = 0; s < kSelections.size(); s++) {
             passed.push_back(
                 std::make_unique<TH1D>(Form("calPassed%zu", s), "", kCalibrationBins, 0, kCalibrationMax));
             passed.back()->SetDirectory(nullptr);
         }
-        for (const auto& c : campaigns) {
-            if (c.calibrationAll) all->Add(c.calibrationAll.get());
+        for (const auto& c : pairs) {
+            if (!c.firstOfCalibration) continue;
+            for (size_t b = 0; b < kMethods.size(); b++) {
+                if (c.calibrationAll[b]) allBy[b]->Add(c.calibrationAll[b].get());
+            }
             for (size_t s = 0; s < kSelections.size(); s++) {
                 const auto& h = c.calibrationPassed[kSelections[s].bdt][kSelections[s].vetoCut];
                 if (h) passed[s]->Add(h.get());
             }
         }
+        // All the events: those of the log odds, or of the first method with events
+        size_t reference = kMethods.size() - 1;
+        for (size_t b = 0; b < kMethods.size() && allBy[reference]->GetEntries() == 0; b++) reference = b;
+        TH1D* all = allBy[reference].get();
+        std::vector<std::unique_ptr<TH1D>> shownPassed;  // [selection], scaled to all the events
+        for (size_t s = 0; s < kSelections.size(); s++) {
+            shownPassed.push_back(Detach(*passed[s], Form("calPassedShown%zu", s)));
+            const double events = allBy[kSelections[s].bdt]->Integral();
+            if (events > 0) shownPassed.back()->Scale(all->Integral() / events);
+        }
         canvas.Clear();
         canvas.Divide(1, 2);
         canvas.cd(1);
-        all->SetTitle("Calibrations (r < 1 cm, all the campaigns) before and after the selections;Energy "
-                      "(keV);Events");
+        all->SetTitle("Calibrations (r < 1 cm) before and after the selections;Energy (keV);Events");
         all->SetLineColor(kBlack);
         all->SetLineWidth(2);
         all->Draw("hist");
         auto legend = std::make_unique<TLegend>(0.12, 0.5, 0.5, 0.88);
-        legend->AddEntry(all.get(), "All", "l");
+        legend->AddEntry(all, "All", "l");
         // The selections whose datasets are missing are left out
         std::vector<size_t> shown;
         for (size_t s = 0; s < kSelections.size(); s++) {
             if (!std::isnan(allEfficiencies[s][0].Value())) shown.push_back(s);
         }
         for (size_t s : shown) {
-            passed[s]->SetLineColor(kSelectionColors[s]);
-            passed[s]->SetLineWidth(2);
-            passed[s]->Draw("hist same");
-            legend->AddEntry(passed[s].get(),
+            shownPassed[s]->SetLineColor(kSelectionColors[s]);
+            shownPassed[s]->SetLineWidth(2);
+            shownPassed[s]->Draw("hist same");
+            legend->AddEntry(shownPassed[s].get(),
                              Form("%s: %s %s %%, %s %s %%", kSelections[s].name, kEfficiencyNames[0],
                                   EfficiencyCell(allEfficiencies[s][0]).c_str(), kEfficiencyNames[1],
                                   EfficiencyCell(allEfficiencies[s][1]).c_str()),
@@ -1046,7 +922,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             // The bins without events are skipped (a warning each time, not written)
             const int level = gErrorIgnoreLevel;
             gErrorIgnoreLevel = kError;
-            ratio->Divide(passed[s].get(), all.get(), "cl=0.683 b(1,1) mode");
+            ratio->Divide(passed[s].get(), allBy[kSelections[s].bdt].get(), "cl=0.683 b(1,1) mode");
             gErrorIgnoreLevel = level;
             ratio->SetTitle("Efficiency of the selections on the calibrations;Energy (keV);Efficiency");
             ratio->SetMarkerStyle(20);
@@ -1078,14 +954,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             gPad->SetLogy();
             auto legend = std::make_unique<TLegend>(0.65, 0.6, 0.88, 0.88);
             double maximum = 0, seconds = 0;
-            for (const auto& c : campaigns) {
+            for (const auto& c : pairs) {
                 if (c.spectra[b][v][r]) maximum = std::max(maximum, c.spectra[b][v][r]->GetMaximum());
             }
             auto sum = std::make_unique<TH1D>(Form("sum_%zu_%zu", s, r), "", nBins, 0, 14);
             sum->SetDirectory(nullptr);
             first = true;
-            for (size_t c = 0; c < campaigns.size(); c++) {
-                auto h = campaigns[c].spectra[b][v][r].get();
+            for (size_t c = 0; c < pairs.size(); c++) {
+                auto h = pairs[c].spectra[b][v][r].get();
                 if (!h) continue;
                 h->SetTitle(Form("%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)", name, kRadii[r] / 10));
                 h->SetLineColor(kColors[c % kColors.size()]);
@@ -1093,9 +969,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
                 h->SetMinimum(1e-7);
                 h->Draw(first ? "hist" : "hist same");
                 first = false;
-                legend->AddEntry(h, campaigns[c].Label().c_str(), "l");
-                sum->Add(h, campaigns[c].backgroundHours * 3600);
-                seconds += campaigns[c].backgroundHours * 3600;
+                legend->AddEntry(h, pairs[c].Label().c_str(), "l");
+                sum->Add(h, pairs[c].seconds[b]);
+                seconds += pairs[c].seconds[b];
             }
             if (seconds > 0) {
                 sum->Scale(1 / seconds);
@@ -1113,7 +989,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     canvas.Print(outputFileName.c_str());
     keep.clear();
 
-    // 5. Rate of each campaign: a panel per energy window; per fiducial region, the selections of
+    // 5. Rate of each pair: a panel per energy window; per fiducial region, the selections of
     // kRateSelections
     canvas.Clear();
     canvas.Divide(2, 1);
@@ -1129,11 +1005,11 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             for (size_t s : kRateSelections) {
                 const auto [b, v, name] = kSelections[s];
                 auto graph = std::make_unique<TGraphAsymmErrors>();
-                for (size_t c = 0; c < campaigns.size(); c++) {
-                    if (!campaigns[c].selected[b]) continue;
-                    const Counts& k = campaigns[c].counts[b][v][r][w];
+                for (size_t c = 0; c < pairs.size(); c++) {
+                    if (!pairs[c].selected[b]) continue;
+                    const Counts& k = pairs[c].counts[b][v][r][w];
                     if (k.high <= 0) continue;
-                    // A campaign without counts at a tenth of its upper limit
+                    // A pair without counts at a tenth of its upper limit
                     const double rate = k.counts > 0 ? k.rate : k.high / 10;
                     const int n = graph->GetN();
                     graph->SetPoint(n, c + 0.12 * (index - 1.5), rate);
@@ -1150,12 +1026,12 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
             }
         }
         auto frame = std::make_unique<TH1D>(Form("frame%zu", w),
-                                            Form("Background in %.0f-%.0f keV;Campaign;Rate (c/keV/cm^{2}/s)",
+                                            Form("Background in %.0f-%.0f keV;Pair;Rate (c/keV/cm^{2}/s)",
                                                  kWindows[w].first, kWindows[w].second),
-                                            campaigns.size(), -0.5, campaigns.size() - 0.5);
+                                            pairs.size(), -0.5, pairs.size() - 0.5);
         frame->SetDirectory(nullptr);
-        for (size_t c = 0; c < campaigns.size(); c++) {
-            frame->GetXaxis()->SetBinLabel(c + 1, campaigns[c].Label().c_str());
+        for (size_t c = 0; c < pairs.size(); c++) {
+            frame->GetXaxis()->SetBinLabel(c + 1, pairs[c].Label().c_str());
         }
         frame->SetMinimum(minimum < 1e9 ? minimum : 1e-8);
         frame->SetMaximum(maximum > 0 ? 3 * maximum : 1e-3);
@@ -1169,9 +1045,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     canvas.Print(outputFileName.c_str());
     keep.clear();
 
-    // 6. Hitmaps of all the runs (all the campaigns summed), with the fiducial rings: the calibrations and
+    // 6. Hitmaps of all the runs (all the pairs summed), with the fiducial rings: the calibrations and
     // the background before the BDTs in the region of interest (a page each), and the events left by each
-    // selection in the region of interest (a colour per campaign)
+    // selection in the region of interest (a colour per pair)
     gStyle->SetPalette(kBird);
     const std::string roiName = Form("%.0f-%.0f keV", kWindows[0].first, kWindows[0].second);
     for (int panel = 0; panel < 2; panel++) {
@@ -1180,12 +1056,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
         auto h = std::make_unique<TH2D>(Form("hitmap%d", panel), "", kHitmapBins, -kReadoutHalfSize,
                                         kReadoutHalfSize, kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize);
         h->SetDirectory(nullptr);
-        for (const auto& c : campaigns) {
+        for (const auto& c : pairs) {
+            if (panel == 0 && !c.firstOfCalibration) continue;
             const TH2D* source = panel == 0 ? c.calibrationHitmap.get() : c.backgroundHitmap.get();
             if (source) h->Add(source);
         }
         h->SetTitle(panel == 0 ? "Calibrations, all the runs;X (mm);Y (mm);Events"
-                               : Form("Background before the BDTs, %s, all the runs;X (mm);Y (mm);Events",
+                               : Form("Background before the selections, %s, all the runs;X (mm);Y "
+                                      "(mm);Events",
                                       roiName.c_str()));
         h->GetZaxis()->SetTitleOffset(1.2);
         h->Draw("colz");
@@ -1210,16 +1088,16 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
         auto legend = std::make_unique<TLegend>(0.17, 0.04, 0.83, 0.27);
         legend->SetNColumns(2);
         size_t events = 0;
-        for (size_t c = 0; c < campaigns.size(); c++) {
-            const auto& x = campaigns[c].selectedX[b][v];
-            const auto& y = campaigns[c].selectedY[b][v];
+        for (size_t c = 0; c < pairs.size(); c++) {
+            const auto& x = pairs[c].selectedX[b][v];
+            const auto& y = pairs[c].selectedY[b][v];
             if (x.empty()) continue;
             auto points = std::make_unique<TGraph>(x.size(), x.data(), y.data());
             points->SetMarkerStyle(20);
             points->SetMarkerSize(0.6);
             points->SetMarkerColor(kColors[c % kColors.size()]);
             points->Draw("P same");
-            legend->AddEntry(points.get(), Form("%s: %zu", campaigns[c].Label().c_str(), x.size()), "p");
+            legend->AddEntry(points.get(), Form("%s: %zu", pairs[c].Label().c_str(), x.size()), "p");
             events += x.size();
             keep.push_back(std::move(points));
         }
@@ -1232,8 +1110,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
     canvas.Print(outputFileName.c_str());
     keep.clear();
 
-    // 7. The observables of each BDT: their mean importance and separation (over the campaigns and the
-    // trainings), the most important on top
+    // 7. The observables of each BDT: their importance and separation, the most important on top
     canvas.Clear();
     canvas.Divide(2, 1);
     for (size_t b = 0; b < kNBDTs; b++) {

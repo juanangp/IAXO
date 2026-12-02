@@ -1,173 +1,97 @@
 #!/bin/bash
 # Analysis of the data of IAXO-D1 with vetoes (FEMDAQ files Run<run>_<tag>_<description>_<type>_<subrun>.root,
 # FEM 0 the strips, FEM 1 the vetoes, type Calibration or Background), with the configurations of this
-# repository (docs/Datasets.md), by campaigns: each background run is analysed with the last calibration run
-# before it among the runs given, and with the BDTs trained by the other campaigns:
-#   1. each file: RawToTracks.yaml (Micromegas, R<run>_<subrun>_ANA_...) and VetoAnalysis.yaml (vetoes,
-#      R<run>_<subrun>_VETO_...), in the folder of its run (<output dir>/<run>), several files at a time; a
-#      file already processed is skipped (a marker <output>.done is written when its restManager ends
-#      without error), so the script can be launched again after a stop;
-#   2. datasets (in <output dir>/datasets), for each campaign <N> (its calibration run):
-#      - the calibration: Dataset_Calibration<N>_MM.root (Micromegas, datasets/DataSet.yaml),
-#        _Veto.root (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes) and
-#        _Combined_Calibrated.root (datasets/Calibration.yaml,
-#        with the calibration of the campaign);
-#      - the background of the campaign, all its files (links in <output dir>/campaigns/<N>), the same,
-#        named after its runs <B> (joined by +, e.g. 339+342): Dataset_Background<B>_MM.root ...
-#        _Combined_Calibrated.root;
-#      - two BDTs (datasets/TMVA.yaml): BDT, of the Micromegas and the vetoes, and BDTMM, of the Micromegas
-#        alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the simulations), trained
-#        with the calibration of the campaign as signal and its whole background
-#        (Dataset_Calibration<N>-By<N>_Combined_BDT.root...);
-#      - the log odds of the Micromegas (datasets/LogOdds.yaml: the PDFs of the calibration, no training
-#        with the background) of the calibration and of the whole background, selected at 80 % of the
-#        calibration (datasets/LogOddsSelection.yaml: Dataset_Background<B>_Combined_LogOddsSelected.root);
-#      - the spectra of the background of the campaign (datasets/BackgroundPlots.yaml): before the
-#        selections and after the log odds (BackgroundPlots_Background<B>_Combined_*.pdf);
-#      then the background of each campaign classified by its BDTs (Dataset_Background<B>-By<N>_..., N the
-#      campaign) and selected at 80 % of its calibration (datasets/Selection.yaml:
-#      Dataset_Background<B>-By<N>_Combined_BDT_Selected.root...); its BDTs were trained with it, so the
-#      selection is optimistic. With CROSS_BDT=1, each campaign M is also classified by the BDTs trained by
-#      every other campaign N, its calibration (Dataset_Calibration<M>-By<N>_Combined_BDT.root...) and its
-#      background, selected at 80 % of its calibration classified by the same BDT: the result of a campaign
-#      is then the mean of the BDTs of the other campaigns (no background event classified by a BDT trained
-#      with it); then the summary of the campaigns (datasets/DataChainSummary.C: runs of each
-#      campaign, calibrations, gain in time, efficiencies, background rates, matrices of the BDTs; table in
-#      logs/summary.log, DataChainSummary.pdf).
+# repository (docs/Datasets.md), in two steps:
+#   1. every file of every run of the data dir (Calibration and Background, all of them, whether they are
+#      used in the selection or not): RawToTracks.yaml (Micromegas, R<run>_<subrun>_ANA_...) and
+#      VetoAnalysis.yaml (vetoes, R<run>_<subrun>_VETO_...), in the folder of its run (<output dir>/<run>),
+#      several files at a time; a file already processed is skipped (a marker <output>.done is written when
+#      its restManager ends without error), so the script can be launched again after a stop, e.g. when new
+#      runs are taken;
+#   2. the datasets of the runs of the file of pairs (pairs.txt: each background with the calibration that is
+#      its reference, the excluded subruns), in <output dir>/datasets, a run once even if it is on several
+#      lines:
+#      - each run, with the files not excluded (links in <output dir>/datasets/files/<sample>): the datasets
+#        Dataset_<sample>_MM.root (Micromegas, datasets/DataSet.yaml), _Veto.root
+#        (datasets/VetoDataSet.yaml), _Combined.root (datasets/Combine.yaml: the vetoes) and
+#        _Combined_Calibrated.root (datasets/Calibration.yaml, with its calibration; a calibration with
+#        itself), <sample> Calibration<run> or Background<run>;
+#      - the log odds of the Micromegas (datasets/LogOdds.yaml, the PDFs of the calibration: no training
+#        with the background) of each run, a background selected at 80 % of its calibration
+#        (datasets/LogOddsSelection.yaml: Dataset_Background<run>_Combined_LogOddsSelected.root);
+#      - the spectra of each background (datasets/BackgroundPlots.yaml) before the selections and after the
+#        log odds (BackgroundPlots_Background<run>_Combined_*.pdf);
+#      - the background of all the runs of the file after the log odds, without and with the veto cut
+#        (datasets/All/BackgroundPlots_All.pdf: counts and rates in r < 1, 2 cm and 1-7, 1-10 keV, spectra).
+# The BDT, trained with all the runs of the file, and the summary are HighLevel.sh, after this one.
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
-#   IAXO/analysis/DataChain.sh <data dir> <output dir> <runs> [jobs]
-#   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 "333-334 339@340 342 344 346" 16 \
+#   IAXO/analysis/DataChain.sh <data dir> <output dir> <file of pairs> [jobs]
+#   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 IAXO/analysis/pairs.txt 16 \
 #       2>&1 | tee chain.log
-# runs: the runs to analyse, separated by spaces, each a run or a range first-last (both included), e.g.
-#   "333-334 336 338-342 344 346"; a run without files in the data dir is warned and skipped. A run left out
-#   of the list is not analysed nor used as calibration: e.g. without the calibrations 335 (its gain changed
-#   during the run), 337 (a single file), 343 (no background before 344) and 345 (another mesh voltage),
-#   the backgrounds 334 to 339 go with the calibration 333, 341 and 342 with 340, and 346 with 344. A
-#   background without a calibration before it in the list is skipped (warned).
-#   A background written <background>@<calibration> (e.g. 339@340) goes with that calibration instead,
-#   also a later one (a background without a calibration before it); both runs are analysed, e.g.
-#   "333-334 339@340 342 344 346": 334 with 333, 339 and 342 with 340, 346 with 344.
 # jobs: restManager processes at a time in step 1 (8 by default; each needs ~1-2 GB of memory). The outputs
 # are about as large as the inputs (~1 GB per file of 1.1 GB: ANA ~0.8 GB, VETO ~0.2 GB).
 # Environment variables (optional):
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
 #   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines, e.g. "--set sampling=20ns";
-#   CROSS_BDT=1: each campaign also classified by the BDTs of the other campaigns (N x N classifications of
-#     the calibrations and the backgrounds: much longer), the matrices of the summary;
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
 # The readout of the vetoes (IAXO_D1_Vetoes
 # of rest-common-readouts) is that of the run 346: check the DAQ channels of the vetoes of earlier runs
 # (DaqID warnings of VetoAnalysis.yaml). Needs bash 4.3 or later (wait -n).
 
-usage="Usage: DataChain.sh <data dir> <output dir> <runs, e.g. \"333-334 339@340 342 344 346\"> [jobs]"
+usage="Usage: DataChain.sh <data dir> <output dir> <file of pairs, e.g. IAXO/analysis/pairs.txt> [jobs]"
 dataDir=${1:?$usage}
 outputDir=${2:?$usage}
-runList=${3:?$usage}
+pairsFile=${3:?$usage}
 jobs=${4:-8}
 step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
-crossBDT=${CROSS_BDT:-0}
 
-config=$(realpath "${BASH_SOURCE[0]%/*}")
+config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 dataDir=$(realpath -m "$dataDir")
 outputDir=$(realpath -m "$outputDir")
+pairsFile=$(realpath -m "$pairsFile")
 logs=$outputDir/logs
+source "$config/ReadPairs.sh"
 
-# The files of a run: Run<run>_<tag>_<description>_<type>_<subrun>.root
-filePattern="_*_[0-9][0-9][0-9].root"
-
-# The runs given: each a number, a range first-last or a background with its calibration
-# background@calibration (checked before anything is created), sorted
-runs=""
-declare -A pairedCalibration
-for item in $runList; do
-    if [[ $item =~ ^([0-9]+)@([0-9]+)$ ]]; then
-        background=$((10#${BASH_REMATCH[1]}))
-        pairedCalibration[$background]=$((10#${BASH_REMATCH[2]}))
-        runs+="$background ${pairedCalibration[$background]} "
-    elif [[ $item =~ ^([0-9]+)-([0-9]+)$ ]]; then
-        for ((run = 10#${BASH_REMATCH[1]}; run <= 10#${BASH_REMATCH[2]}; run++)); do runs+="$run "; done
-    elif [[ $item =~ ^[0-9]+$ ]]; then
-        runs+="$((10#$item)) "
-    else
-        echo "Wrong run '$item': a number, a range first-last or background@calibration"
-        exit 1
-    fi
-done
-runs=$(printf '%s\n' $runs | sort -n -u | tr '\n' ' ')
-
-# Only the runs with files in the data dir, with their type (Calibration or Background) from the name of
-# their first file
+# The runs of the data dir with their type (Calibration or Background) from the name of their first file:
+# Run<run>_<tag>_<description>_<type>_<subrun>.root
 declare -A runType
-withFiles=""
-for run in $runs; do
-    printf -v run5 "%05d" "$run"
-    files=("$dataDir"/Run"${run5}"$filePattern)
-    if [ ! -f "${files[0]}" ]; then
-        echo "# No files of the run $run in $dataDir: skipped"
-        continue
-    fi
-    base=${files[0]##*/}
+runs=""
+for file in "$dataDir"/Run[0-9][0-9][0-9][0-9][0-9]_*_[0-9][0-9][0-9].root; do
+    [ -f "$file" ] || continue
+    base=${file##*/}
+    run=$((10#${base:3:5}))
+    [ -n "${runType[$run]}" ] && continue
     base=${base%_*}
     type=${base##*_}
     if [ "$type" != "Calibration" ] && [ "$type" != "Background" ]; then
         echo "# The run $run is of type $type (not Calibration nor Background): skipped"
+        runType[$run]=other
         continue
     fi
     runType[$run]=$type
-    withFiles+="$run "
+    runs+="$run "
 done
-runs=$withFiles
 if [ -z "$runs" ]; then
-    echo "No files of the runs $runList in $dataDir"
+    echo "No files Run<run>_*_<subrun>.root in $dataDir"
     exit 1
 fi
+echo "# Runs of $dataDir: $runs"
 
-# The runs given as background@calibration: the background and the calibration of the right types
-for background in "${!pairedCalibration[@]}"; do
-    paired=${pairedCalibration[$background]}
-    if [ -n "${runType[$background]}" ] && [ "${runType[$background]}" != "Background" ]; then
-        echo "Wrong pair $background@$paired: the run $background is not a background"
+# The pairs (step 2), checked before anything is launched: their runs in the data dir, of the right type
+readPairs "$pairsFile" || exit 1
+for run in "${calibrations[@]}" "${backgrounds[@]}"; do
+    type=Calibration
+    [ -n "${calibrationOf[$run]}" ] && type=Background
+    if [ "${runType[$run]}" != "$type" ]; then
+        echo "$pairsFile: the run $run is not a ${type,,} run of $dataDir (${runType[$run]:-no files})"
         exit 1
     fi
-    if [ -n "${runType[$paired]}" ] && [ "${runType[$paired]}" != "Calibration" ]; then
-        echo "Wrong pair $background@$paired: the run $paired is not a calibration"
-        exit 1
-    fi
 done
-
-# The campaigns: each background with the last calibration before it in the list, or with its calibration
-# given (background@calibration)
-declare -A campaignBackgrounds
-campaigns=""
-for run in $runs; do
-    if [ "${runType[$run]}" = "Calibration" ]; then
-        campaigns+="$run "
-        campaignBackgrounds[$run]=""
-    fi
-done
-calibration=""
-for run in $runs; do
-    if [ "${runType[$run]}" = "Calibration" ]; then
-        calibration=$run
-        continue
-    fi
-    paired=${pairedCalibration[$run]:-$calibration}
-    if [ -n "${pairedCalibration[$run]}" ] && [ -z "${runType[$paired]}" ]; then
-        echo "# Background $run: its calibration $paired has no files, skipped"
-        runs=$(echo " $runs " | sed "s/ $run / /")
-    elif [ -z "$paired" ]; then
-        echo "# Background $run: no calibration before it in the runs given, skipped"
-        runs=$(echo " $runs " | sed "s/ $run / /")
-    else
-        campaignBackgrounds[$paired]+="$run "
-    fi
-done
-echo "# Runs: $runs"
-for campaign in $campaigns; do
-    backgrounds=${campaignBackgrounds[$campaign]}
-    echo "# Campaign $campaign: calibration $campaign, background ${backgrounds:-none}"
+for background in "${backgrounds[@]}"; do
+    without=${excluded[$background]:+ (without the subruns ${excluded[$background]})}
+    echo "# Background $background$without: calibration ${calibrationOf[$background]}"
 done
 
 if [ "$dryRun" = "1" ]; then
@@ -256,7 +180,7 @@ if [ "$step" = "all" ] || [ "$step" = "files" ]; then
         folder=$outputDir/$run
         doCommand mkdir -p "$folder"
         printf -v run5 "%05d" "$run"
-        for file in "$dataDir"/Run"${run5}"$filePattern; do
+        for file in "$dataDir"/Run"${run5}"_*_[0-9][0-9][0-9].root; do
             [ -f "$file" ] || continue
             if [ "$dryRun" = "1" ]; then
                 processFile "$file" "$folder"
@@ -273,16 +197,33 @@ if [ "$step" = "all" ] || [ "$step" = "files" ]; then
     wait
 fi
 
-# The datasets of a sample from the analysis outputs of a folder: of the Micromegas and of the vetoes,
-# combined, and calibrated with the calibration of the campaign
-#   makeDataSets <sample> <folder> <calibration dataset of the Micromegas>
+# The datasets of a run from its analysis outputs without the excluded subruns (links in files/<sample>): of
+# the Micromegas and of the vetoes, combined, and calibrated with its calibration
+#   makeDataSets <sample> <run> <calibration dataset of the Micromegas>
 makeDataSets() {
-    local sample=$1 folder=$2 calibrationDataSet=$3
+    local sample=$1 run=$2 calibrationDataSet=$3
+    local links=files/$sample name subrun veto
+    doCommand mkdir -p "$links"
+    # The links of a previous launch (the excluded subruns may have changed)
+    doCommand find "$links" -maxdepth 1 -type l -delete
+    for ana in "$outputDir/$run"/R*_ANA_*.root; do
+        [ -f "$ana" ] || continue
+        name=${ana##*/}
+        subrun=${name:7:3}
+        if isExcluded "$subrun" "${excluded[$run]}"; then
+            echo "# $name excluded"
+            continue
+        fi
+        veto=${ana%/*}/${name/_ANA_/_VETO_}
+        [ -f "$veto" ] || echo "# Missing $veto: its events without veto data"
+        doCommand ln -sfn "$ana" "$links/"
+        [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
+    done
     local macro="REST_GenerateDataSet(\"$config/datasets/DataSet.yaml\", \"dataSet\","
-    macro+=" \"Dataset_${sample}_MM.root\", \"$folder/R*_ANA_*.root\")"
+    macro+=" \"Dataset_${sample}_MM.root\", \"$links/R*_ANA_*.root\")"
     execute "$logs/dataset_${sample}_MM.log" 0 restRoot -l -b -q -e "$macro"
     macro="REST_GenerateDataSet(\"$config/datasets/VetoDataSet.yaml\", \"dataSet\","
-    macro+=" \"Dataset_${sample}_Veto.root\", \"$folder/R*_VETO_*.root\")"
+    macro+=" \"Dataset_${sample}_Veto.root\", \"$links/R*_VETO_*.root\")"
     execute "$logs/dataset_${sample}_Veto.log" 0 restRoot -l -b -q -e "$macro"
     execute "$logs/combine_$sample.log" 0 restManager --c "$config/datasets/Combine.yaml" \
         --i "Dataset_${sample}_MM.root" --set vetoDataSet="Dataset_${sample}_Veto.root"
@@ -290,120 +231,47 @@ makeDataSets() {
         --i "Dataset_${sample}_Combined.root" --set calibration="$calibrationDataSet"
 }
 
-# Step 2: datasets of each campaign (docs/Datasets.md), with its calibration and its BDTs
+# Step 2: the datasets of the runs of the pairs, the log odds and the background (docs/Datasets.md)
 if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     changeTo "$outputDir/datasets" || exit 1
-    # The campaigns of the summary: <calibration>/<background runs joined by +>, the calibration alone
-    # without background
-    summaryCampaigns=""
-    # The campaigns with a background, which train the BDTs, and the name of their background
-    trainedCampaigns=""
-    declare -A backgroundName
-    for campaign in $campaigns; do
-        calibration=Calibration$campaign
-        makeDataSets "$calibration" "$outputDir/$campaign" "Dataset_${calibration}_MM.root"
-
-        # The background of the campaign: its files (links in one folder), its datasets
-        backgrounds=${campaignBackgrounds[$campaign]}
-        if [ -z "$backgrounds" ]; then
-            summaryCampaigns+="$campaign "
-            continue
-        fi
-        files=()
-        for run in $backgrounds; do
-            for file in "$outputDir/$run"/R*_ANA_*.root; do
-                [ -f "$file" ] && files+=("$file")
-            done
-        done
-        if [ "${#files[@]}" -eq 0 ]; then
-            echo "# Campaign $campaign: no background files (ANA) of the runs $backgrounds: background not" \
-                "analysed"
-            summaryCampaigns+="$campaign "
-            continue
-        fi
-        links=$outputDir/campaigns/$campaign
-        doCommand mkdir -p "$links"
-        # The links of a previous launch (the files of the campaign may have changed)
-        doCommand find "$links" -maxdepth 1 -type l -delete
-        for ana in "${files[@]}"; do
-            name=${ana##*/}
-            veto=${ana%/*}/${name/_ANA_/_VETO_}
-            [ -f "$veto" ] || echo "# Missing $veto: its events without veto data in the background"
-            doCommand ln -sfn "$ana" "$links/"
-            [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
-        done
-        # The background named after its runs, e.g. Background339+342
-        backgroundRuns=$(echo $backgrounds | tr ' ' '+')
-        summaryCampaigns+="$campaign/$backgroundRuns "
-        background=Background$backgroundRuns
-        backgroundName[$campaign]=$background
-        trainedCampaigns+="$campaign "
-        makeDataSets "$background" "$links" "Dataset_${calibration}_MM.root"
-
-        # The BDTs of the campaign: BDT (Micromegas and vetoes) and BDTMM (Micromegas alone), trained with
-        # its calibration as signal and its whole background (the calibration processed,
-        # Dataset_Calibration<N>-By<N>_Combined_<BDT>.root, keeps the BDT trained)
-        for bdt in BDT BDTMM; do
-            vetoes=true
-            [ "$bdt" = "BDTMM" ] && vetoes=false
-            execute "$logs/tmva_$calibration-By${campaign}_$bdt.log" 0 restManager \
-                --c "$config/datasets/TMVA.yaml" --i "Dataset_${calibration}_Combined_Calibrated.root" \
-                --o "Dataset_${calibration}-By${campaign}_Combined_$bdt.root" --set vetoes=$vetoes \
-                --set signal="Dataset_${calibration}_Combined_Calibrated.root" \
-                --set background="Dataset_${background}_Combined_Calibrated.root"
-        done
-        # The log odds (datasets/LogOdds.yaml: the PDFs of the calibration, no training with the
-        # background): the calibration and the whole background, selected at 80 % of the calibration
-        for sample in "$calibration" "$background"; do
-            execute "$logs/logodds_$sample.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
-                --i "Dataset_${sample}_Combined_Calibrated.root" \
-                --set reference="Dataset_${calibration}_Combined_Calibrated.root"
-        done
+    # Each calibration with itself, its log odds with its own PDFs
+    for run in "${calibrations[@]}"; do
+        calibration=Calibration$run
+        makeDataSets "$calibration" "$run" "Dataset_${calibration}_MM.root"
+        execute "$logs/logodds_$calibration.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
+            --i "Dataset_${calibration}_Combined_Calibrated.root" \
+            --set reference="Dataset_${calibration}_Combined_Calibrated.root"
+    done
+    # Each background with its calibration: the log odds with the PDFs of the calibration, selected at 80 %
+    # of the calibration, and its spectra before the selections and after the log odds
+    for run in "${backgrounds[@]}"; do
+        background=Background$run
+        calibration=Calibration${calibrationOf[$run]}
+        makeDataSets "$background" "$run" "Dataset_${calibration}_MM.root"
+        execute "$logs/logodds_$background.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
+            --i "Dataset_${background}_Combined_Calibrated.root" \
+            --set reference="Dataset_${calibration}_Combined_Calibrated.root"
         execute "$logs/logoddsselection_$background.log" 0 restManager \
             --c "$config/datasets/LogOddsSelection.yaml" --i "Dataset_${background}_Combined_LogOdds.root" \
             --set reference="Dataset_${calibration}_Combined_LogOdds.root"
-        # The spectra of the background of the campaign: before the selections and after the log odds
         for stage in Combined_Calibrated Combined_LogOddsSelected; do
             execute "$logs/plots_${background}_$stage.log" 0 restManager \
                 --c "$config/datasets/BackgroundPlots.yaml" --set sample="${background}_$stage"
         done
     done
-
-    # Each campaign M classified by its BDTs and, with CROSS_BDT=1, by the BDTs trained by each other
-    # campaign N: its calibration (Dataset_Calibration<M>-By<N>_Combined_<BDT>.root; for N = M, the training
-    # itself) and its background (Dataset_Background<B>-By<N>_...), selected at 80 % of its calibration
-    # classified by the same BDT (..._<BDT>_Selected.root). Its own BDTs were trained with its background
-    # (optimistic); with CROSS_BDT=1 the result of a campaign is the mean of the BDTs of the other campaigns
-    for campaign in $trainedCampaigns; do
-        calibration=Calibration$campaign
-        background=${backgroundName[$campaign]}
-        byCampaigns=$campaign
-        [ "$crossBDT" = "1" ] && byCampaigns=$trainedCampaigns
-        for by in $byCampaigns; do
-            for bdt in BDT BDTMM; do
-                vetoes=true
-                [ "$bdt" = "BDTMM" ] && vetoes=false
-                trained=Dataset_Calibration${by}-By${by}_Combined_$bdt.root
-                if [ "$by" != "$campaign" ]; then
-                    execute "$logs/tmva_$calibration-By${by}_$bdt.log" 0 restManager \
-                        --c "$config/datasets/TMVA.yaml" \
-                        --i "Dataset_${calibration}_Combined_Calibrated.root" \
-                        --o "Dataset_${calibration}-By${by}_Combined_$bdt.root" --set vetoes=$vetoes \
-                        --set signal="$trained"
-                fi
-                execute "$logs/tmva_$background-By${by}_$bdt.log" 0 restManager \
-                    --c "$config/datasets/TMVA.yaml" --i "Dataset_${background}_Combined_Calibrated.root" \
-                    --o "Dataset_${background}-By${by}_Combined_$bdt.root" --set vetoes=$vetoes \
-                    --set signal="$trained"
-                execute "$logs/selection_$background-By${by}_$bdt.log" 0 restManager \
-                    --c "$config/datasets/Selection.yaml" \
-                    --i "Dataset_${background}-By${by}_Combined_$bdt.root" \
-                    --set reference="Dataset_${calibration}-By${by}_Combined_$bdt.root"
-            done
+    # The background of all the runs together after the log odds: their LogOddsSelected datasets linked in
+    # All and summed (BackgroundPlots.yaml with a pattern; the veto cut in its second row)
+    if [ "${#backgrounds[@]}" -gt 0 ]; then
+        doCommand mkdir -p All
+        doCommand find All -maxdepth 1 -type l -delete
+        for run in "${backgrounds[@]}"; do
+            doCommand ln -sfn "../Dataset_Background${run}_Combined_LogOddsSelected.root" All/
         done
-    done
-    # Summary of the campaigns: table and DataChainSummary.pdf (datasets/DataChainSummary.C)
-    execute "$logs/summary.log" 0 restRoot -l -b -q -e \
-        ".x $config/datasets/DataChainSummary.C+(\".\", \"${summaryCampaigns% }\")"
-    [ "$dryRun" = "1" ] || echo "Datasets, plots and DataChainSummary.pdf in $outputDir/datasets"
+        changeTo All
+        execute "$logs/plots_All.log" 0 restManager --c "$config/datasets/BackgroundPlots.yaml" \
+            --set sample="Background*_Combined_LogOddsSelected" --set name=All
+        changeTo ..
+    fi
+    [ "$dryRun" = "1" ] || echo "Datasets in $outputDir/datasets, background after the log odds in" \
+        "$outputDir/datasets/All/BackgroundPlots_All.pdf; then HighLevel.sh for the BDT and the summary"
 fi

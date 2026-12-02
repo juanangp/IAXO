@@ -1,0 +1,156 @@
+#!/bin/bash
+# High level analysis of the data of IAXO-D1, after DataChain.sh (its datasets of the runs of the file of
+# pairs, in <output dir>/datasets): the selection of events with a BDT trained with all the runs of the file,
+# and the summary (docs/Datasets.md):
+#   1. the samples of the training (datasets/Training.yaml), merged from the combined and calibrated
+#      datasets of the runs (links in datasets/training/signal and datasets/training/background): the
+#      events with an odd eventID of all the calibrations (55Fe and escape peaks, r < 1 cm) as signal,
+#      Dataset_TrainingSignal_Combined_Calibrated.root, and of all the backgrounds (1-10 keV) as background,
+#      Dataset_TrainingBackground_Combined_Calibrated.root;
+#   2. two BDTs (datasets/TMVA.yaml) trained with them: BDT, of the Micromegas and the vetoes, and BDTMM, of
+#      the Micromegas alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the
+#      simulations), kept in Dataset_TrainingSignal_Combined_BDT.root and _BDTMM.root;
+#   3. the events with an even eventID of each run (Dataset_<sample>-Even_Combined_Calibrated.root), never
+#      seen by the BDTs, classified by them (..._BDT.root, ..._BDTMM.root); each background selected at 80 %
+#      of the even events of its calibration (datasets/Selection.yaml: ..._BDT_Selected.root...);
+#   4. the background of all the runs together after each BDT (datasets/AllBDT/BackgroundPlots_All_BDT.pdf
+#      and _BDTMM.pdf, the veto cut in their second row), the rates over half of the time of the runs;
+#   5. the summary (datasets/DataChainSummary.C: calibrations, gain in time, efficiencies and background of
+#      the log odds and of the BDTs; table in logs/summary.log, datasets/DataChainSummary.pdf).
+# Usage, with the same output dir and file of pairs as DataChain.sh:
+#   IAXO/analysis/HighLevel.sh <output dir> <file of pairs> 2>&1 | tee highlevel.log
+# A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
+# Environment variables (optional): DRY_RUN=1, the commands are written, not launched.
+
+usage="Usage: HighLevel.sh <output dir> <file of pairs, e.g. IAXO/analysis/pairs.txt>"
+outputDir=${1:?$usage}
+pairsFile=${2:?$usage}
+dryRun=${DRY_RUN:-0}
+
+config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+outputDir=$(realpath -m "$outputDir")
+pairsFile=$(realpath -m "$pairsFile")
+logs=$outputDir/logs
+source "$config/ReadPairs.sh"
+readPairs "$pairsFile" || exit 1
+if [ "${#backgrounds[@]}" -eq 0 ]; then
+    echo "No background in $pairsFile: no BDT"
+    exit 1
+fi
+
+# The datasets of DataChain.sh
+for run in "${calibrations[@]}" "${backgrounds[@]}"; do
+    sample=Background$run
+    [ -z "${calibrationOf[$run]}" ] && sample=Calibration$run
+    file=$outputDir/datasets/Dataset_${sample}_Combined_Calibrated.root
+    if [ ! -f "$file" ] && [ "$dryRun" != "1" ]; then
+        echo "No $file: launch DataChain.sh with $pairsFile first"
+        exit 1
+    fi
+done
+
+# As in DataChain.sh: execute <log> <quiet> <command>..., doCommand <command>..., changeTo <folder>
+execute() {
+    local log=$1 quiet=$2
+    shift 2
+    if [ "$dryRun" = "1" ]; then
+        printf '%q ' "$@"
+        printf '2>&1 | tee %q\n' "$log"
+        return 0
+    fi
+    if [ "$quiet" = "1" ]; then
+        "$@" 2>&1 | tee "$log" >/dev/null
+    else
+        "$@" 2>&1 | tee "$log"
+    fi
+    return "${PIPESTATUS[0]}"
+}
+doCommand() {
+    if [ "$dryRun" = "1" ]; then
+        printf '%q ' "$@"
+        printf '\n'
+    else
+        "$@"
+    fi
+}
+changeTo() {
+    [ "$dryRun" = "1" ] && printf 'cd %q\n' "$1"
+    [ "$dryRun" = "1" ] || cd "$1"
+}
+
+changeTo "$outputDir/datasets" || exit 1
+# A dataset of Training.yaml: generate <section> <output> <input pattern>
+generate() {
+    local name=${2#Dataset_}
+    execute "$logs/training_${name%.root}.log" 0 restRoot -l -b -q -e \
+        "REST_GenerateDataSet(\"$config/datasets/Training.yaml\", \"$1\", \"$2\", \"$3\")"
+}
+
+# 1. The samples of the training: all the runs of the file, their odd events
+for kind in signal background; do
+    doCommand mkdir -p "training/$kind"
+    doCommand find "training/$kind" -maxdepth 1 -type l -delete
+done
+for run in "${calibrations[@]}"; do
+    doCommand ln -sfn "../../Dataset_Calibration${run}_Combined_Calibrated.root" training/signal/
+done
+for run in "${backgrounds[@]}"; do
+    doCommand ln -sfn "../../Dataset_Background${run}_Combined_Calibrated.root" training/background/
+done
+generate signal Dataset_TrainingSignal_Combined_Calibrated.root "training/signal/*.root"
+generate background Dataset_TrainingBackground_Combined_Calibrated.root "training/background/*.root"
+
+# 2. The BDTs, trained with them (the output keeps the BDT: the signal of the classifications)
+for bdt in BDT BDTMM; do
+    vetoes=true
+    [ "$bdt" = "BDTMM" ] && vetoes=false
+    execute "$logs/tmva_Training_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
+        --i Dataset_TrainingSignal_Combined_Calibrated.root --set vetoes=$vetoes \
+        --set signal=Dataset_TrainingSignal_Combined_Calibrated.root \
+        --set background=Dataset_TrainingBackground_Combined_Calibrated.root
+done
+
+# 3. The even events of each run, classified by the BDTs; each background selected at 80 % of its
+# calibration (its even events)
+for run in "${calibrations[@]}" "${backgrounds[@]}"; do
+    sample=Background$run
+    [ -z "${calibrationOf[$run]}" ] && sample=Calibration$run
+    generate even "Dataset_${sample}-Even_Combined_Calibrated.root" \
+        "Dataset_${sample}_Combined_Calibrated.root"
+    for bdt in BDT BDTMM; do
+        vetoes=true
+        [ "$bdt" = "BDTMM" ] && vetoes=false
+        execute "$logs/tmva_$sample-Even_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
+            --i "Dataset_${sample}-Even_Combined_Calibrated.root" --set vetoes=$vetoes \
+            --set signal="Dataset_TrainingSignal_Combined_$bdt.root"
+    done
+done
+for run in "${backgrounds[@]}"; do
+    for bdt in BDT BDTMM; do
+        execute "$logs/selection_Background$run-Even_$bdt.log" 0 restManager \
+            --c "$config/datasets/Selection.yaml" --i "Dataset_Background${run}-Even_Combined_$bdt.root" \
+            --set reference="Dataset_Calibration${calibrationOf[$run]}-Even_Combined_$bdt.root"
+    done
+done
+
+# 4. The background of all the runs after each BDT, over half of the time of the runs (the even events)
+doCommand mkdir -p AllBDT
+doCommand find AllBDT -maxdepth 1 -type l -delete
+for run in "${backgrounds[@]}"; do
+    for bdt in BDT BDTMM; do
+        doCommand ln -sfn "../Dataset_Background${run}-Even_Combined_${bdt}_Selected.root" AllBDT/
+    done
+done
+changeTo AllBDT
+for bdt in BDT BDTMM; do
+    execute "$logs/plots_All_$bdt.log" 0 restManager --c "$config/datasets/BackgroundPlots.yaml" \
+        --set sample="Background*-Even_Combined_${bdt}_Selected" --set name="All_$bdt" \
+        --set time="runLength/2"
+done
+changeTo ..
+
+# 5. The summary
+execute "$logs/summary.log" 0 restRoot -l -b -q -e \
+    ".x $config/datasets/DataChainSummary.C+(\".\", \"$pairsFile\")"
+[ "$dryRun" = "1" ] || echo "BDTs, AllBDT/BackgroundPlots_All_*.pdf and DataChainSummary.pdf in" \
+    "$outputDir/datasets"

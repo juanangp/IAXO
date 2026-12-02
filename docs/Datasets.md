@@ -64,8 +64,8 @@ restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=Back
 ```
 
 Here the BDT classifies the background it was trained with, so its selection is optimistic: the analysis of
-the data (`DataChain.sh`, below) trains a BDT per campaign and classifies the background of each campaign
-with the BDTs of the other campaigns.
+the data (`HighLevel.sh`, below) trains it with the events of odd eventID of all the runs and classifies
+those of even eventID, never seen by it.
 
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
@@ -90,7 +90,7 @@ special runs (e.g. a calibration illuminating the whole readout).
 
 ### The veto cut
 
-The veto cut (`cuts.yaml: vetoes`, in `BackgroundPlots.yaml` and in the summary of `DataChain.sh`) rejects
+The veto cut (`cuts.yaml: vetoes`, in `BackgroundPlots.yaml` and in the summary of `HighLevel.sh`) rejects
 an event if the vetoes have, in the window of the trigger, from -1 to 3 us after the trigger of the
 Micromegas, two peaks within 0.5 us (`vetoCoincidentTrigger`), or one over 1400 ADC from its baseline
 (the prompt signals of the muons in the vetoes are at 0.6 to 2.6 us, in the run 346 and in the
@@ -117,97 +117,96 @@ them with its maximum over 5 sigmas, then its peaks over 20 ADC, one per pulse (
 
 The vetoes see many accidental peaks, not related to the event (flat in time, from almost every veto; runs
 344 and 346: a large peak in 16 % of the windows of 4 us), so the veto cut also rejects X-rays: its signal
-efficiency is the fraction of a calibration that passes it (given by the summary of `DataChain.sh`).
+efficiency is the fraction of a calibration that passes it (given by the summary of `HighLevel.sh`).
 `analysis/VetoAccidentals.yaml` gives the fraction of the events with peaks in the window of the trigger and
 in a control window, on the output of `VetoAnalysis.yaml`. The BDT needs no correction: its efficiency (80
 %) is that of the calibration with its vetoes, accidental peaks included.
 
-### DataChain.sh
+### DataChain.sh and HighLevel.sh
 
-`analysis/DataChain.sh` analyses the data with vetoes, from any folder (rest-for-physics-toolkit set up),
-given the runs (numbers, ranges first-last or pairs background@calibration, separated by spaces) and the
-number of files analysed at a time:
+The data with vetoes are analysed in three levels, from any folder (rest-for-physics-toolkit set up):
+
+1. every run of the data dir, whether it is used in the selection or not (`DataChain.sh`);
+2. the datasets of the runs of the selection, each background with the calibration that is its reference,
+   and the log odds (`DataChain.sh`);
+3. the high level analysis, where calibrations and backgrounds are crossed: the BDT trained with all the
+   runs, and the summary (`HighLevel.sh`).
 
 ```bash
-IAXO/analysis/DataChain.sh <data dir> <output dir> "333-334 336 338-342 344 346" 16 2>&1 | tee chain.log
-DRY_RUN=1 IAXO/analysis/DataChain.sh <data dir> <output dir> "333-334 336 338-342 344 346" \
+IAXO/analysis/DataChain.sh <data dir> <output dir> IAXO/analysis/pairs.txt 16 2>&1 | tee chain.log
+IAXO/analysis/HighLevel.sh <output dir> IAXO/analysis/pairs.txt 2>&1 | tee highlevel.log
+DRY_RUN=1 IAXO/analysis/DataChain.sh <data dir> <output dir> IAXO/analysis/pairs.txt \
     2>&1 | tee dryrun.log  # the commands, not launched
 ```
 
-The type of each run (calibration or background) is that of its file names. Each background run is
-analysed with the last calibration run before it among the runs given (a campaign, named after its
-calibration run): a run left out of the list is not analysed nor used as calibration. E.g. the list above
-leaves out the calibrations 335 (its gain changed during the run: two peaks in its spectrum), 337 (a single
-file), 343 (no background between it and 344) and 345 (another mesh voltage, 320 V), and gives:
+The runs of the selection are those of the file of pairs, `analysis/pairs.txt`, a line per background:
 
-| Campaign (calibration) | Background |
-|---|---|
-| 333 | 334, 336, 338, 339 |
-| 340 | 341, 342 |
-| 344 | 346 |
+```
+# calibration  excluded  background  excluded
+340            -         339         -
+340            -         342         026-029
+```
 
-A background written `<background>@<calibration>` goes with that calibration instead, also with a later one
-(e.g. a background without a calibration before it: `"339@340 342"` analyses 339 and 342 with the
-calibration 340); both runs are analysed.
+each background with its calibration (its energy calibration, the PDFs of its log odds and the cut of its
+selections) and the subruns left out of each one (`-` for none; a list separated by commas of subruns or
+ranges first-last). A calibration can be on several lines (with the same excluded subruns) or alone without
+background; a background is on a single line, and needs a calibration. The type of each run (calibration
+or background) is checked against its file names. The scripts write the pairs before starting.
 
-The script writes the campaigns before starting, and the summary has them in its first table.
+1. `DataChain.sh`, step 1: each FEMDAQ file of every run of the data dir (`Run<run>_..._<subrun>.root`, of
+   type Calibration or Background) goes through `RawToTracks.yaml` and `VetoAnalysis.yaml`, in the folder
+   of its run (`<output dir>/<run>`), `jobs` files at a time (8 by default, 1-2 GB of memory each). A file
+   already processed (marker `<output>.done`) is skipped, so the script can be launched again after a stop
+   or when new runs are taken, without analysing a file twice.
+2. `DataChain.sh`, step 2, in `<output dir>/datasets`, each run of the pairs once, named after its run
+   (`<sample>`: `Calibration<N>` or `Background<B>`), with its files not excluded (linked in
+   `datasets/files/<sample>`):
+   - `Dataset_<sample>_MM`, `_Veto`, `_Combined` and `_Combined_Calibrated` (a calibration with itself, a
+     background with its calibration);
+   - the log odds of the Micromegas (`LogOdds.yaml`), with the PDFs of the calibration (no training with
+     the background, so each pair is analysed alone and all the events are classified), a background
+     selected at 80 % of its calibration (`LogOddsSelection.yaml`:
+     `Dataset_Background<B>_Combined_LogOddsSelected.root`);
+   - `BackgroundPlots.yaml` on each background before the selections and after the log odds
+     (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._LogOddsSelected.pdf`);
+   - the background of all the backgrounds of the pairs together after the log odds: their
+     `..._LogOddsSelected.root` linked in `datasets/All` and summed by `BackgroundPlots.yaml`
+     (`All/BackgroundPlots_All.pdf`: counts and rates in r < 1 and 2 cm, 1-7 and 1-10 keV, without and
+     with the veto cut, and the spectra).
+3. `HighLevel.sh`, with the same output dir and file of pairs, after `DataChain.sh`:
+   - the samples of the training (`Training.yaml`), merged from the calibrated datasets of all the runs of
+     the pairs: the events of odd eventID of the calibrations (55Fe and escape peaks, r < 1 cm) as signal,
+     `Dataset_TrainingSignal_Combined_Calibrated.root`, and of the backgrounds (1-10 keV) as background,
+     `Dataset_TrainingBackground_Combined_Calibrated.root`. The eventID of a run has no relation with the
+     event: odd and even are two random halves, and the BDT has the statistics of all the runs;
+   - two BDTs trained with them, of the Micromegas and the vetoes (`BDT`) and of the Micromegas alone
+     (`BDTMM`, the vetoes then only the veto cut, as for the simulations), kept in
+     `Dataset_TrainingSignal_Combined_BDT.root` and `_BDTMM.root`;
+   - the events of even eventID of each run (`Dataset_<sample>-Even_Combined_Calibrated.root`), classified
+     by the BDTs; each background selected at 80 % of the even events of its calibration
+     (`Dataset_Background<B>-Even_Combined_BDT_Selected.root`...);
+   - the background of all the backgrounds after each BDT (`AllBDT/BackgroundPlots_All_BDT.pdf` and
+     `_BDTMM.pdf`), over half of the time of the runs (`time=runLength/2`);
+   - the summary (`datasets/DataChainSummary.C`: `logs/summary.log` and `DataChainSummary.pdf`): the pairs,
+     calibration peak and resolution, gain and FWHM of each calibration file in time, the cuts, the ROC
+     integral of the BDTs and their observables sorted by their importance, with their separation between
+     signal and background, efficiency of the five selections (BDT with the vetoes, BDT of the Micromegas
+     alone, that BDT with the veto cut, and the log odds without and with the veto cut) at the 55Fe peak
+     and at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm and in 1-7 and 1-10 keV,
+     and the hitmaps of the main track. It can be made again alone, in the folder of the datasets:
 
-1. Each FEMDAQ file of the runs (`Run<run>_..._<subrun>.root`) goes through `RawToTracks.yaml` and
-   `VetoAnalysis.yaml`, in the folder of its run (`<output dir>/<run>`), `jobs` files at a time (8 by
-   default, 1-2 GB of memory each). A file already processed (marker `<output>.done`) is skipped, so the
-   script can be launched again after a stop, or with other runs, without analysing a file twice.
-2. In `<output dir>/datasets`, for each campaign `<N>` (its calibration run), each dataset named after its
-   own runs: the calibration after `<N>`, the background after its runs `<B>` (joined by `+`, e.g.
-   `339+342`):
-   - the calibration: `Dataset_Calibration<N>_MM`, `_Veto`, `_Combined` and `_Combined_Calibrated`;
-   - the whole background of the campaign the same way (its files linked in `<output dir>/campaigns/<N>`):
-     `Dataset_Background<B>_MM` ... `_Combined_Calibrated`;
-   - two BDTs, of the Micromegas and the vetoes (`BDT`) and of the Micromegas alone (`BDTMM`, the vetoes
-     then only the veto cut, as for the simulations), trained with the calibration of the campaign as
-     signal and its whole background (`Dataset_Calibration<N>-By<N>_Combined_BDT.root`...);
-   - the log odds of the Micromegas (`LogOdds.yaml`), with the PDFs of the calibration only (no training
-     with the background, so the whole background is classified), of the calibration and of the
-     background, selected at 80 % of the calibration (`LogOddsSelection.yaml`:
-     `Dataset_Background<B>_Combined_LogOddsSelected.root`): a reference independent of the background
-     for the BDTs;
-   - `BackgroundPlots.yaml` on the whole background before the selections and after the log odds
-     (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._LogOddsSelected.pdf`).
+     ```bash
+     restRoot -l -b -q -e \
+         '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "<IAXO>/analysis/pairs.txt")' \
+         2>&1 | tee ../logs/summary.log
+     ```
 
-   Then the background of each campaign is classified by its own BDTs and selected at 80 % of its
-   calibration (`Dataset_Background<B>-By<N>_Combined_BDT_Selected.root`...). Those BDTs were trained with
-   that background, so the selection is optimistic: the BDT learns the few signal-like events it then
-   counts.
-
-   With `CROSS_BDT=1`, each campaign M is also classified by the BDTs trained by every other campaign N:
-   its calibration (`Dataset_Calibration<M>-By<N>_Combined_BDT.root`...) and its background
-   (`Dataset_Background<B>-By<N>_...`), selected at 80 % of its own calibration classified by the same BDT.
-   The result of a campaign is then the mean of the BDTs of the other campaigns (no background event is
-   classified by a BDT trained with it, and each BDT is trained with a whole background), its own BDTs only
-   in the matrices of the summary, to compare; the matrices also show how much the result depends on the
-   campaign of the training (gain, noise, vetoes). It takes N x N classifications of the calibrations and
-   the backgrounds (much longer).
-
-   Then the summary of the campaigns (`datasets/DataChainSummary.C`: `logs/summary.log` and
-   `DataChainSummary.pdf`): the runs of each campaign, calibration peak and resolution, gain and FWHM of
-   each calibration file in time, the cuts and the ROC integral of the BDTs, their observables sorted by
-   their importance in the BDT, with their separation between signal and background (the mean over the
-   campaigns: which observables are the best ones), efficiency of the five selections (BDT with the
-   vetoes, BDT of the Micromegas alone, that BDT with the veto cut, and the log odds without and with the
-   veto cut) at the 55Fe peak and at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm
-   and in 1-7 and 1-10 keV, with `CROSS_BDT=1` the matrices of the BDTs (the background of each campaign
-   left by the BDT of each campaign, in 1-7 keV) and the hitmaps of the main track. It can be made again
-   alone, in the folder
-   of the datasets, of some
-   campaigns (`<calibration>/<background runs>`, as the summary names them in its tables and figures):
-   `restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "333/334 340/339+342")'`.
-
-The spread of the gain of the files of a
-calibration (`Gain RMS` of the summary and its page of the gain in time) shows a calibration with a gain
-change, to be left out of the list. Options by environment variables: `STEP` (`all`, `files`
-or `datasets`), `CROSS_BDT=1` (above), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g.
-`"--set sampling=20ns"`), `DRY_RUN=1`. The
-readout of the vetoes is that of the run 346: the DAQ channels of earlier runs are checked by the DaqID
-warnings of `VetoAnalysis.yaml`.
+A change of the file of pairs needs step 2 again (`STEP=datasets`), then `HighLevel.sh`. The spread of the
+gain of the files of a calibration (`Gain RMS` of the summary and its page of the gain in time) shows a
+calibration with a gain change, to be left out of the file. Options of `DataChain.sh` by environment
+variables: `STEP` (`all`, `files` or `datasets`), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g.
+`"--set sampling=20ns"`), `DRY_RUN=1` (also of `HighLevel.sh`). The readout of the vetoes is that of the run
+346: the DAQ channels of earlier runs are checked by the DaqID warnings of `VetoAnalysis.yaml`.
 
 ## Simulations
 
