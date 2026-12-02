@@ -22,7 +22,7 @@
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
 # Environment variables (optional): DRY_RUN=1, the commands are written, not launched.
 
-usage="Usage: HighLevel.sh <output dir> <file of pairs, e.g. IAXO/analysis/pairs.txt>"
+usage="Usage: HighLevel.sh <output dir> <file of pairs, e.g. <output dir>/pairs.txt>"
 outputDir=${1:?$usage}
 pairsFile=${2:?$usage}
 dryRun=${DRY_RUN:-0}

@@ -133,13 +133,15 @@ The data with vetoes are analysed in three levels, from any folder (rest-for-phy
    runs, and the summary (`HighLevel.sh`).
 
 ```bash
-IAXO/analysis/DataChain.sh <data dir> <output dir> IAXO/analysis/pairs.txt 16 2>&1 | tee chain.log
-IAXO/analysis/HighLevel.sh <output dir> IAXO/analysis/pairs.txt 2>&1 | tee highlevel.log
-DRY_RUN=1 IAXO/analysis/DataChain.sh <data dir> <output dir> IAXO/analysis/pairs.txt \
+IAXO/analysis/DataChain.sh <data dir> <output dir> <output dir>/pairs.txt 16 2>&1 | tee chain.log
+IAXO/analysis/HighLevel.sh <output dir> <output dir>/pairs.txt 2>&1 | tee highlevel.log
+DRY_RUN=1 IAXO/analysis/DataChain.sh <data dir> <output dir> <output dir>/pairs.txt \
     2>&1 | tee dryrun.log  # the commands, not launched
 ```
 
-The runs of the selection are those of the file of pairs, `analysis/pairs.txt`, a line per background:
+The runs of the selection are those of a file of pairs, not in the repository (it depends on the data taken
+and on the runs chosen; e.g. `<output dir>/pairs.txt`, beside the results; its format in
+`analysis/ReadPairs.sh`), a line per background:
 
 ```
 # calibration  excluded  background  excluded
@@ -197,7 +199,7 @@ or background) is checked against its file names. The scripts write the pairs be
 
      ```bash
      restRoot -l -b -q -e \
-         '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "<IAXO>/analysis/pairs.txt")' \
+         '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "../pairs.txt")' \
          2>&1 | tee ../logs/summary.log
      ```
 

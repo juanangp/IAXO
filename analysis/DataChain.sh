@@ -8,8 +8,9 @@
 #      several files at a time; a file already processed is skipped (a marker <output>.done is written when
 #      its restManager ends without error), so the script can be launched again after a stop, e.g. when new
 #      runs are taken;
-#   2. the datasets of the runs of the file of pairs (pairs.txt: each background with the calibration that is
-#      its reference, the excluded subruns), in <output dir>/datasets, a run once even if it is on several
+#   2. the datasets of the runs of the file of pairs (each background with the calibration that is its
+#      reference, the excluded subruns; format in ReadPairs.sh; not in the repository: e.g.
+#      <output dir>/pairs.txt), in <output dir>/datasets, a run once even if it is on several
 #      lines:
 #      - each run, with the files not excluded (links in <output dir>/datasets/files/<sample>): the datasets
 #        Dataset_<sample>_MM.root (Micromegas, datasets/DataSet.yaml), _Veto.root
@@ -26,7 +27,7 @@
 # The BDT, trained with all the runs of the file, and the summary are HighLevel.sh, after this one.
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/DataChain.sh <data dir> <output dir> <file of pairs> [jobs]
-#   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 IAXO/analysis/pairs.txt 16 \
+#   e.g. IAXO/analysis/DataChain.sh /data/iaxolab /scratch/iaxo-d1 /scratch/iaxo-d1/pairs.txt 16 \
 #       2>&1 | tee chain.log
 # jobs: restManager processes at a time in step 1 (8 by default; each needs ~1-2 GB of memory). The outputs
 # are about as large as the inputs (~1 GB per file of 1.1 GB: ANA ~0.8 GB, VETO ~0.2 GB).
@@ -39,7 +40,7 @@
 # of rest-common-readouts) is that of the run 346: check the DAQ channels of the vetoes of earlier runs
 # (DaqID warnings of VetoAnalysis.yaml). Needs bash 4.3 or later (wait -n).
 
-usage="Usage: DataChain.sh <data dir> <output dir> <file of pairs, e.g. IAXO/analysis/pairs.txt> [jobs]"
+usage="Usage: DataChain.sh <data dir> <output dir> <file of pairs, e.g. <output dir>/pairs.txt> [jobs]"
 dataDir=${1:?$usage}
 outputDir=${2:?$usage}
 pairsFile=${3:?$usage}

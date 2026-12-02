@@ -1,6 +1,7 @@
 // Summary of the datasets of the data of IAXO-D1 (../DataChain.sh and ../HighLevel.sh) for the pairs of a
-// file as ../pairs.txt: for each pair <N>/<B> (the background run B with its calibration run N:
-// Dataset_Calibration<N>_Combined_Calibrated.root, Dataset_Background<B>_Combined_Calibrated.root), the
+// file of pairs (format in ../ReadPairs.sh, e.g. <output dir>/pairs.txt): for each pair <N>/<B> (the
+// background run B with its calibration run N: Dataset_Calibration<N>_Combined_Calibrated.root,
+// Dataset_Background<B>_Combined_Calibrated.root), the
 // calibration (55Fe peak of the main track in ADC and in keV, resolution, the gain and the resolution of each
 // file of the calibration in time) and the background after five selections:
 //   - BDT MM+vetoes: the BDT of the observables of the Micromegas and of the vetoes (TMVA.yaml);
@@ -30,7 +31,7 @@
 //      left by each selection in the region of interest (a colour per pair);
 //   7. the observables of the BDTs: their importance and their separation between signal and background.
 // Launched in the folder of the datasets (<output dir>/datasets) with the file of pairs (HighLevel.sh does):
-//   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "<IAXO>/analysis/pairs.txt")'
+//   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "../pairs.txt")'
 // The fiducial region is the position of the main track (its mean in the XZ and YZ projections, the centre of
 // the readout at 0), as cuts.yaml:fiducial; the calibration peak in 4-8 keV; the rates over the area of the
 // fiducial region (pi r^2) and the time of the runs (sum of their lengths). A selection whose datasets are
@@ -411,9 +412,9 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
     return result;
 }
 
-// The pairs of a file as ../pairs.txt (<calibration> <excluded> <background> <excluded>, - for none, # a
-// comment): <calibration run>/<background run>, or the calibration run alone; those without the calibrated
-// dataset of their calibration in the folder skipped
+// The pairs of a file of pairs (../ReadPairs.sh: <calibration> <excluded> <background> <excluded>, - for
+// none, # a comment): <calibration run>/<background run>, or the calibration run alone; those without the
+// calibrated dataset of their calibration in the folder skipped
 std::vector<std::string> ReadPairs(const std::string& directory, const std::string& pairsFile) {
     std::vector<std::string> names;
     std::ifstream file(pairsFile);
@@ -442,7 +443,7 @@ std::vector<std::string> ReadPairs(const std::string& directory, const std::stri
 
 }  // namespace
 
-void DataChainSummary(const std::string& directory = ".", const std::string& pairsFile = "pairs.txt",
+void DataChainSummary(const std::string& directory = ".", const std::string& pairsFile = "../pairs.txt",
                       const std::string& outputFileName = "DataChainSummary.pdf") {
     gStyle->SetOptStat(0);
     const auto names = ReadPairs(directory, pairsFile);

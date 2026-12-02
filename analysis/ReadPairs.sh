@@ -1,11 +1,22 @@
-# The pairs of background and calibration runs of a file as pairs.txt, sourced by DataChain.sh and
-# HighLevel.sh: readPairs <file> fills
+# The file of pairs of DataChain.sh and HighLevel.sh: the runs of IAXO-D1 used in the selection of events,
+# each background run with the calibration run that is its reference (its energy calibration, the PDFs of its
+# log odds and the cut of its selections). It is not in the repository (it depends on the data taken and on
+# the runs chosen): e.g. <output dir>/pairs.txt, beside the results. A line per background, # a comment:
+#   <calibration> <excluded subruns> <background> <excluded subruns>
+# "-" (or nothing at the end of the line) for none; excluded subruns: a list separated by commas, each a
+# subrun or a range first-last, e.g. 026-029,031. A calibration can be on several lines (the same excluded
+# subruns), or alone without background; a background is on a single line. E.g.
+#   # calibration  excluded  background  excluded
+#   333            -         334         -
+#   340            -         339         -
+#   340            -         342         026-029
+# Sourced by DataChain.sh and HighLevel.sh: readPairs <file> fills
 #   calibrations: the calibration runs, in the order of the file, each once;
 #   backgrounds: the background runs, in the order of the file;
 #   calibrationOf[<background>]: its calibration;
 #   excluded[<run>]: its excluded subruns ("" for none);
 # and returns 1 with a message on a wrong line (a run not a number, a background twice, a calibration with
-# different excluded subruns).
+# different excluded subruns, a run calibration and background).
 declare -a calibrations backgrounds
 declare -A calibrationOf excluded
 
