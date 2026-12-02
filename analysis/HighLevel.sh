@@ -10,13 +10,15 @@
 #   2. two BDTs (datasets/TMVA.yaml) trained with them: BDT, of the Micromegas and the vetoes, and BDTMM, of
 #      the Micromegas alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the
 #      simulations), kept in Dataset_TrainingSignal_Combined_BDT.root and _BDTMM.root;
-#   3. the events with an even eventID of each run (Dataset_<sample>-Even_Combined_Calibrated.root), never
-#      seen by the BDTs, classified by them (..._BDT.root, ..._BDTMM.root); each background selected at 80 %
-#      of the even events of its calibration (datasets/Selection.yaml: ..._BDT_Selected.root...);
+#   3. all the events of each run classified by them (Dataset_<sample>_Combined_BDT.root, _BDTMM.root);
+#      each background selected at 80 % of its calibration (datasets/Selection.yaml:
+#      ..._BDT_Selected.root...);
 #   4. the background of all the runs together after each BDT (datasets/AllBDT/BackgroundPlots_All_BDT.pdf
-#      and _BDTMM.pdf, the veto cut in their second row), the rates over half of the time of the runs;
+#      and _BDTMM.pdf, the veto cut in their second row), over the whole time of the runs;
 #   5. the summary (datasets/DataChainSummary.C: calibrations, gain in time, efficiencies and background of
-#      the log odds and of the BDTs; table in logs/summary.log, datasets/DataChainSummary.pdf).
+#      the log odds and of the BDTs; table in logs/summary.log, datasets/DataChainSummary.pdf), with the
+#      check of the training: the efficiency and the background of the BDTs in the events of odd eventID
+#      (seen by the training) and of even eventID (never seen), compatible if the BDT is not overtrained.
 # Usage, with the same output dir and file of pairs as DataChain.sh:
 #   IAXO/analysis/HighLevel.sh <output dir> <file of pairs> 2>&1 | tee highlevel.log
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
@@ -110,42 +112,39 @@ for bdt in BDT BDTMM; do
         --set background=Dataset_TrainingBackground_Combined_Calibrated.root
 done
 
-# 3. The even events of each run, classified by the BDTs; each background selected at 80 % of its
-# calibration (its even events)
+# 3. All the events of each run, classified by the BDTs; each background selected at 80 % of its
+# calibration
 for run in "${calibrations[@]}" "${backgrounds[@]}"; do
     sample=Background$run
     [ -z "${calibrationOf[$run]}" ] && sample=Calibration$run
-    generate even "Dataset_${sample}-Even_Combined_Calibrated.root" \
-        "Dataset_${sample}_Combined_Calibrated.root"
     for bdt in BDT BDTMM; do
         vetoes=true
         [ "$bdt" = "BDTMM" ] && vetoes=false
-        execute "$logs/tmva_$sample-Even_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
-            --i "Dataset_${sample}-Even_Combined_Calibrated.root" --set vetoes=$vetoes \
+        execute "$logs/tmva_${sample}_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
+            --i "Dataset_${sample}_Combined_Calibrated.root" --set vetoes=$vetoes \
             --set signal="Dataset_TrainingSignal_Combined_$bdt.root"
     done
 done
 for run in "${backgrounds[@]}"; do
     for bdt in BDT BDTMM; do
-        execute "$logs/selection_Background$run-Even_$bdt.log" 0 restManager \
-            --c "$config/datasets/Selection.yaml" --i "Dataset_Background${run}-Even_Combined_$bdt.root" \
-            --set reference="Dataset_Calibration${calibrationOf[$run]}-Even_Combined_$bdt.root"
+        execute "$logs/selection_Background${run}_$bdt.log" 0 restManager \
+            --c "$config/datasets/Selection.yaml" --i "Dataset_Background${run}_Combined_$bdt.root" \
+            --set reference="Dataset_Calibration${calibrationOf[$run]}_Combined_$bdt.root"
     done
 done
 
-# 4. The background of all the runs after each BDT, over half of the time of the runs (the even events)
+# 4. The background of all the runs after each BDT
 doCommand mkdir -p AllBDT
 doCommand find AllBDT -maxdepth 1 -type l -delete
 for run in "${backgrounds[@]}"; do
     for bdt in BDT BDTMM; do
-        doCommand ln -sfn "../Dataset_Background${run}-Even_Combined_${bdt}_Selected.root" AllBDT/
+        doCommand ln -sfn "../Dataset_Background${run}_Combined_${bdt}_Selected.root" AllBDT/
     done
 done
 changeTo AllBDT
 for bdt in BDT BDTMM; do
     execute "$logs/plots_All_$bdt.log" 0 restManager --c "$config/datasets/BackgroundPlots.yaml" \
-        --set sample="Background*-Even_Combined_${bdt}_Selected" --set name="All_$bdt" \
-        --set time="runLength/2"
+        --set sample="Background*_Combined_${bdt}_Selected" --set name="All_$bdt"
 done
 changeTo ..
 

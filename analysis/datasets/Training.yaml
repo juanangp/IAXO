@@ -4,26 +4,18 @@
 #   - signal: all the calibrations, their events with an odd eventID, the 55Fe and escape peaks
 #     (cuts.yaml:trainingEnergy) in the fiducial region;
 #   - background: all the backgrounds, their events with an odd eventID, in 1-10 keV
-#     (cuts.yaml:backgroundWindow10, the whole readout);
-#   - even: a run (calibration or background), its events with an even eventID, never seen by the BDT: the
-#     ones classified, where the cut is set (calibrations) and the background is counted (backgrounds; the
-#     time of the runs is that of all the events: the rates over half of it).
+#     (cuts.yaml:backgroundWindow10, the whole readout).
+# The BDT classifies then all the events of each run; those of even eventID, never seen by the training,
+# check it (DataChainSummary.C: their efficiency and background as those of odd eventID if not overtrained).
 # e.g.
 #   restRoot -l -b -q -e 'REST_GenerateDataSet("Training.yaml", "signal",
 #       "Dataset_TrainingSignal_Combined_Calibrated.root", "training/signal/*.root")'
-#   restRoot -l -b -q -e 'REST_GenerateDataSet("Training.yaml", "even",
-#       "Dataset_Background346-Even_Combined_Calibrated.root",
-#       "Dataset_Background346_Combined_Calibrated.root")'
 # The eventID of a run has no relation with the event: odd and even are two random halves.
 
 oddEvents:
   class: "TRestCut"
   conditions:
     odd: "eventID % 2 == 1"
-evenEvents:
-  class: "TRestCut"
-  conditions:
-    even: "eventID % 2 == 0"
 trainingEnergy: {include: "cuts.yaml:trainingEnergy"}
 fiducial: {include: "cuts.yaml:fiducial"}
 backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
@@ -39,9 +31,3 @@ background:
   filePattern: "training/background/*.root"
   cuts: ["oddEvents", "backgroundWindow10"]
   outputFileName: "Dataset_TrainingBackground_Combined_Calibrated.root"
-
-even:
-  class: "TRestDataSet"
-  filePattern: "Dataset_Background_Combined_Calibrated.root"
-  cuts: ["evenEvents"]
-  outputFileName: "Dataset_Background-Even_Combined_Calibrated.root"

@@ -13,12 +13,14 @@
 //     <sample>_Combined_LogOdds and Dataset_Background<B>_Combined_LogOddsSelected.root; the PDFs of the
 //     calibration, no training with the background: all the events), without and with the veto cut.
 // The BDTs are trained once with all the runs of the file (HighLevel.sh), with their events of odd eventID
-// (Dataset_TrainingSignal_Combined_BDT.root...), and classify the events of even eventID of each run
-// (Dataset_<sample>-Even_Combined_BDT.root..., Dataset_Background<B>-Even_Combined_BDT_Selected.root...): the
-// cut at 80 % of the even events of the calibration at the 55Fe peak, the background over half of the time of
-// the runs. In the fiducial regions r < 1 cm and r < 2 cm and in the energy windows 1-7 keV (the region of
-// interest) and 1-10 keV. Tables (pairs, calibration files, the BDTs, efficiency of each selection on the
-// calibration at the 55Fe peak and at the argon escape peak, ~3 keV, background) and DataChainSummary.pdf:
+// (Dataset_TrainingSignal_Combined_BDT.root...), and classify all the events of each run
+// (Dataset_<sample>_Combined_BDT.root..., Dataset_Background<B>_Combined_BDT_Selected.root...): the cut at
+// 80 % of the calibration at the 55Fe peak. The check of the training: the efficiency at the 55Fe peak and
+// the background of the BDTs in the events of odd eventID (seen by the training) and of even eventID (never
+// seen), the same within their errors if the BDT is not overtrained. In the fiducial regions r < 1 cm and
+// r < 2 cm and in the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables (pairs,
+// calibration files, the BDTs, efficiency of each selection on the calibration at the 55Fe peak and at the
+// argon escape peak, ~3 keV, the check of the training, background) and DataChainSummary.pdf:
 //   1. the calibrated spectra of the calibrations (r < 1 cm, normalized);
 //   2. the 55Fe peak in ADC (the gain) and its FWHM of each file of the calibrations against time;
 //   3. the spectrum of all the calibrations (r < 1 cm) before and after each selection, and the efficiency of
@@ -77,15 +79,12 @@ namespace {
 
 // The methods of selection: the name of their datasets (_<name>; the background selected, _<selected>), their
 // score (the events above the score of the 80 % of the calibration kept) and whether it is a BDT, trained
-// with the odd events of all the runs and classifying the even ones (datasets Dataset_<sample>-Even_..., the
-// time of the runs halved), or the log odds (LogOdds.yaml, the PDFs of the calibration only, all the events)
+// with the odd events of all the runs, or the log odds (LogOdds.yaml, the PDFs of the calibration only)
 struct Method {
     const char* name;
     const char* selected;
     const char* score;
     bool bdt;
-    std::string Sample(const std::string& sample) const { return bdt ? sample + "-Even" : sample; }
-    double TimeFraction() const { return bdt ? 0.5 : 1; }
 };
 const std::array<Method, 3> kMethods = {{{"BDT", "BDT_Selected", "double(bdt_score)", true},
                                          {"BDTMM", "BDTMM_Selected", "double(bdt_score)", true},
@@ -119,6 +118,8 @@ const char* kRadius2 =
     "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX + "
     "trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY";
 const char* kPeak = "calib_Energy > 4 && calib_Energy < 8";
+// The events seen by the training of the BDTs (odd eventID) and those never seen (even), Training.yaml
+const std::array<const char*, 2> kParities = {"eventID % 2 == 1", "eventID % 2 == 0"};
 // The peaks of the calibration where the efficiency of the selections is measured: the 55Fe peak (where the
 // cut of the BDT is set) and the escape peak of argon (5.9 - 2.96 keV), in keV
 constexpr std::array<std::pair<double, double>, 2> kEfficiencyWindows = {{{4, 8}, {2.5, 3.5}}};
@@ -199,13 +200,15 @@ struct Pair {
     long long calibrationEntries = 0;
     double peakADC = 0, peakEnergy = 0, fwhm = 0;
     size_t backgroundFiles = 0;  // the files of its background
-    // The cut of each method on its calibration (a BDT: on its even events)
+    // The cut of each method on its calibration
     double bdtCut[3] = {NAN, NAN, NAN};
-    // The result of each method, and the time of its background (s; a BDT: half of the time of the runs)
+    // The result of each method, and the time of its background (s)
     bool selected[3] = {false, false, false};
     double seconds[3] = {0, 0, 0};
     // [method][veto cut]...
     Efficiency efficiency[3][2][2];          // [window of kEfficiencyWindows]
+    Efficiency parityEfficiency[3][2][2];  // [odd, even] at the 55Fe peak (r < 1 cm), no subtraction
+    double parityCounts[3][2][2][2] = {};  // [window][odd, even]: the background left in r < 2 cm
     Counts counts[3][2][2][2];               // [radius][window]
     std::unique_ptr<TH1D> spectra[3][2][2];  // [radius], rate per keV and cm2
     std::vector<double> selectedX[3][2], selectedY[3][2];  // positions of the events left, region of interest
@@ -331,6 +334,7 @@ double Cut(const std::string& scoreFile, const std::string& score) {
 // ([veto cut])
 struct ScoreCounts {
     double counts[2][2][2] = {};
+    double parity[2][2][2] = {};  // at the 55Fe peak: [veto cut][odd, even][all, passed]
     std::unique_ptr<TH1D> all, passed[2];
 };
 ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, double cut,
@@ -344,7 +348,14 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
     auto all = fiducial.Histo1D(model, "calib_Energy");
     ROOT::RDF::RResultPtr<TH1D> spectra[2] = {passed.Histo1D(model, "calib_Energy"),
                                               passedVeto.Histo1D(model, "calib_Energy")};
-    ROOT::RDF::RResultPtr<ULong64_t> counts[2][3];
+    ROOT::RDF::RResultPtr<ULong64_t> counts[2][3], parity[2][3];  // [window], [parity]; all, passed, + veto
+    for (size_t p = 0; p < kParities.size(); p++) {
+        auto peak = fiducial.Filter(kPeak).Filter(kParities[p]);
+        auto peakPassed = peak.Filter("score >= " + std::to_string(cut));
+        parity[p][0] = peak.Count();
+        parity[p][1] = peakPassed.Count();
+        parity[p][2] = peakPassed.Filter(kNoVeto).Count();
+    }
     for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
         const auto [lo, hi] = kEfficiencyWindows[w];
         const std::string window = EnergyWindow(lo, hi);
@@ -360,6 +371,12 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
             result.counts[w][v][1] = *counts[w][1 + v];
         }
     }
+    for (int v = 0; v < 2; v++) {
+        for (size_t p = 0; p < kParities.size(); p++) {
+            result.parity[v][p][0] = *parity[p][0];
+            result.parity[v][p][1] = *parity[p][1 + v];
+        }
+    }
     result.all = Detach(*all, name + "_all");
     for (int v = 0; v < 2; v++) result.passed[v] = Detach(*spectra[v], name + "_passed" + std::to_string(v));
     return result;
@@ -367,9 +384,11 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
 
 // A background dataset selected by a method: the counts in each fiducial region and window ([radius][window]
 // [veto cut]), the spectra ([radius][veto cut], counts) and the events left in the region of interest
-// ([veto cut]: their position)
+// ([veto cut]: their position); in r < 2 cm, the counts of the events of odd and of even eventID
+// ([window][veto cut][odd, even])
 struct SelectedEvents {
     double counts[2][2][2] = {};
+    double parity[2][2][2] = {};
     std::unique_ptr<TH1D> spectra[2][2];
     std::vector<double> x[2], y[2];
 };
@@ -378,7 +397,7 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
     SelectedEvents result;
     TRestDataSet selected(fileName);
     auto frame = selected.GetDataFrame();
-    ROOT::RDF::RResultPtr<ULong64_t> counts[2][2][2];
+    ROOT::RDF::RResultPtr<ULong64_t> counts[2][2][2], parity[2][2][2];
     ROOT::RDF::RResultPtr<TH1D> spectra[2][2];
     ROOT::RDF::RResultPtr<std::vector<double>> events[2][2];  // [veto cut][x, y]
     for (int v = 0; v < 2; v++) {
@@ -395,6 +414,16 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
             const std::string window = EnergyWindow(kWindows[w].first, kWindows[w].second);
             counts[r][w][0] = region.Filter(window).Count();
             counts[r][w][1] = regionVeto.Filter(window).Count();
+            if (r + 1 != kRadii.size()) continue;
+            for (size_t p = 0; p < kParities.size(); p++) {
+                parity[w][0][p] = region.Filter(window).Filter(kParities[p]).Count();
+                parity[w][1][p] = regionVeto.Filter(window).Filter(kParities[p]).Count();
+            }
+        }
+    }
+    for (size_t w = 0; w < kWindows.size(); w++) {
+        for (int v = 0; v < 2; v++) {
+            for (size_t p = 0; p < kParities.size(); p++) result.parity[w][v][p] = *parity[w][v][p];
         }
     }
     for (size_t r = 0; r < kRadii.size(); r++) {
@@ -490,7 +519,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         const std::string base = directory + "/Dataset_";
         const std::string calibrationFile =
             base + "Calibration" + pair.name + "_Combined_Calibrated.root";
-        // A dataset of the background: Dataset_Background<B>[-Even]_Combined_<stage>.root
+        // A dataset of a run: Dataset_<sample>_Combined_<stage>.root
         auto backgroundFile = [&](const std::string& sample, const std::string& stage) {
             return base + sample + "_Combined_" + stage + ".root";
         };
@@ -564,22 +593,20 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         }
         pair.backgroundHours = seconds / 3600;
 
-        // Each method: the cut at 80 % of the calibration (a BDT: its even events), the efficiency on it, and
-        // the background left (without and with the veto cut; a BDT: the even events, over half of the time)
+        // Each method: the cut at 80 % of the calibration, the efficiency on it, and the background left
+        // (without and with the veto cut); a BDT, also in the events of odd and of even eventID
         for (size_t b = 0; b < kMethods.size(); b++) {
             const Method& method = kMethods[b];
-            const std::string calibrationScores =
-                backgroundFile(method.Sample("Calibration" + pair.name), method.name);
+            const std::string calibrationScores = backgroundFile("Calibration" + pair.name, method.name);
             if (!Exists(calibrationScores)) continue;
             const double cut = Cut(calibrationScores, method.score);
             pair.bdtCut[b] = cut;
-            const std::string backgroundScores = backgroundFile(method.Sample(backgroundSample), method.name);
-            const std::string selectedFile = backgroundFile(method.Sample(backgroundSample), method.selected);
+            const std::string backgroundScores = backgroundFile(backgroundSample, method.name);
+            const std::string selectedFile = backgroundFile(backgroundSample, method.selected);
             if (std::isnan(cut) || seconds <= 0 || !Exists(backgroundScores) || !Exists(selectedFile)) {
                 continue;
             }
             const std::string methodTag = Form("%s_%zu", tag.c_str(), b);
-            const double methodSeconds = method.TimeFraction() * seconds;
             auto left = CountSelected(selectedFile, roi, nBins, "bkg" + methodTag);
             // Efficiency on the calibration at its peaks, the background under them subtracted (the
             // background classified by the same method, scaled by the time of the calibration: the same
@@ -594,23 +621,31 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                     e.passed = cal.counts[w][v][1] - scale * bkg.counts[w][v][1];
                 }
                 pair.calibrationPassed[b][v] = std::move(cal.passed[v]);
+                for (size_t p = 0; p < kParities.size(); p++) {
+                    pair.parityEfficiency[b][v][p] = {cal.parity[v][p][0], cal.parity[v][p][1]};
+                }
+                for (size_t w = 0; w < kWindows.size(); w++) {
+                    for (size_t p = 0; p < kParities.size(); p++) {
+                        pair.parityCounts[b][v][w][p] = left.parity[w][v][p];
+                    }
+                }
             }
             pair.calibrationAll[b] = std::move(cal.all);
             pair.selected[b] = true;
-            pair.seconds[b] = methodSeconds;
+            pair.seconds[b] = seconds;
             for (size_t r = 0; r < kRadii.size(); r++) {
                 const double area = AreaCm2(kRadii[r]);
                 for (size_t w = 0; w < kWindows.size(); w++) {
                     const double width = kWindows[w].second - kWindows[w].first;
                     for (int v = 0; v < 2; v++) {
                         pair.counts[b][v][r][w] =
-                            MakeCounts(left.counts[r][w][v], methodSeconds, area, width);
+                            MakeCounts(left.counts[r][w][v], seconds, area, width);
                     }
                 }
                 for (int v = 0; v < 2; v++) {
                     auto& h = left.spectra[r][v];
                     h->Sumw2();
-                    h->Scale(1 / (methodSeconds * area * kBinWidth));
+                    h->Scale(1 / (seconds * area * kBinWidth));
                     pair.spectra[b][v][r] = std::move(h);
                 }
             }
@@ -633,7 +668,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                     c.background.empty() ? "none" : c.background.c_str(), c.backgroundFiles);
     }
 
-    std::printf("\nCalibrations (r < 1 cm); cuts at 80 %% of the calibration: BDT score (its even events); "
+    std::printf("\nCalibrations (r < 1 cm); cuts at 80 %% of the calibration: BDT score; "
                 "log odds max,\nthe total log odds of the 80 %% of the calibration with the lowest\n");
     std::printf("Gain RMS: the spread of the 55Fe peak in ADC of the files of the calibration\n");
     std::printf("%-11s %7s %8s %5s %8s %8s %7s %6s %15s %15s %12s\n", "Calibration", "Cal h", "Cal ev",
@@ -677,9 +712,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     // The selections
     std::printf("\nSelections, cut at 80 %% of the calibration of each pair at the 55Fe peak. The BDTs are "
                 "trained once\nwith the events of odd eventID of all the runs of the pairs (calibrations as "
-                "signal, backgrounds in\n1-10 keV as background) and classify the events of even eventID, "
-                "never seen by them: the cut on the\neven events of the calibration, the background over "
-                "half of the time of the runs\n"
+                "signal, backgrounds in\n1-10 keV as background) and classify all the events\n"
                 "  BDT MM+vetoes       BDT of the observables of the Micromegas and of the vetoes\n"
                 "  BDT MM only         BDT of the observables of the Micromegas only, the vetoes not used\n"
                 "  BDT MM + veto cut   BDT MM only and no two veto peaks within 0.5 us at the trigger, "
@@ -711,7 +744,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     std::printf("\nEfficiency (%%) of the selections on the calibration (r < 1 cm): at the 55Fe peak (6 keV, "
                 "4-8 keV,\nwhere the cut of the BDT is set at 80 %%) and at the argon escape peak (3 keV, "
                 "2.5-3.5 keV); the\nbackground under the peaks (classified by the same method, scaled by "
-                "time) subtracted; a BDT on the\neven events; binomial errors. All: each calibration once\n");
+                "time) subtracted; binomial\nerrors. All: each calibration once\n");
     std::printf("%-15s", "");
     for (const auto& s : kSelections) std::printf(" %-25s", s.name);
     std::printf("\n%-15s", "Pair");
@@ -741,11 +774,78 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     }
     std::printf("\n");
 
+    // The check of the training of the BDTs: the events of odd eventID (seen by the training) against those
+    // of even eventID (never seen)
+    const size_t checkWindow = kWindows.size() - 1;
+    std::printf("\nCheck of the training of the BDTs: the events of odd eventID (seen by the training) and "
+                "of even\neventID (never seen), the same within their errors if the BDT is not "
+                "overtrained. Efficiency (%%)\nat the 55Fe peak (r < 1 cm, 4-8 keV, the background not "
+                "subtracted) and background counts\nin r < %.0f cm, %.0f-%.0f keV (the window of the "
+                "training); Odd - even: their difference in\nstandard deviations (all the pairs)\n",
+                kRadii.back() / 10, kWindows[checkWindow].first, kWindows[checkWindow].second);
+    std::printf("%-15s", "");
+    for (const auto& s : kSelections) {
+        if (s.bdt < kNBDTs) std::printf(" %-41s", s.name);
+    }
+    std::printf("\n%-15s", "Pair");
+    for (const auto& s : kSelections) {
+        if (s.bdt >= kNBDTs) continue;
+        std::printf(" %12s %12s %7s %7s", "6 keV odd", "6 keV even", "Bkg odd", "even");
+    }
+    std::printf("\n");
+    Efficiency allParity[kNSelections][2];  // [selection][odd, even]
+    double allParityCounts[kNSelections][2] = {};
+    for (const auto& c : pairs) {
+        std::printf("%-15s", c.Label().c_str());
+        for (size_t s = 0; s < kSelections.size(); s++) {
+            const auto [b, v, name] = kSelections[s];
+            if (b >= kNBDTs) continue;
+            for (size_t p = 0; p < kParities.size(); p++) {
+                const auto& e = c.parityEfficiency[b][v][p];
+                std::printf(" %12s", EfficiencyCell(e).c_str());
+                if (!c.firstOfCalibration) continue;
+                allParity[s][p].total += e.total;
+                allParity[s][p].passed += e.passed;
+            }
+            for (size_t p = 0; p < kParities.size(); p++) {
+                if (!c.selected[b]) {
+                    std::printf(" %7s", "-");
+                    continue;
+                }
+                std::printf(" %7.0f", c.parityCounts[b][v][checkWindow][p]);
+                allParityCounts[s][p] += c.parityCounts[b][v][checkWindow][p];
+            }
+        }
+        std::printf("\n");
+    }
+    std::printf("%-15s", "All");
+    for (size_t s = 0; s < kSelections.size(); s++) {
+        if (kSelections[s].bdt >= kNBDTs) continue;
+        for (size_t p = 0; p < kParities.size(); p++) {
+            std::printf(" %12s", EfficiencyCell(allParity[s][p]).c_str());
+        }
+        for (size_t p = 0; p < kParities.size(); p++) std::printf(" %7.0f", allParityCounts[s][p]);
+    }
+    std::printf("\n%-15s", "Odd - even");
+    for (size_t s = 0; s < kSelections.size(); s++) {
+        if (kSelections[s].bdt >= kNBDTs) continue;
+        const auto& odd = allParity[s][0];
+        const auto& even = allParity[s][1];
+        const double error = std::hypot(odd.Error(), even.Error());
+        const double sum = allParityCounts[s][0] + allParityCounts[s][1];
+        const double countsSigma = (allParityCounts[s][0] - allParityCounts[s][1]) / std::sqrt(sum);
+        const std::string efficiencyCell =
+            error > 0 ? std::string(Form("%+.1f sd", (odd.Value() - even.Value()) / error)) : "-";
+        const std::string countsCell = sum > 0 ? std::string(Form("%+.1f sd", countsSigma)) : "-";
+        std::printf(" %25s %15s", efficiencyCell.c_str(), countsCell.c_str());
+    }
+    std::printf("\n");
+
     // Background: a table per fiducial region and energy window, a column per selection (counts and rate)
     std::printf("\nBackground: each cell the counts and the rate (c/keV/cm2/s) +- its statistical error "
                 "(sqrt of the\ncounts); without counts, < the 68 %% upper limit; - the selection is missing "
-                "(no Dataset_Background\n<B>[-Even]_Combined_<method>_Selected.root); a BDT, the even events "
-                "over half of the time\n(Bkg h: the time of the runs)\n");
+                "(no Dataset_Background\n<B>_Combined_<method>_Selected.root); Bkg h: the time of the "
+                "runs\n");
     for (size_t r = 0; r < kRadii.size(); r++) {
         for (size_t w = 0; w < kWindows.size(); w++) {
             const double area = AreaCm2(kRadii[r]);
@@ -856,7 +956,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
 
     // 3. The calibrations (r < 1 cm, each calibration once) before and after each selection, and the
     // efficiency against the energy (the background under the peaks not subtracted here). The events of each
-    // method (a BDT: the even ones) are its reference; drawn, those left by a BDT scaled to all the events
+    // method are its reference; drawn, those left scaled to the events of the log odds
     {
         std::vector<std::unique_ptr<TH1D>> allBy, passed;  // [method], [selection]
         for (size_t b = 0; b < kMethods.size(); b++) {

@@ -63,9 +63,9 @@ restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_Background_
 restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=Background_Combined_BDT_Selected
 ```
 
-Here the BDT classifies the background it was trained with, so its selection is optimistic: the analysis of
-the data (`HighLevel.sh`, below) trains it with the events of odd eventID of all the runs and classifies
-those of even eventID, never seen by it.
+Here the BDT classifies the background it was trained with, so its selection may be optimistic: the
+analysis of the data (`HighLevel.sh`, below) trains it with the events of odd eventID of all the runs,
+classifies all the events and checks the training with those of even eventID, never seen by it.
 
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
@@ -184,18 +184,20 @@ or background) is checked against its file names. The scripts write the pairs be
    - two BDTs trained with them, of the Micromegas and the vetoes (`BDT`) and of the Micromegas alone
      (`BDTMM`, the vetoes then only the veto cut, as for the simulations), kept in
      `Dataset_TrainingSignal_Combined_BDT.root` and `_BDTMM.root`;
-   - the events of even eventID of each run (`Dataset_<sample>-Even_Combined_Calibrated.root`), classified
-     by the BDTs; each background selected at 80 % of the even events of its calibration
-     (`Dataset_Background<B>-Even_Combined_BDT_Selected.root`...);
+   - all the events of each run classified by the BDTs (`Dataset_<sample>_Combined_BDT.root`,
+     `_BDTMM.root`); each background selected at 80 % of its calibration
+     (`Dataset_Background<B>_Combined_BDT_Selected.root`...);
    - the background of all the backgrounds after each BDT (`AllBDT/BackgroundPlots_All_BDT.pdf` and
-     `_BDTMM.pdf`), over half of the time of the runs (`time=runLength/2`);
+     `_BDTMM.pdf`), over the time of the runs;
    - the summary (`datasets/DataChainSummary.C`: `logs/summary.log` and `DataChainSummary.pdf`): the pairs,
      calibration peak and resolution, gain and FWHM of each calibration file in time, the cuts, the ROC
      integral of the BDTs and their observables sorted by their importance, with their separation between
      signal and background, efficiency of the five selections (BDT with the vetoes, BDT of the Micromegas
      alone, that BDT with the veto cut, and the log odds without and with the veto cut) at the 55Fe peak
-     and at the escape peak of argon (~3 keV), background rates in r < 1 and 2 cm and in 1-7 and 1-10 keV,
-     and the hitmaps of the main track. It can be made again alone, in the folder of the datasets:
+     and at the escape peak of argon (~3 keV), the check of the training (efficiency at the 55Fe peak and
+     background of the BDTs in the events of odd eventID, seen by the training, and of even eventID, never
+     seen: the same within their errors if the BDT is not overtrained), background rates in r < 1 and 2 cm
+     and in 1-7 and 1-10 keV, and the hitmaps of the main track. It can be made again alone, in the folder of the datasets:
 
      ```bash
      restRoot -l -b -q -e \
