@@ -36,16 +36,18 @@ manager:
         # An entry out of the range of an observable gets 1000 (as the offset of the legacy): the range is a
         # hard cut, so it must hold the whole calibration and not much more, and the bins must resolve its
         # peak (a single bin with all the calibration does not discriminate; LogOddsCheck.C gives the range of
-        # 99 % of a calibration). Not the ranges of the legacy for SigmaZ2 ([0, 20], mm2 here: all in the
-        # first bin) and the energy ratio ([0, 0.1]). Checked with the PDFs of the campaigns of 2026 (IAXO-D1
-        # with vetoes, DataChain.sh):
-        #   - SigmaZ2: its peak at ~0.18 mm2 and still a large tail at 0.3 (the range [0, 0.3] of the run 229,
-        #     99 % below 0.28, cut the calibration): [0, 0.8];
+        # 99 % of a calibration). Not the binning of the legacy for SigmaZ2 ([0, 20], mm2 here: its peak in
+        # the first bin) and the energy ratio ([0, 0.1]). Checked with the PDFs of the campaigns of 2026
+        # (IAXO-D1 with vetoes, DataChain.sh):
+        #   - SigmaZ2: its peak at ~0.2 mm2 and a long tail, still ~40 % of the peak at 0.8 mm2 (the ranges
+        #     [0, 0.3] of the run 229 and [0, 0.8] cut the calibration; tail up to ~1e4 mm2): [0, 30] in bins
+        #     of 0.1 mm2;
         #   - the energy ratio: ~99.7 % in the first bin of 0.05 (no discrimination within it): bins of 0.005,
         #     up to 0.6 (the calibration has nothing above 0.7);
         #   - the sigma balance: a peak of width ~0.1 in bins of 0.08, and entries at +-1 (one projection
         #     without width): bins of 0.02 in [-0.6, 0.6].
-        - {observable: "MaxTrackSigmaZ2", range: [0, 0.8], nBins: 80}  # MaxTrack_XYZ_SigmaZ2
+        # The BDT (TMVA.yaml, `ranges`) has the same ranges, as sanity cuts: keep them equal.
+        - {observable: "MaxTrackSigmaZ2", range: [0, 30], nBins: 300}  # MaxTrack_XYZ_SigmaZ2
         - {observable: "trackAnalysis_EnergyBalance_XZ_YZ", range: [-1, 1], nBins: 100}
         - {observable: "trackAnalysis_MaxTrack_XZ_NHits", range: [0, 20], nBins: 20}  # MaxTrack_XZ_nHits
         - {observable: "trackAnalysis_MaxTrack_YZ_NHits", range: [0, 20], nBins: 20}  # MaxTrack_YZ_nHits

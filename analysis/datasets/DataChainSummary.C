@@ -8,7 +8,7 @@
 //   - BDT MM only: the BDT of the observables of the Micromegas alone (TMVA.yaml vetoes=false, datasets
 //     <sample>_Combined_BDTMM, as for the simulations), the vetoes not used;
 //   - BDT MM + veto cut: that BDT and the simple veto cut (fewer than two veto peaks at the trigger and none
-//     saturating, cuts.yaml:vetoes);
+//     over 1400 ADC, cuts.yaml:vetoes);
 //   - Log odds, and Log odds + veto cut: the log odds of the Micromegas (LogOdds.yaml, datasets
 //     <sample>_Combined_LogOdds; the PDFs of the calibration only, no training with the background: the
 //     whole background classified, Dataset_Background<B>_Combined_LogOddsSelected.root), without and with
@@ -130,8 +130,8 @@ const std::array<const char*, 2> kEfficiencyNames = {"6 keV", "3 keV"};
 // The spectra of the calibration before and after the selections (keV)
 constexpr int kCalibrationBins = 50;
 constexpr double kCalibrationMax = 10;
-// The veto cut (cuts.yaml:vetoes): fewer than two veto peaks at the trigger (-1 to 3 us) and none saturating
-const char* kNoVeto = "vetoPeaksTrigger < 2 && vetoSaturatedTrigger == 0";
+// The veto cut (cuts.yaml:vetoes): fewer than two veto peaks at the trigger (-1 to 3 us), none over 1400 ADC
+const char* kNoVeto = "vetoPeaksTrigger < 2 && vetoLargeTrigger == 0";
 const std::vector<int> kColors = {kRed + 1, kBlue + 1, kGreen + 2, kMagenta + 1, kOrange + 7, kCyan + 2,
                                   kViolet + 1, kGray + 2, kYellow + 3, kPink + 1};
 const std::array<int, kNSelections> kSelectionColors = {kBlue + 1, kGreen + 2, kRed + 1, kOrange + 7,
@@ -767,7 +767,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& cam
                 "  BDT MM+vetoes       BDT of the observables of the Micromegas and of the vetoes\n"
                 "  BDT MM only         BDT of the observables of the Micromegas only, the vetoes not used\n"
                 "  BDT MM + veto cut   BDT MM only and fewer than two veto peaks at the trigger, none "
-                "saturating\n                      (vetoPeaksTrigger < 2 && vetoSaturatedTrigger == 0)\n"
+                "over 1400 ADC\n                      (vetoPeaksTrigger < 2 && vetoLargeTrigger == 0)\n"
                 "  Log odds            log odds of the Micromegas (LogOdds.yaml: the PDFs of the "
                 "calibration, no\n                      training with the background), the whole background, "
                 "the vetoes not used\n"

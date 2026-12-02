@@ -31,23 +31,26 @@ fiducial2cm:
 
 # A simple veto cut (on a dataset combined with the vetoes, Combine.yaml): an event is rejected if the vetoes
 # have, in the window of the trigger, from -1 to 3 us, two peaks or more (any vetoes: a muon crossing the
-# shielding goes through several), or one saturating the ADC (over 3500 ADC from its baseline: a muon in a
-# veto of high gain) (vetoPeaks_PeaksTime, us from the
+# shielding goes through several), or one over 1400 ADC from its baseline (the pulse of a muon seen by a
+# single veto; ~10 % of the accidental peaks, of median 243 ADC, are over it; before 2026-12-02 the
+# saturation, 3500 ADC: 10 of 98 events of 1-10 keV in r < 2 cm passed with a single peak of 1400 to 3500
+# ADC) (vetoPeaks_PeaksTime, us from the
 # trigger of the Micromegas; the prompt veto signals of muons are at 0.6 to 2.6 us in the run 346 and in the
 # simulations, Geant4ToRawVetoes.yaml). A veto peak (../VetoAnalysis.yaml) is a peak of a pulse of a veto
 # signal over the noise of that veto: the points over 3 sigmas of its baseline, a pulse of at least 3 such
 # points with a maximum over 5 sigmas (no threshold in ADC: the gains of the vetoes differ), then its peaks
 # over 20 ADC, one per pulse (5 us apart). It is not a threshold on the sum of the vetoes nor on a veto
 # being "on"; the peaks out of the window (before the trigger, or delayed, e.g. neutron captures) are not
-# used. A single peak below the saturation passes: mostly an accidental peak (~0.1 per us,
+# used (no gain: groups of vetoes out of the window, studied 2026-12-02). A single peak below 1400 ADC
+# passes: mostly an accidental peak (~0.06 per us,
 # ../VetoAccidentals.yaml; with one peak rejecting, ~20 % of the X-rays were lost), or a muon seen by a single
 # veto. The events without veto peaks pass (empty vectors), also those without veto data
 # (vetoCombine_matched 0). Its efficiency on X-rays is that of the calibration passing it (two accidental
-# peaks, or a saturating one, in the window). The BDT (TMVA.yaml) uses the vetoes instead,
-# through the number of peaks in several time windows (VetoDataSet.yaml).
+# peaks, or a large one, in the window). The BDT (TMVA.yaml) uses the vetoes instead, through the number of
+# peaks at the trigger and of those over 1400 ADC (VetoDataSet.yaml: vetoPeaksTrigger, vetoLargeTrigger).
 vetoes:
   class: "TRestCut"
   conditions:
     noVeto: "Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3) < 2 &&
              Sum(vetoPeaks_PeaksTime >= -1 && vetoPeaks_PeaksTime < 3 &&
-                 vetoPeaks_PeaksAmplitude > 3500) == 0"
+                 vetoPeaks_PeaksAmplitude > 1400) == 0"

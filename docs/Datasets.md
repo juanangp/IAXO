@@ -68,14 +68,17 @@ with the BDTs of the other campaigns.
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
 the pulses over the noise of each veto, times in us from the trigger, and
-`TRestDetectorSignalPeaksFinderProcess`), and their observables (`VetoDataSet.yaml`) do not depend on the
-gain of each veto (it differs from veto to veto, and the noise of a veto is not a measure of it): the
-number of veto peaks before the trigger (`vetoPeaksBefore28to10us`, `10to1us`: the accidental peaks of the
-event, 0.062 per us, and a veto signal followed by a delayed event of the Micromegas, e.g. the decay of a
-stopped muon), at the trigger (`vetoPeaksTrigger`, -1 to 3 us, and `vetoSaturatedTrigger` those
-saturating the ADC, over 3500 ADC: mostly muons in the vetoes of high gain, 52 % of the events of the run
-346 and 0.8 % of the calibration 344) and after it (`vetoPeaksDelayed3to10us`, `10to30us`, `30to60us`: e.g.
-neutron captures in the cadmium of the vetoes). `BackgroundPlots.yaml` draws the spectrum of a combined
+`TRestDetectorSignalPeaksFinderProcess`), and the BDT uses two of their observables (`VetoDataSet.yaml`):
+the number of veto peaks at the trigger (`vetoPeaksTrigger`, -1 to 3 us) and of those over 1400 ADC
+(`vetoLargeTrigger`, the pulse of a muon; the accidental peaks have a median of 243 ADC). The BDT has the
+ranges of the log odds as sanity cuts (`ranges` in `TMVA.yaml`): an entry with an observable out of them
+gets no score and is never selected. The numbers of veto peaks before the trigger
+(`vetoPeaksBefore28to10us`, `10to1us`) and after it (`vetoPeaksDelayed3to10us`, `10to30us`, `30to60us`) are
+in the datasets but not in the BDT: they count mostly accidental peaks, whose rate differs from run to run,
+with no separation between X-rays and background, and the BDT learnt the conditions of the runs (the
+background of a campaign selected by its own BDT had half the counts of the BDTs of the other campaigns);
+the delayed groups of vetoes in the background are mostly afterpulses of the photomultipliers after a muon
+at the trigger, events already rejected. `BackgroundPlots.yaml` draws the spectrum of a combined
 dataset (0 to 14 keV, bins of 0.5 keV, rate per cm2) in the fiducial regions of the background, the main
 track within 1 cm and 2 cm of the centre (3.14 and 12.57 cm2), without and with the veto cut (below), and
 gives the counts and the rate in each region in the windows of the background, 1 to 7 keV and 1 to 10 keV.
@@ -86,20 +89,24 @@ special runs (e.g. a calibration illuminating the whole readout).
 
 The veto cut (`cuts.yaml: vetoes`, in `BackgroundPlots.yaml` and in the summary of `DataChain.sh`) rejects
 an event if the vetoes have, in the window of the trigger, from -1 to 3 us after the trigger of the
-Micromegas, two peaks or more, or one saturating the ADC (over 3500 ADC from its baseline) (the prompt
+Micromegas, two peaks or more, or one over 1400 ADC from its baseline (the prompt
 signals of the muons in the vetoes are at 0.6 to 2.6 us, in the run 346 and in
 the simulations). A veto peak is a peak of a pulse of a veto signal over the noise of that veto
 (`VetoAnalysis.yaml`): the points over 3 sigmas of the baseline of the signal, a pulse of at least 3 of
 them with its maximum over 5 sigmas, then its peaks over 20 ADC, one per pulse (5 us apart). So:
 
 - two peaks in the window (of any vetoes: a muon crossing the shielding goes through several), or one
-  saturating (a muon in a veto of high gain), reject the event; a single peak below the saturation passes:
-  mostly an accidental peak (with one peak rejecting, about 20 % of the X-rays were lost), or a muon seen by
-  a single veto. It is not a threshold on the sum of the vetoes, nor on a veto being "on" during the event;
-- there is no threshold in ADC (the gains of the vetoes differ, a muon gives from ~300 to ~3300 ADC): the
-  threshold is relative to the noise of each veto;
-- the peaks out of the window, before the trigger or delayed (e.g. neutron captures), are not used by the
-  cut (the BDT uses them);
+  over 1400 ADC (a muon seen by a single veto), reject the event; a single smaller peak passes: mostly an
+  accidental peak (with one peak rejecting, about 20 % of the X-rays were lost; ~10 % of the accidental
+  peaks are over 1400 ADC). Until 2026-12-02 the single peak had to saturate the ADC (3500 ADC): 10 of the
+  98 events of 1 to 10 keV in r < 2 cm selected by the BDT of the Micromegas in the four campaigns passed
+  with a single peak of 1400 to 3500 ADC, 7 of them at 7 to 10 keV (copper fluorescence of a muon). It is
+  not a threshold on the sum of the vetoes, nor on a veto being "on" during the event;
+- the peaks are detected relative to the noise of each veto (the gains of the vetoes differ, a muon gives
+  from ~300 to ~3300 ADC); 1400 ADC only marks the large single pulses;
+- the peaks out of the window, before the trigger or delayed (e.g. neutron captures), are not used: in the
+  events passing the cut there is no excess of groups of vetoes before or after the trigger (a wider window
+  or a sliding window of groups of vetoes rejected a few more events at the cost of more accidentals);
 - the events without veto peaks pass, also those without veto data.
 
 The vetoes see many accidental peaks, not related to the event (flat in time, from almost every veto; runs
