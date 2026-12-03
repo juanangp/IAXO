@@ -31,8 +31,9 @@
 //   5. the rate of each pair in each energy window and fiducial region: BDT MM+vetoes, BDT MM + veto cut and
 //      log odds + veto cut;
 //   6. the hitmaps (position of the main track) of all the runs, with the fiducial rings: the calibrations
-//      (all their events), the background before the selections in the region of interest with the sanity
-//      cuts (cuts.yaml:sanity), and the events left by each selection in the region of interest;
+//      (all their events) and the background before the selections in the region of interest (logarithmic
+//      scale: a noisy spot does not hide the rest; its position in the log), and the events left by each
+//      selection in the region of interest;
 //   7. the observables of the BDTs: their importance and their separation between signal and background.
 // Launched in the folder of the datasets (<output dir>/datasets) with the file of pairs (HighLevel.sh does):
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "../pairs.txt")'
@@ -57,7 +58,6 @@
 #include <TLegend.h>
 #include <TList.h>
 #include <TMath.h>
-#include <TRestCut.h>
 #include <TRestDataSet.h>
 #include <TRestDataSetTMVA.h>
 #include <TStyle.h>
@@ -122,9 +122,6 @@ const char* kRadius2 =
     "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX + "
     "trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY";
 const char* kPeak = "calib_Energy > 4 && calib_Energy < 8";
-// The sanity cuts (cuts.yaml:sanity, beside this macro), generic: the events whose observables are not
-// meaningful (e.g. a main track without hits in a projection, its position 0); read by Sanity()
-std::string gSanity = "true";
 // The events seen by the training of the BDTs (odd eventID) and those never seen (even), Training.yaml
 const std::array<const char*, 2> kParities = {"eventID % 2 == 1", "eventID % 2 == 0"};
 // The peaks of the calibration where the efficiency of the selections is measured: the 55Fe peak (where the
@@ -236,9 +233,9 @@ struct Pair {
     std::unique_ptr<TH1D> calibrationPassed[3][2];         // calibration (r < 1 cm) left by the selection
     std::unique_ptr<TH1D> calibrationAll[3];               // calibration (r < 1 cm) of each method
     std::unique_ptr<TH1D> calibrationSpectrum;             // normalized, page 1
-    // Hitmaps: the calibration and the background before the selections (region of interest, sanity cuts)
+    // Hitmaps: the calibration and the background before the selections (region of interest)
     std::unique_ptr<TH2D> calibrationHitmap, backgroundHitmap;
-    // Without a selection (the sanity cuts only), without (0) and with (1) the veto cut: the counts of the
+    // Without a selection, without (0) and with (1) the veto cut: the counts of the
     // calibration (r < 1 cm) and of the background (scaled by time below) at the peaks of
     // kEfficiencyWindows ([veto cut][window]), the efficiency on the calibration, and the background in each
     // fiducial region and window ([veto cut][radius][window])
@@ -475,14 +472,14 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
     return result;
 }
 
-// The events of a dataset with the sanity cuts in r < 1 cm at the peaks of kEfficiencyWindows, without and
+// The events of a dataset in r < 1 cm at the peaks of kEfficiencyWindows, without and
 // with the veto cut ([veto cut][window]), and in each fiducial region and window of the background ([veto
 // cut][radius][window])
 void CountWithoutSelection(TRestDataSet& dataSet, double peaks[2][2], double regions[2][2][2]) {
-    auto sane = dataSet.GetDataFrame().Filter(gSanity);
+    auto all = dataSet.GetDataFrame();
     ROOT::RDF::RResultPtr<ULong64_t> peakCounts[2][2], regionCounts[2][2][2];
     for (int v = 0; v < 2; v++) {
-        auto frame = sane.Filter(v == 0 ? std::string("true") : NoVeto());
+        auto frame = all.Filter(v == 0 ? std::string("true") : NoVeto());
         for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
             const auto [lo, hi] = kEfficiencyWindows[w];
             peakCounts[v][w] = frame.Filter(Fiducial(kRadii[0])).Filter(EnergyWindow(lo, hi)).Count();
@@ -544,13 +541,6 @@ std::vector<std::string> ReadPairs(const std::string& directory, const std::stri
 void DataChainSummary(const std::string& directory = ".", const std::string& pairsFile = "../pairs.txt",
                       const std::string& outputFileName = "DataChainSummary.pdf") {
     gStyle->SetOptStat(0);
-    // The sanity cuts of cuts.yaml, in the folder of this macro
-    const std::string cutsFile = std::string(gSystem->GetDirName(__FILE__)) + "/cuts.yaml";
-    try {
-        gSanity = TRestCut(cutsFile, "sanity").GetExpression();
-    } catch (const std::exception& error) {
-        std::printf("%s: %s (no sanity cuts)\n", cutsFile.c_str(), error.what());
-    }
     const auto names = ReadPairs(directory, pairsFile);
     if (names.empty()) {
         std::printf("No pair of %s with its datasets in %s\n", pairsFile.c_str(), directory.c_str());
@@ -656,7 +646,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         gains.push_back(std::move(gain));
         resolutions.push_back(std::move(resolution));
         // The background: its files, its time (of the runs, the same in the selected datasets) and the
-        // hitmap before the selections in the region of interest, with the sanity cuts
+        // hitmap before the selections in the region of interest
         double seconds = 0;
         if (!pair.background.empty() && Exists(backgroundFile(backgroundSample, "Calibrated"))) {
             TRestDataSet background(backgroundFile(backgroundSample, "Calibrated"));
@@ -664,7 +654,6 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             pair.backgroundFiles = background.GetRuns().size();
             auto hitmap = background.GetDataFrame()
                               .Filter(roi)
-                              .Filter(gSanity)
                               .Define("x", kPositionX)
                               .Define("y", kPositionY)
                               .Histo2D(hitmapModel, "x", "y");
@@ -1006,7 +995,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         }
         finalNumbers.push_back(line);
     }
-    // Without a selection: the sanity cuts only, and the veto cut alone (with vetoes)
+    // Without a selection, and with the veto cut alone (with vetoes)
     for (int v = 0; v < (gVetoes ? 2 : 1); v++) {
         Efficiency efficiency[2];
         double counts[2][2] = {}, seconds = 0;
@@ -1022,7 +1011,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                 efficiency[w].passed += c.noSelectionEfficiency[v][w].passed;
             }
         }
-        std::string line = Form("%-22s %13s %13s", v == 0 ? "Sanity cuts only" : "Veto cut only",
+        std::string line = Form("%-22s %13s %13s", v == 0 ? "No selection" : "Veto cut only",
                                 EfficiencyCell(efficiency[0]).c_str(), EfficiencyCell(efficiency[1]).c_str());
         for (size_t r = 0; r < kRadii.size(); r++) {
             for (size_t w = 0; w < kWindows.size(); w++) {
@@ -1034,11 +1023,10 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         finalNumbers.push_back(line);
     }
     finalNumbers.push_back(
-        "Background: counts and rate (c/keV/cm2/s); without counts, < the 68 % upper limit. Sanity cuts "
-        "(cuts.yaml:sanity) only: no");
+        "Background: counts and rate (c/keV/cm2/s); without counts, < the 68 % upper limit. Veto cut only: "
+        "no");
     finalNumbers.push_back(
-        "selection; veto cut only: the sanity cuts and the veto cut (no two veto peaks within 0.5 us at the "
-        "trigger, none over 1400 ADC)");
+        "selection but the veto cut (no two veto peaks within 0.5 us at the trigger, none over 1400 ADC)");
     std::printf("\n");
     for (const auto& line : finalNumbers) std::printf("%s\n", line.c_str());
 
@@ -1306,7 +1294,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     keep.clear();
 
     // 6. Hitmaps of all the runs (all the pairs summed), with the fiducial rings: the calibrations and
-    // the background before the selections in the region of interest with the sanity cuts (a page each), and
+    // the background before the selections in the region of interest (a page each, logarithmic scale), and
     // the events left by each selection in the region of interest
     gStyle->SetPalette(kBird);
     const std::string roiName = Form("%.0f-%.0f keV", kWindows[0].first, kWindows[0].second);
@@ -1322,13 +1310,21 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             if (source) h->Add(source);
         }
         h->SetTitle(panel == 0 ? "Calibrations, all the runs;X (mm);Y (mm);Events"
-                               : Form("Background before the selections (sanity cuts), %s, all the runs;"
-                                      "X (mm);Y (mm);Events",
+                               : Form("Background before the selections, %s, all the runs;X (mm);Y (mm);"
+                                      "Events",
                                       roiName.c_str()));
+        // The bin with the most events (e.g. a noisy spot of the background), in the log
+        int binX = 0, binY = 0, binZ = 0;
+        h->GetMaximumBin(binX, binY, binZ);
+        std::printf("%s hitmap: the most events, %.0f of %.0f, in the bin at x = %.2f mm, y = %.2f mm\n",
+                    panel == 0 ? "Calibration" : "Background", h->GetBinContent(binX, binY), h->Integral(),
+                    h->GetXaxis()->GetBinCenter(binX), h->GetYaxis()->GetBinCenter(binY));
         h->GetZaxis()->SetTitleOffset(1.2);
+        gPad->SetLogz();
         h->Draw("colz");
         DrawRings(keep, 0.03);
         canvas.Print(outputFileName.c_str());
+        gPad->SetLogz(0);
         keep.push_back(std::move(h));
         keep.clear();
     }

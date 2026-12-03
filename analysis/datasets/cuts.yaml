@@ -25,14 +25,6 @@ backgroundWindow10:
   conditions:
     range: "calib_Energy > 1 && calib_Energy < 10"
 
-# The sanity cuts, generic (not of a selection): the events whose observables are not meaningful, left out
-# of the background before the selections (DataChainSummary.C): the main track with hits in both projections
-# (without hits in one, its mean position there is 0: events on the axes and the centre of the readout)
-sanity:
-  class: "TRestCut"
-  conditions:
-    track: "trackAnalysis_MaxTrack_XZ_NHits > 0 && trackAnalysis_MaxTrack_YZ_NHits > 0"
-
 # The fiducial region: the main track within 1 cm of the centre of the readout (r < 10 mm), that of the
 # calibration and of the background; the background is also given within 2 cm (r < 20 mm)
 fiducial:

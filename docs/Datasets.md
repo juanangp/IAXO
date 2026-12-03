@@ -219,10 +219,10 @@ or background) is checked against its file names. The scripts write the pairs be
      background of the BDTs in the events of odd eventID, seen by the training, and of even eventID, never
      seen: the same within their errors if the BDT is not overtrained), background rates in r < 1 and 2 cm
      and in 1-7 and 1-10 keV, the final numbers (efficiencies and background of all the pairs with each
-     selection, and without a selection, the sanity cuts alone and with the veto cut; first page of the
-     PDF), the background spectra of all the pairs, and the hitmaps of the
-     main track (the background before the selections with the generic sanity cuts, `cuts.yaml:sanity`: a
-     main track with hits in both projections). It can be made again alone, in the folder of the datasets:
+     selection, and without a selection, alone and with the veto cut; first page of the PDF), the
+     background spectra of all the pairs, and the hitmaps of the main track (logarithmic scale; the bin with
+     the most events in the log, e.g. a noisy spot). It can be made again alone, in the folder of the
+     datasets:
 
      ```bash
      restRoot -l -b -q -e \
