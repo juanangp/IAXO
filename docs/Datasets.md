@@ -175,8 +175,9 @@ ranges first-last). A calibration can be on several lines (with the same exclude
 background; a background is on a single line, and needs a calibration. The type of each run (calibration
 or background) is checked against its file names. The scripts write the pairs before starting.
 
-1. `DataChain.sh`, step 1: each FEMDAQ file of every run of the data dir (`Run<run>_..._<subrun>.root`, of
-   type Calibration or Background) goes through `RawToTracks.yaml` and `VetoAnalysis.yaml`, in the folder
+1. `DataChain.sh`, step 1: each FEMDAQ file (`Run<run>_..._<subrun>.root`) of the runs of the pairs, without
+   their excluded subruns (with `ALL_RUNS=1`, of every run of the data dir of type Calibration or
+   Background), goes through `RawToTracks.yaml` and `VetoAnalysis.yaml`, in the folder
    of its run (`<output dir>/<run>`), `jobs` files at a time (8 by default, 1-2 GB of memory each). A file
    already processed (marker `<output>.done`) is skipped, so the script can be launched again after a stop
    or when new runs are taken, without analysing a file twice.

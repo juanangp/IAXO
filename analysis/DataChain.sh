@@ -3,8 +3,8 @@
 # strips, FEM 1 the vetoes if any, type Calibration or Background), with the configurations of this
 # repository (docs/Datasets.md), with vetoes (the IAXOLab) or without them (VETOES=0, e.g. the LSC), in two
 # steps:
-#   1. every file of every run of the data dir (Calibration and Background, all of them, whether they are
-#      used in the selection or not): RawToTracks.yaml (Micromegas, R<run>_<subrun>_ANA_...) and
+#   1. every file of the runs of the file of pairs not excluded (with ALL_RUNS=1, every file of every run of
+#      the data dir, Calibration and Background): RawToTracks.yaml (Micromegas, R<run>_<subrun>_ANA_...) and
 #      VetoAnalysis.yaml (vetoes, R<run>_<subrun>_VETO_...; not with VETOES=0), in the folder of its run
 #      (<output dir>/<run>),
 #      several files at a time; a file already processed is skipped (a marker <output>.done is written when
@@ -37,6 +37,8 @@
 # are about as large as the inputs (~1 GB per file of 1.1 GB: ANA ~0.8 GB, VETO ~0.2 GB).
 # Environment variables (optional):
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
+#   ALL_RUNS=1: step 1 on every file of every run of the data dir, the excluded subruns and the runs not in
+#     the file of pairs included (by default only the files of the pairs not excluded);
 #   VETOES: 1 (default), the runs have vetoes (FEM 1); 0, without vetoes: only the Micromegas;
 #   RAW_TO_TRACKS_OPTIONS, VETO_OPTIONS: options of the two pipelines for every run, e.g.
 #     "--set sampling=20ns";
@@ -62,6 +64,7 @@ step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
 vetoes=${VETOES:-1}
 runOptionsFile=${RUN_OPTIONS:-}
+allRuns=${ALL_RUNS:-0}
 # The kind of the datasets of a run: the Micromegas combined with the vetoes, or the Micromegas alone
 if [ "$vetoes" != "0" ] && [ "$vetoes" != "1" ]; then
     echo "VETOES must be 0 or 1"
@@ -227,13 +230,19 @@ processFile() {
 }
 
 if [ "$step" = "all" ] || [ "$step" = "files" ]; then
+    # The runs of the pairs without their excluded subruns, or with ALL_RUNS=1 every file of the data dir
+    filesRuns="${calibrations[*]} ${backgrounds[*]}"
+    [ "$allRuns" = "1" ] && filesRuns=$runs
     running=0
-    for run in $runs; do
+    for run in $filesRuns; do
         folder=$outputDir/$run
         doCommand mkdir -p "$folder"
         printf -v run5 "%05d" "$run"
         for file in "$dataDir"/Run"${run5}"_*_[0-9][0-9][0-9].root; do
             [ -f "$file" ] || continue
+            subrun=${file%.root}
+            subrun=${subrun##*_}
+            [ "$allRuns" != "1" ] && isExcluded "$subrun" "${excluded[$run]}" && continue
             if [ "$dryRun" = "1" ]; then
                 processFile "$file" "$folder"
                 continue
