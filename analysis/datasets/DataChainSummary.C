@@ -20,17 +20,19 @@
 // seen), the same within their errors if the BDT is not overtrained. In the fiducial regions r < 1 cm and
 // r < 2 cm and in the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables (pairs,
 // calibration files, the BDTs, efficiency of each selection on the calibration at the 55Fe peak and at the
-// argon escape peak, ~3 keV, the check of the training, background) and DataChainSummary.pdf:
+// argon escape peak, ~3 keV, the check of the training, background, and the final numbers: the efficiency and
+// the background of all the pairs with each selection) and DataChainSummary.pdf:
+//   0. the final numbers (as in the log);
 //   1. the calibrated spectra of the calibrations (r < 1 cm, normalized);
 //   2. the 55Fe peak in ADC (the gain) and its FWHM of each file of the calibrations against time;
 //   3. the spectrum of all the calibrations (r < 1 cm) before and after each selection, and the efficiency of
 //      each selection against the energy;
-//   4. the background spectra after each selection in each fiducial region (rate, each pair and their sum);
+//   4. the background spectra after each selection in each fiducial region (rate of all the pairs);
 //   5. the rate of each pair in each energy window and fiducial region: BDT MM+vetoes, BDT MM + veto cut and
 //      log odds + veto cut;
 //   6. the hitmaps (position of the main track) of all the runs, with the fiducial rings: the calibrations
-//      (all their events), the background before the selections in the region of interest, and the events
-//      left by each selection in the region of interest (a colour per pair);
+//      (all their events), the background before the selections in the region of interest with the sanity
+//      cuts (cuts.yaml:sanity), and the events left by each selection in the region of interest;
 //   7. the observables of the BDTs: their importance and their separation between signal and background.
 // Launched in the folder of the datasets (<output dir>/datasets) with the file of pairs (HighLevel.sh does):
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/DataChainSummary.C+(".", "../pairs.txt")'
@@ -55,6 +57,7 @@
 #include <TLegend.h>
 #include <TList.h>
 #include <TMath.h>
+#include <TRestCut.h>
 #include <TRestDataSet.h>
 #include <TRestDataSetTMVA.h>
 #include <TStyle.h>
@@ -119,6 +122,9 @@ const char* kRadius2 =
     "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX + "
     "trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY";
 const char* kPeak = "calib_Energy > 4 && calib_Energy < 8";
+// The sanity cuts (cuts.yaml:sanity, beside this macro), generic: the events whose observables are not
+// meaningful (e.g. a main track without hits in a projection, its position 0); read by Sanity()
+std::string gSanity = "true";
 // The events seen by the training of the BDTs (odd eventID) and those never seen (even), Training.yaml
 const std::array<const char*, 2> kParities = {"eventID % 2 == 1", "eventID % 2 == 0"};
 // The peaks of the calibration where the efficiency of the selections is measured: the 55Fe peak (where the
@@ -230,7 +236,7 @@ struct Pair {
     std::unique_ptr<TH1D> calibrationPassed[3][2];         // calibration (r < 1 cm) left by the selection
     std::unique_ptr<TH1D> calibrationAll[3];               // calibration (r < 1 cm) of each method
     std::unique_ptr<TH1D> calibrationSpectrum;             // normalized, page 1
-    // Hitmaps: the calibration and the background before the BDTs (region of interest)
+    // Hitmaps: the calibration and the background before the selections (region of interest, sanity cuts)
     std::unique_ptr<TH2D> calibrationHitmap, backgroundHitmap;
     // The name shown: the calibration run and the background run, e.g. "340/342"
     std::string Label() const { return name + "/" + (background.empty() ? "-" : background); }
@@ -496,6 +502,13 @@ std::vector<std::string> ReadPairs(const std::string& directory, const std::stri
 void DataChainSummary(const std::string& directory = ".", const std::string& pairsFile = "../pairs.txt",
                       const std::string& outputFileName = "DataChainSummary.pdf") {
     gStyle->SetOptStat(0);
+    // The sanity cuts of cuts.yaml, in the folder of this macro
+    const std::string cutsFile = std::string(gSystem->DirName(__FILE__)) + "/cuts.yaml";
+    try {
+        gSanity = TRestCut(cutsFile, "sanity").GetExpression();
+    } catch (const std::exception& error) {
+        std::printf("%s: %s (no sanity cuts)\n", cutsFile.c_str(), error.what());
+    }
     const auto names = ReadPairs(directory, pairsFile);
     if (names.empty()) {
         std::printf("No pair of %s with its datasets in %s\n", pairsFile.c_str(), directory.c_str());
@@ -600,7 +613,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         gains.push_back(std::move(gain));
         resolutions.push_back(std::move(resolution));
         // The background: its files, its time (of the runs, the same in the selected datasets) and the
-        // hitmap before the selections in the region of interest
+        // hitmap before the selections in the region of interest, with the sanity cuts
         double seconds = 0;
         if (!pair.background.empty() && Exists(backgroundFile(backgroundSample, "Calibrated"))) {
             TRestDataSet background(backgroundFile(backgroundSample, "Calibrated"));
@@ -608,6 +621,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             pair.backgroundFiles = background.GetRuns().size();
             auto hitmap = background.GetDataFrame()
                               .Filter(roi)
+                              .Filter(gSanity)
                               .Define("x", kPositionX)
                               .Define("y", kPositionY)
                               .Histo2D(hitmapModel, "x", "y");
@@ -867,6 +881,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     std::printf("\nBackground: each cell the counts and the rate (c/keV/cm2/s) +- its statistical error "
                 "(sqrt of the\ncounts); without counts, < the 68 %% upper limit; - the selection is missing "
                 "(no Dataset_Background\n<B>_<kind>_<method>_Selected.root); Bkg h: the time of the runs\n");
+    Counts allCounts[2][2][kNSelections];  // all the pairs: [radius][window][selection]
+    double allHours = 0;
     for (size_t r = 0; r < kRadii.size(); r++) {
         for (size_t w = 0; w < kWindows.size(); w++) {
             const double area = AreaCm2(kRadii[r]);
@@ -900,18 +916,68 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             }
             // All the pairs with each selection
             std::printf("%-15s %7.1f", "All", hours);
+            allHours = hours;
             for (size_t s : shownSelections) {
                 const auto t = MakeCounts(totals[s], seconds[s], area, width);
+                if (seconds[s] > 0) allCounts[r][w][s] = t;
                 std::printf(" %26s", seconds[s] > 0 ? Cell(t).c_str() : "-");
             }
             std::printf("\n");
         }
     }
 
+    // The final numbers: all the pairs with each selection, the efficiency on the calibrations and the
+    // background in each fiducial region and energy window (counts and rate), in the log and on page 0
+    std::vector<std::string> finalNumbers;
+    finalNumbers.push_back(Form("Final numbers: %zu pairs, %.1f h of background, the cut at 80 %% of the "
+                                "calibration of each pair",
+                                pairs.size(), allHours));
+    finalNumbers.push_back(Form("%-22s %13s %13s", "Selection", "Eff. 6 keV %", "Eff. 3 keV %"));
+    for (size_t r = 0; r < kRadii.size(); r++) {
+        for (size_t w = 0; w < kWindows.size(); w++) {
+            const std::string region =
+                Form("r < %.0f cm, %.0f-%.0f keV", kRadii[r] / 10, kWindows[w].first, kWindows[w].second);
+            finalNumbers.back() += Form(" %22s", region.c_str());
+        }
+    }
+    for (size_t s : shownSelections) {
+        std::string line = Form("%-22s %13s %13s", kSelections[s].name,
+                                EfficiencyCell(allEfficiencies[s][0]).c_str(),
+                                EfficiencyCell(allEfficiencies[s][1]).c_str());
+        for (size_t r = 0; r < kRadii.size(); r++) {
+            for (size_t w = 0; w < kWindows.size(); w++) {
+                const Counts& k = allCounts[r][w][s];
+                std::string cell = "-";
+                if (k.high > 0) {
+                    cell = k.counts > 0 ? Form("%.0f  %.2e", k.counts, k.rate) : Form("0  < %.1e", k.high);
+                }
+                line += Form(" %22s", cell.c_str());
+            }
+        }
+        finalNumbers.push_back(line);
+    }
+    finalNumbers.push_back(
+        "Background: counts and rate (c/keV/cm2/s); without counts, < the 68 % upper limit");
+    std::printf("\n");
+    for (const auto& line : finalNumbers) std::printf("%s\n", line.c_str());
+
     // Plots
     TCanvas canvas("summary", "IAXO-D1 pairs", 1200, 800);
     canvas.Print((outputFileName + "[").c_str());
     std::vector<std::unique_ptr<TObject>> keep;  // objects drawn on the current page
+
+    // 0. The final numbers, in a monospace font
+    canvas.Clear();
+    for (size_t i = 0; i < finalNumbers.size(); i++) {
+        auto text = std::make_unique<TLatex>(0.02, 0.9 - 0.05 * i, finalNumbers[i].c_str());
+        text->SetNDC();
+        text->SetTextFont(82);
+        text->SetTextSize(0.016);
+        text->Draw();
+        keep.push_back(std::move(text));
+    }
+    canvas.Print(outputFileName.c_str());
+    keep.clear();
 
     // 1. Calibration spectra
     canvas.Clear();
@@ -1075,38 +1141,27 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             const auto [b, v, name] = kSelections[s];
             canvas.cd(r * shownSelections.size() + i + 1);
             gPad->SetLogy();
-            auto legend = std::make_unique<TLegend>(0.65, 0.6, 0.88, 0.88);
-            double maximum = 0, seconds = 0;
-            for (const auto& c : pairs) {
-                if (c.spectra[b][v][r]) maximum = std::max(maximum, c.spectra[b][v][r]->GetMaximum());
-            }
-            auto sum = std::make_unique<TH1D>(Form("sum_%zu_%zu", s, r), "", nBins, 0, 14);
+            // All the pairs: their rates weighted by their time
+            double seconds = 0;
+            const std::string title =
+                Form("%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)", name, kRadii[r] / 10);
+            auto sum = std::make_unique<TH1D>(Form("sum_%zu_%zu", s, r), title.c_str(), nBins, 0, 14);
             sum->SetDirectory(nullptr);
-            first = true;
-            for (size_t c = 0; c < pairs.size(); c++) {
-                auto h = pairs[c].spectra[b][v][r].get();
+            sum->Sumw2();
+            for (const auto& c : pairs) {
+                auto h = c.spectra[b][v][r].get();
                 if (!h) continue;
-                h->SetTitle(Form("%s, r < %.0f cm;Energy (keV);Rate (c/keV/cm^{2}/s)", name, kRadii[r] / 10));
-                h->SetLineColor(kColors[c % kColors.size()]);
-                h->SetMaximum(10 * std::max(maximum, 1e-8));
-                h->SetMinimum(1e-7);
-                h->Draw(first ? "hist" : "hist same");
-                first = false;
-                legend->AddEntry(h, pairs[c].Label().c_str(), "l");
-                sum->Add(h, pairs[c].seconds[b]);
-                seconds += pairs[c].seconds[b];
+                sum->Add(h, c.seconds[b]);
+                seconds += c.seconds[b];
             }
-            if (seconds > 0) {
-                sum->Scale(1 / seconds);
-                sum->SetLineColor(kBlack);
-                sum->SetLineWidth(2);
-                sum->Draw("E same");
-                legend->AddEntry(sum.get(), "All", "l");
-            }
-            legend->SetTextSize(0.05);
-            legend->Draw();
+            if (seconds > 0) sum->Scale(1 / seconds);
+            sum->SetLineColor(kBlack);
+            sum->SetLineWidth(2);
+            sum->SetMaximum(10 * std::max(sum->GetMaximum(), 1e-8));
+            sum->SetMinimum(1e-7);
+            sum->Draw("hist");
+            sum->Draw("E same");
             keep.push_back(std::move(sum));
-            keep.push_back(std::move(legend));
         }
     }
     canvas.Print(outputFileName.c_str());
@@ -1170,8 +1225,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     keep.clear();
 
     // 6. Hitmaps of all the runs (all the pairs summed), with the fiducial rings: the calibrations and
-    // the background before the BDTs in the region of interest (a page each), and the events left by each
-    // selection in the region of interest (a colour per pair)
+    // the background before the selections in the region of interest with the sanity cuts (a page each), and
+    // the events left by each selection in the region of interest
     gStyle->SetPalette(kBird);
     const std::string roiName = Form("%.0f-%.0f keV", kWindows[0].first, kWindows[0].second);
     for (int panel = 0; panel < 2; panel++) {
@@ -1186,8 +1241,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             if (source) h->Add(source);
         }
         h->SetTitle(panel == 0 ? "Calibrations, all the runs;X (mm);Y (mm);Events"
-                               : Form("Background before the selections, %s, all the runs;X (mm);Y "
-                                      "(mm);Events",
+                               : Form("Background before the selections (sanity cuts), %s, all the runs;"
+                                      "X (mm);Y (mm);Events",
                                       roiName.c_str()));
         h->GetZaxis()->SetTitleOffset(1.2);
         h->Draw("colz");
@@ -1210,27 +1265,26 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         frame->SetDirectory(nullptr);
         frame->Draw("AXIS");
         DrawRings(keep, 0.04);
-        auto legend = std::make_unique<TLegend>(0.17, 0.04, 0.83, 0.27);
-        legend->SetNColumns(2);
-        size_t events = 0;
-        for (size_t c = 0; c < pairs.size(); c++) {
-            const auto& x = pairs[c].selectedX[b][v];
-            const auto& y = pairs[c].selectedY[b][v];
-            if (x.empty()) continue;
+        // The events of all the pairs
+        std::vector<double> x, y;
+        for (const auto& c : pairs) {
+            x.insert(x.end(), c.selectedX[b][v].begin(), c.selectedX[b][v].end());
+            y.insert(y.end(), c.selectedY[b][v].begin(), c.selectedY[b][v].end());
+        }
+        if (!x.empty()) {
             auto points = std::make_unique<TGraph>(x.size(), x.data(), y.data());
             points->SetMarkerStyle(20);
             points->SetMarkerSize(0.6);
-            points->SetMarkerColor(kColors[c % kColors.size()]);
+            points->SetMarkerColor(kBlue + 1);
             points->Draw("P same");
-            legend->AddEntry(points.get(), Form("%s: %zu", pairs[c].Label().c_str(), x.size()), "p");
-            events += x.size();
             keep.push_back(std::move(points));
         }
-        legend->SetHeader(Form("Events: %zu", events));
-        legend->SetTextSize(0.04);
-        legend->Draw();
+        auto events = std::make_unique<TLatex>(0.17, 0.2, Form("Events: %zu", x.size()));
+        events->SetNDC();
+        events->SetTextSize(0.05);
+        events->Draw();
         keep.push_back(std::move(frame));
-        keep.push_back(std::move(legend));
+        keep.push_back(std::move(events));
     }
     canvas.Print(outputFileName.c_str());
     keep.clear();

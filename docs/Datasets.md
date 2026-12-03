@@ -218,8 +218,10 @@ or background) is checked against its file names. The scripts write the pairs be
      and at the escape peak of argon (~3 keV), the check of the training (efficiency at the 55Fe peak and
      background of the BDTs in the events of odd eventID, seen by the training, and of even eventID, never
      seen: the same within their errors if the BDT is not overtrained), background rates in r < 1 and 2 cm
-     and in 1-7 and 1-10 keV, and the hitmaps of the main track. It can be made again alone, in the folder
-     of the datasets:
+     and in 1-7 and 1-10 keV, the final numbers (efficiencies and background of all the pairs with each
+     selection, first page of the PDF), the background spectra of all the pairs, and the hitmaps of the
+     main track (the background before the selections with the generic sanity cuts, `cuts.yaml:sanity`: a
+     main track with hits in both projections). It can be made again alone, in the folder of the datasets:
 
      ```bash
      restRoot -l -b -q -e \
