@@ -1,6 +1,6 @@
 # Energy calibration of datasets (TRestDataSetProcessManager) with the energy of the main track of a
 # TRestTrackAnalysisProcess named trackAnalysis (DataSet.yaml). The peaks are fitted in the
-# calibration dataset of the Micromegas (Dataset_<sample>_MM.root, generated with REST_GenerateDataSet), in
+# calibration dataset of the Micromegas (Dataset_<sample>_MM.root, generated with DataSet.yaml), in
 # the fiducial region; the same configuration calibrates the calibration and the background datasets, of
 # the Micromegas (_MM) or combined with the vetoes (_Combined, Combine.yaml):
 #   restManager --c Calibration.yaml --i Dataset_Calibration_Combined.root

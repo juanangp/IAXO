@@ -1,6 +1,7 @@
 # The samples of the BDT trained with all the runs of the selection (../HighLevel.sh), datasets merged from
 # the combined and calibrated datasets of the runs (Dataset_<sample>_Combined_Calibrated.root, step 2 of
-# ../DataChain.sh) by REST_GenerateDataSet:
+# ../DataChain.sh) by restManager, --i the files (a pattern, quoted), --o the dataset and the parameter
+# sample:
 #   - signal: all the calibrations, their events with an odd eventID, the 55Fe and escape peaks
 #     (cuts.yaml:trainingEnergy) in the fiducial region;
 #   - background: all the backgrounds, their events with an odd eventID, in 1-10 keV
@@ -8,26 +9,31 @@
 # The BDT classifies then all the events of each run; those of even eventID, never seen by the training,
 # check it (DataChainSummary.C: their efficiency and background as those of odd eventID if not overtrained).
 # e.g.
-#   restRoot -l -b -q -e 'REST_GenerateDataSet("Training.yaml", "signal",
-#       "Dataset_TrainingSignal_Combined_Calibrated.root", "training/signal/*.root")'
+#   restManager --c Training.yaml --set sample=signal --i "training/signal/*.root" \
+#       --o Dataset_TrainingSignal_Combined_Calibrated.root
 # The eventID of a run has no relation with the event: odd and even are two random halves.
 
-oddEvents:
-  class: "TRestCut"
-  conditions:
-    odd: "eventID % 2 == 1"
-trainingEnergy: {include: "cuts.yaml:trainingEnergy"}
-fiducial: {include: "cuts.yaml:fiducial"}
-backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
+parameters:
+  sample: "signal"
 
-signal:
-  class: "TRestDataSet"
-  filePattern: "training/signal/*.root"  # replaced by the fourth argument of the macro
-  cuts: ["oddEvents", "trainingEnergy", "fiducial"]
-  outputFileName: "Dataset_TrainingSignal_Combined_Calibrated.root"
+manager:
+  class: "TRestManager"
+  name: "manager"
 
-background:
-  class: "TRestDataSet"
-  filePattern: "training/background/*.root"
-  cuts: ["oddEvents", "backgroundWindow10"]
-  outputFileName: "Dataset_TrainingBackground_Combined_Calibrated.root"
+  oddEvents:
+    class: "TRestCut"
+    conditions:
+      odd: "eventID % 2 == 1"
+  trainingEnergy: {include: "cuts.yaml:trainingEnergy"}
+  fiducial: {include: "cuts.yaml:fiducial"}
+  backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
+
+  dataSet:
+    class: "TRestDataSet"
+    filePattern: "training/${PARAM:sample}/*.root"  # --i
+    cuts:
+      select: "${PARAM:sample}"
+      cases:
+        signal: ["oddEvents", "trainingEnergy", "fiducial"]
+        background: ["oddEvents", "backgroundWindow10"]
+    outputFileName: "Dataset_Training_Combined_Calibrated.root"  # --o

@@ -92,11 +92,11 @@ changeTo() {
 }
 
 changeTo "$outputDir/datasets" || exit 1
-# A dataset of Training.yaml: generate <section> <output> <input pattern>
+# A dataset of Training.yaml: generate <sample: signal or background> <output> <input pattern>
 generate() {
     local name=${2#Dataset_}
-    execute "$logs/training_${name%.root}.log" 0 restRoot -l -b -q -e \
-        "REST_GenerateDataSet(\"$config/datasets/Training.yaml\", \"$1\", \"$2\", \"$3\")"
+    execute "$logs/training_${name%.root}.log" 0 restManager --c "$config/datasets/Training.yaml" \
+        --set sample="$1" --i "$3" --o "$2"
 }
 
 # 1. The samples of the training: all the runs of the file, their odd events

@@ -13,8 +13,8 @@ each one adding its own (the tags `[sample]` and `[kind]` of their `inputFormat`
 
 | Kind or step | Configuration | Name |
 |---|---|---|
-| Micromegas | `DataSet.yaml` (`REST_GenerateDataSet`) | `Dataset_<sample>_MM.root` |
-| Vetoes | `VetoDataSet.yaml` (`REST_GenerateDataSet`) | `Dataset_<sample>_Veto.root` |
+| Micromegas | `DataSet.yaml` | `Dataset_<sample>_MM.root` |
+| Vetoes | `VetoDataSet.yaml` | `Dataset_<sample>_Veto.root` |
 | Micromegas and vetoes | `Combine.yaml` | `Dataset_<sample>_Combined.root` |
 | Calibrated | `Calibration.yaml` | `Dataset_<sample>_<kind>_Calibrated.root` |
 | BDT of the Micromegas and the vetoes | `TMVA.yaml` | `Dataset_<sample>_<kind>_BDT.root` |
@@ -47,10 +47,10 @@ only the calibration). By hand, for a calibration and a background:
 mkdir -p datasets
 cd datasets
 for s in Calibration Background; do
-  restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
-                       "Dataset_'$s'_MM.root", "<dir>/R*_ANA_*_'$s'.root")'
-  restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/VetoDataSet.yaml", "dataSet",
-                       "Dataset_'$s'_Veto.root", "<dir>/R*_VETO_*_'$s'.root")'
+  restManager --c ../IAXO/analysis/datasets/DataSet.yaml --i "<dir>/R*_ANA_*_${s}.root" \
+      --o Dataset_${s}_MM.root
+  restManager --c ../IAXO/analysis/datasets/VetoDataSet.yaml --i "<dir>/R*_VETO_*_${s}.root" \
+      --o Dataset_${s}_Veto.root
   restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_${s}_MM.root \
       --set vetoDataSet=Dataset_${s}_Veto.root
   restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_${s}_Combined.root \
@@ -112,8 +112,28 @@ them with its maximum over 5 sigmas, then its peaks over 20 ADC, one per pulse (
   from ~300 to ~3300 ADC); 1400 ADC only marks the large single pulses;
 - the peaks out of the window, before the trigger or delayed (e.g. neutron captures), are not used: in the
   events passing the cut there is no excess of groups of vetoes before or after the trigger (a wider window
-  or a sliding window of groups of vetoes rejected a few more events at the cost of more accidentals);
+  or a sliding window of groups of vetoes rejected a few more events at the cost of more accidentals; with
+  all the pairs, below);
 - the events without veto peaks pass, also those without veto data.
+
+The veto peaks out of the window (`analysis/datasets/VetoWindows.C`, in the folder of the datasets): the
+candidates of each background (log odds and veto cut, 1-10 keV) with veto peaks in a window before (-28 to
+-10 us, -10 to -1 us) or after the trigger (3 to 10, 10 to 30, 30 to 60 us), by three criteria (a peak, two
+within 0.5 us, a peak over 1400 ADC), against those expected from the accidentals of their calibration (its
+X-rays with such peaks, also the loss of X-rays of a veto cut extended to that window). With the pairs
+317/318, 333/334, 340/339, 340/342 and 344/346 (2026-12-03; 82 candidates in r < 2 cm, 164 in the readout)
+the peaks are accidental: in r < 2 cm all the windows and criteria agree with the expected numbers (e.g. a
+peak from -28 to -10 us: 53 observed, 52.8 expected), the highest a peak over 1400 ADC from 30 to 60 us (16
+for 10.1, P = 0.05); in the readout three of the 30 tests have P of 0.02 to 0.04 (two within 0.5 us from -10
+to -1 us, 11 for 5.5; from 10 to 30 us, 19 for 12.0, 9 of them in the background 346), as many as expected
+by chance. No window extended improves the figure of merit (e.g. a peak over 1400 ADC from 30 to 60 us in r
+< 2 cm: 0.88 of the X-rays for 66/82 of the background, 0.98 times ε/√B). The 9 events of 346 (listed by
+`VetoWindowEvents`) are at the border of the readout (8 at r = 23-32 mm) with small pairs (43-1400 ADC) of
+different sides or of neighbouring layers, and a few vetoes repeated (Bottom L1 V4, Top L2 V1 and V3): no
+pattern of a captured neutron. Some candidates have a muon-like peak a few us before the window (e.g. 7.7
+keV, r < 2 cm, 2253 ADC at -3.4 us), as a stopped muon decaying could give, but no more than the accidental
+large peaks (10 for 6.5 in the readout from -10 to -1 us, P = 0.12). The signals of the neutrons in the
+vetoes: a simulation of neutrons with the vetoes (below, with `VetoWindowEvents` on its combined dataset).
 
 The vetoes see many accidental peaks, not related to the event (flat in time, from almost every veto; runs
 344 and 346: a large peak in 16 % of the windows of 4 us), so the veto cut also rejects X-rays: its signal
@@ -268,10 +288,10 @@ restManager --c IAXO/analysis/RawToTracks.yaml --i R00001_RAW_U238_chamberBodyVo
     --set input=simulation
 mkdir -p datasets
 cd datasets
-restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
-                     "Dataset_Fe55_MM.root", "../R00001_ANA_fe55_calibration_IAXO.root")'
-restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
-                     "Dataset_U238Body_MM.root", "../R00001_ANA_U238_chamberBodyVolume_IAXO.root")'
+restManager --c ../IAXO/analysis/datasets/DataSet.yaml --i "../R00001_ANA_fe55_calibration_IAXO.root" \
+    --o Dataset_Fe55_MM.root
+restManager --c ../IAXO/analysis/datasets/DataSet.yaml --i "../R00001_ANA_U238_chamberBodyVolume_IAXO.root" \
+    --o Dataset_U238Body_MM.root
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Fe55_MM.root \
     --set calibration=Dataset_Fe55_MM.root
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_U238Body_MM.root \
@@ -316,10 +336,10 @@ restManager --c IAXO/analysis/VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_mu
     --set input=simulation
 mkdir -p datasets
 cd datasets
-restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/DataSet.yaml", "dataSet",
-                     "Dataset_MuonsCRY_MM.root", "../R00001_ANA_cryShowers_muons_IAXO.root")'
-restRoot -l -b -q -e 'REST_GenerateDataSet("../IAXO/analysis/datasets/VetoDataSet.yaml", "dataSet",
-                     "Dataset_MuonsCRY_Veto.root", "../R00001_VETO_cryShowers_muons_IAXO.root")'
+restManager --c ../IAXO/analysis/datasets/DataSet.yaml --i "../R00001_ANA_cryShowers_muons_IAXO.root" \
+    --o Dataset_MuonsCRY_MM.root
+restManager --c ../IAXO/analysis/datasets/VetoDataSet.yaml --i "../R00001_VETO_cryShowers_muons_IAXO.root" \
+    --o Dataset_MuonsCRY_Veto.root
 restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_MuonsCRY_MM.root \
     --set vetoDataSet=Dataset_MuonsCRY_Veto.root
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_MuonsCRY_Combined.root \
@@ -333,6 +353,47 @@ restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml \
 ```
 
 A simulation without vetoes in `BackgroundPlots.yaml`: `--set vetoes=false`.
+
+The signals of the neutrons in the vetoes (the veto peaks before and after the trigger of the background,
+[The veto cut](#the-veto-cut)): the cosmic neutrons measured by HENSA in the IAXOLab (`Cosmics.yaml`,
+generator cosmic), through the same chain with the log odds of the simulated 55Fe (as the data), then
+`VetoWindowEvents` (`VetoWindows.C`) lists the X-ray-like events (1-10 keV), also those rejected by the veto
+cut (`false`), with all their veto peaks (in the window of the signals of the vetoes, -40 to 63 us: the
+captures later than it are not seen, as in the data):
+
+```bash
+restG4 IAXO/simulations/Cosmics.yaml --set generator=cosmic \
+    --set spectrum=hensa_cosmics_indoor_10gev_sincos2 -e 20000 -t 16 2>&1 | tee neutrons_g4.log
+restManager --c IAXO/simulations/Geant4ToRaw.yaml --i Run00001_hensa_cosmics_indoor_10gev_sincos2_IAXO.root \
+    2>&1 | tee neutrons_raw.log
+restManager --c IAXO/analysis/RawToTracks.yaml \
+    --i R00001_RAW_hensa_cosmics_indoor_10gev_sincos2_IAXO.root --set input=simulation \
+    2>&1 | tee neutrons_ana.log
+restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml \
+    --i Run00001_hensa_cosmics_indoor_10gev_sincos2_IAXO.root 2>&1 | tee neutrons_vetoraw.log
+restManager --c IAXO/analysis/VetoAnalysis.yaml \
+    --i R00001_VETORAW_hensa_cosmics_indoor_10gev_sincos2_IAXO.root --set input=simulation \
+    2>&1 | tee neutrons_veto.log
+cd datasets
+restManager --c ../IAXO/analysis/datasets/DataSet.yaml \
+    --i "../R00001_ANA_hensa_cosmics_indoor_10gev_sincos2_IAXO.root" --o Dataset_NeutronsHENSA_MM.root
+restManager --c ../IAXO/analysis/datasets/VetoDataSet.yaml \
+    --i "../R00001_VETO_hensa_cosmics_indoor_10gev_sincos2_IAXO.root" --o Dataset_NeutronsHENSA_Veto.root
+restManager --c ../IAXO/analysis/datasets/Combine.yaml --i Dataset_NeutronsHENSA_MM.root \
+    --set vetoDataSet=Dataset_NeutronsHENSA_Veto.root
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_NeutronsHENSA_Combined.root \
+    --set calibration=Dataset_Fe55_MM.root
+restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_NeutronsHENSA_Combined_Calibrated.root \
+    --set reference=Dataset_Fe55_MM_Calibrated.root
+restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml \
+    --i Dataset_NeutronsHENSA_Combined_LogOdds.root --set reference=Dataset_Fe55_MM_LogOdds.root
+restRoot -l -b -q -e '.L ../IAXO/analysis/datasets/VetoWindows.C+' \
+    -e 'VetoWindowEvents("Dataset_NeutronsHENSA_Combined_LogOddsSelected.root", -40, 63, -1, false)' \
+    2>&1 | tee neutrons_vetowindows.log
+```
+
+The events without energy in the vetoes are not in the output of `Geant4ToRawVetoes.yaml`: in the combined
+dataset they have no veto data (`vetoCombine_matched` 0), counted apart by `VetoWindowEvents`.
 
 ## Not migrated
 

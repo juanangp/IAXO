@@ -273,17 +273,15 @@ makeDataSets() {
         [ -f "$veto" ] || echo "# Missing $veto: its events without veto data"
         [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
     done
-    local macro="REST_GenerateDataSet(\"$config/datasets/DataSet.yaml\", \"dataSet\","
-    macro+=" \"Dataset_${sample}_MM.root\", \"$links/R*_ANA_*.root\")"
-    execute "$logs/dataset_${sample}_MM.log" 0 restRoot -l -b -q -e "$macro"
+    execute "$logs/dataset_${sample}_MM.log" 0 restManager --c "$config/datasets/DataSet.yaml" \
+        --i "$links/R*_ANA_*.root" --o "Dataset_${sample}_MM.root"
     if [ "$vetoes" = "0" ]; then
         execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
             --i "Dataset_${sample}_MM.root" --set calibration="$calibrationDataSet"
         return
     fi
-    macro="REST_GenerateDataSet(\"$config/datasets/VetoDataSet.yaml\", \"dataSet\","
-    macro+=" \"Dataset_${sample}_Veto.root\", \"$links/R*_VETO_*.root\")"
-    execute "$logs/dataset_${sample}_Veto.log" 0 restRoot -l -b -q -e "$macro"
+    execute "$logs/dataset_${sample}_Veto.log" 0 restManager --c "$config/datasets/VetoDataSet.yaml" \
+        --i "$links/R*_VETO_*.root" --o "Dataset_${sample}_Veto.root"
     execute "$logs/combine_$sample.log" 0 restManager --c "$config/datasets/Combine.yaml" \
         --i "Dataset_${sample}_MM.root" --set vetoDataSet="Dataset_${sample}_Veto.root"
     execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \

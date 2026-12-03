@@ -12,11 +12,16 @@
 // cut would reject. The events without veto data (vetoCombine_matched 0) are left out. Launched in the folder
 // of the datasets (<output dir>/datasets of ../DataChain.sh), e.g.:
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/VetoWindows.C+("../pairs.txt")' 2>&1 | tee vw.log
-// VetoWindowEvents lists the candidates of a background (r < 2 cm and the whole readout) flagged in a window
-// by a criterion (0 a peak, 1 two within 0.5 us, 2 a peak over 1400 ADC), with all their veto peaks (time,
-// amplitude, the veto: side, layer and position from its physical channel, IAXO_D1_Vetoes), e.g. the
-// coincident pairs 10 to 30 us after the trigger in the background 346:
+// VetoWindowEvents lists the candidates (1-10 keV, the veto cut, the whole readout) of a sample flagged in a
+// window by a criterion (0 a peak, 1 two within 0.5 us, 2 a peak over 1400 ADC; -1 all the candidates), with
+// all their veto peaks (time, amplitude, the veto: side, layer and position from its physical channel,
+// IAXO_D1_Vetoes). The sample: a background run (Dataset_Background<B>_Combined_LogOddsSelected.root) or a
+// combined dataset (e.g. a simulation with the vetoes); vetoCut false: also the events rejected by the veto
+// cut. E.g. the coincident pairs 10 to 30 us after the trigger in the background 346, or all the X-ray-like
+// events of a simulation of neutrons:
 //   restRoot -l -b -q -e '.L <IAXO>/analysis/datasets/VetoWindows.C+' -e 'VetoWindowEvents("346", 10, 30, 1)'
+//   restRoot -l -b -q -e '.L <IAXO>/analysis/datasets/VetoWindows.C+' \
+//       -e 'VetoWindowEvents("Dataset_NeutronsHENSA_Combined_LogOddsSelected.root", -40, 63, -1, false)'
 
 #include <Math/ProbFuncMathCore.h>
 #include <ROOT/RDataFrame.hxx>
@@ -204,15 +209,24 @@ std::string VetoName(double channel) {
     return Form("%s L%d V%d", sides[id / 100], (id % 100) / 10, id % 10);
 }
 
-void VetoWindowEvents(const std::string& background = "346", double start = 10, double end = 30,
-                      size_t criterion = 1) {
-    const std::string fileName = "Dataset_Background" + background + "_Combined_LogOddsSelected.root";
+void VetoWindowEvents(const std::string& sample = "346", double start = 10, double end = 30,
+                      int criterion = 1, bool vetoCut = true) {
+    const bool run = !sample.empty() && sample.find_first_not_of("0123456789") == std::string::npos;
+    const std::string fileName =
+        run ? "Dataset_Background" + sample + "_Combined_LogOddsSelected.root" : sample;
     if (gSystem->AccessPathName(fileName.c_str())) {
         std::printf("No %s\n", fileName.c_str());
         return;
     }
+    if (criterion >= static_cast<int>(kCriteria.size())) {
+        std::printf("criterion: -1 (all), 0, 1 or 2\n");
+        return;
+    }
     TRestDataSet dataSet(fileName);
-    const std::string candidate = std::string(kVetoCut) + " && " + kEnergy;
+    const std::string candidate = vetoCut ? std::string(kVetoCut) + " && " + kEnergy : std::string(kEnergy);
+    auto candidates = dataSet.GetDataFrame().Filter(candidate);
+    auto all = candidates.Count();
+    auto withoutVetoes = candidates.Filter("vetoCombine_matched == 0").Count();
     // The physical channel of each peak, from the signals of vetoToSignal
     const char* channels =
         "ROOT::RVec<double> c(vetoPeaks_PeaksSignalID.size(), -1); "
@@ -220,10 +234,9 @@ void VetoWindowEvents(const std::string& background = "346", double start = 10, 
         "if (vetoToSignal_SignalsID[j] == vetoPeaks_PeaksSignalID[i]) "
         "c[i] = vetoToSignal_SignalsPhysicalID[j]; "
         "return c;";
-    auto events = dataSet.GetDataFrame()
-                      .Filter("vetoCombine_matched == 1")
-                      .Filter(candidate)
-                      .Define("vetoWindowFlag", Flag({"", start, end}, criterion))
+    auto events = candidates.Filter("vetoCombine_matched == 1")
+                      .Define("vetoWindowFlag", criterion < 0 ? std::string("1.")
+                                                     : Flag({"", start, end}, static_cast<size_t>(criterion)))
                       .Filter("vetoWindowFlag > 0")
                       .Define("vwEvent", "double(eventID)")
                       .Define("vwTime", "double(timeSeconds)")
@@ -242,9 +255,15 @@ void VetoWindowEvents(const std::string& background = "346", double start = 10, 
     auto amplitudes = events.Take<ROOT::RVec<double>>("vwPeakAmplitudes");
     auto peakChannels = events.Take<ROOT::RVec<double>>("vwPeakChannels");
 
-    std::printf("Background %s: %zu candidates (log odds, veto cut, 1-10 keV, whole readout) with %s from %g "
-                "to %g us; * the peaks in that window\n",
-                background.c_str(), event->size(), kCriteria.at(criterion).c_str(), start, end);
+    std::printf("%s: %llu events of 1-10 keV%s in the whole readout, %llu of them without veto data; "
+                "%zu with veto data",
+                fileName.c_str(), *all, vetoCut ? " passing the veto cut" : "", *withoutVetoes,
+                event->size());
+    if (criterion >= 0) {
+        std::printf(" and %s from %g to %g us (* the peaks in that window)", kCriteria[criterion].c_str(),
+                    start, end);
+    }
+    std::printf(":\n");
     for (size_t e = 0; e < event->size(); e++) {
         const double r = std::hypot((*x)[e], (*y)[e]);
         std::printf("\nEvent %.0f, time %.0f s: %.2f keV, x %.1f mm, y %.1f mm, r %.1f mm%s\n", (*event)[e],
@@ -255,7 +274,8 @@ void VetoWindowEvents(const std::string& background = "346", double start = 10, 
         std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) { return t[i] < t[j]; });
         for (size_t i : order) {
             const double channel = (*peakChannels)[e][i];
-            std::printf("  %s %8.2f us %7.0f ADC  %4.0f %s\n", t[i] >= start && t[i] < end ? "*" : " ", t[i],
+            std::printf("  %s %8.2f us %7.0f ADC  %4.0f %s\n",
+                        criterion >= 0 && t[i] >= start && t[i] < end ? "*" : " ", t[i],
                         (*amplitudes)[e][i], channel, VetoName(channel).c_str());
         }
     }
