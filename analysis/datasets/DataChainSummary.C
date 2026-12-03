@@ -238,6 +238,13 @@ struct Pair {
     std::unique_ptr<TH1D> calibrationSpectrum;             // normalized, page 1
     // Hitmaps: the calibration and the background before the selections (region of interest, sanity cuts)
     std::unique_ptr<TH2D> calibrationHitmap, backgroundHitmap;
+    // Without a selection (the sanity cuts only), without (0) and with (1) the veto cut: the counts of the
+    // calibration (r < 1 cm) and of the background (scaled by time below) at the peaks of
+    // kEfficiencyWindows ([veto cut][window]), the efficiency on the calibration, and the background in each
+    // fiducial region and window ([veto cut][radius][window])
+    double calibrationPeakCounts[2][2] = {}, backgroundPeakCounts[2][2] = {};
+    Efficiency noSelectionEfficiency[2][2];
+    double noSelectionCounts[2][2][2] = {};
     // The name shown: the calibration run and the background run, e.g. "340/342"
     std::string Label() const { return name + "/" + (background.empty() ? "-" : background); }
 };
@@ -313,6 +320,12 @@ std::string Cell(const Counts& k) {
     const char* format = k.counts == std::round(k.counts) ? "%.0f  %.2e +- %.1e" : "%.1f  %.2e +- %.1e";
     if (k.counts > 0) return Form(format, k.counts, k.rate, k.rate / std::sqrt(k.counts));
     return Form("0  < %.1e", k.high);
+}
+
+// A cell of the final numbers: the counts and the rate; without counts, the 68 % upper limit; - no time
+std::string FinalCell(const Counts& k) {
+    if (k.high <= 0) return "-";
+    return k.counts > 0 ? Form("%.0f  %.2e", k.counts, k.rate) : Form("0  < %.1e", k.high);
 }
 
 std::string EfficiencyCell(const Efficiency& e) {
@@ -462,6 +475,35 @@ SelectedEvents CountSelected(const std::string& fileName, const std::string& roi
     return result;
 }
 
+// The events of a dataset with the sanity cuts in r < 1 cm at the peaks of kEfficiencyWindows, without and
+// with the veto cut ([veto cut][window]), and in each fiducial region and window of the background ([veto
+// cut][radius][window])
+void CountWithoutSelection(TRestDataSet& dataSet, double peaks[2][2], double regions[2][2][2]) {
+    auto sane = dataSet.GetDataFrame().Filter(gSanity);
+    ROOT::RDF::RResultPtr<ULong64_t> peakCounts[2][2], regionCounts[2][2][2];
+    for (int v = 0; v < 2; v++) {
+        auto frame = sane.Filter(v == 0 ? std::string("true") : NoVeto());
+        for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
+            const auto [lo, hi] = kEfficiencyWindows[w];
+            peakCounts[v][w] = frame.Filter(Fiducial(kRadii[0])).Filter(EnergyWindow(lo, hi)).Count();
+        }
+        for (size_t r = 0; r < kRadii.size(); r++) {
+            for (size_t w = 0; w < kWindows.size(); w++) {
+                regionCounts[v][r][w] = frame.Filter(Fiducial(kRadii[r]))
+                                            .Filter(EnergyWindow(kWindows[w].first, kWindows[w].second))
+                                            .Count();
+            }
+        }
+    }
+    for (int v = 0; v < 2; v++) {
+        for (size_t w = 0; w < kEfficiencyWindows.size(); w++) peaks[v][w] = *peakCounts[v][w];
+        if (!regions) continue;
+        for (size_t r = 0; r < kRadii.size(); r++) {
+            for (size_t w = 0; w < kWindows.size(); w++) regions[v][r][w] = *regionCounts[v][r][w];
+        }
+    }
+}
+
 // The pairs of a file of pairs (../ReadPairs.sh: <calibration> <excluded> <background> <excluded>, - for
 // none, # a comment): <calibration run>/<background run>, or the calibration run alone; those without the
 // calibrated dataset of their calibration in the folder skipped. Sets gVetoes and gKind
@@ -503,7 +545,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                       const std::string& outputFileName = "DataChainSummary.pdf") {
     gStyle->SetOptStat(0);
     // The sanity cuts of cuts.yaml, in the folder of this macro
-    const std::string cutsFile = std::string(gSystem->DirName(__FILE__)) + "/cuts.yaml";
+    const std::string cutsFile = std::string(gSystem->GetDirName(__FILE__)) + "/cuts.yaml";
     try {
         gSanity = TRestCut(cutsFile, "sanity").GetExpression();
     } catch (const std::exception& error) {
@@ -590,6 +632,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             auto spectrum = pair.calibrationSpectrum.get();
             if (spectrum->Integral() > 0) spectrum->Scale(1 / spectrum->Integral());
             pair.calibrationHitmap = Detach(*hitmap, "calHitmap" + tag);
+            CountWithoutSelection(calibration, pair.calibrationPeakCounts, nullptr);
             for (size_t i = 0; i < runs.size(); i++) {
                 CalibrationFile file;
                 file.run = runs[i].run->GetRunNumber();
@@ -626,6 +669,17 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                               .Define("y", kPositionY)
                               .Histo2D(hitmapModel, "x", "y");
             pair.backgroundHitmap = Detach(*hitmap, "bkgHitmap" + tag);
+            CountWithoutSelection(background, pair.backgroundPeakCounts, pair.noSelectionCounts);
+            // The efficiency of the veto cut alone on the calibration, the background under the peaks
+            // subtracted as for the selections
+            const double scale = pair.calibrationHours * 3600 / seconds;
+            for (int v = 0; v < 2; v++) {
+                for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
+                    auto& e = pair.noSelectionEfficiency[v][w];
+                    e.total = pair.calibrationPeakCounts[0][w] - scale * pair.backgroundPeakCounts[0][w];
+                    e.passed = pair.calibrationPeakCounts[v][w] - scale * pair.backgroundPeakCounts[v][w];
+                }
+            }
         }
         pair.backgroundHours = seconds / 3600;
 
@@ -947,17 +1001,44 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         for (size_t r = 0; r < kRadii.size(); r++) {
             for (size_t w = 0; w < kWindows.size(); w++) {
                 const Counts& k = allCounts[r][w][s];
-                std::string cell = "-";
-                if (k.high > 0) {
-                    cell = k.counts > 0 ? Form("%.0f  %.2e", k.counts, k.rate) : Form("0  < %.1e", k.high);
-                }
-                line += Form(" %22s", cell.c_str());
+                line += Form(" %22s", FinalCell(k).c_str());
+            }
+        }
+        finalNumbers.push_back(line);
+    }
+    // Without a selection: the sanity cuts only, and the veto cut alone (with vetoes)
+    for (int v = 0; v < (gVetoes ? 2 : 1); v++) {
+        Efficiency efficiency[2];
+        double counts[2][2] = {}, seconds = 0;
+        for (const auto& c : pairs) {
+            if (c.backgroundHours <= 0) continue;
+            seconds += c.backgroundHours * 3600;
+            for (size_t r = 0; r < kRadii.size(); r++) {
+                for (size_t w = 0; w < kWindows.size(); w++) counts[r][w] += c.noSelectionCounts[v][r][w];
+            }
+            if (!c.firstOfCalibration) continue;
+            for (size_t w = 0; w < kEfficiencyWindows.size(); w++) {
+                efficiency[w].total += c.noSelectionEfficiency[v][w].total;
+                efficiency[w].passed += c.noSelectionEfficiency[v][w].passed;
+            }
+        }
+        std::string line = Form("%-22s %13s %13s", v == 0 ? "Sanity cuts only" : "Veto cut only",
+                                EfficiencyCell(efficiency[0]).c_str(), EfficiencyCell(efficiency[1]).c_str());
+        for (size_t r = 0; r < kRadii.size(); r++) {
+            for (size_t w = 0; w < kWindows.size(); w++) {
+                const auto k = MakeCounts(counts[r][w], seconds, AreaCm2(kRadii[r]),
+                                          kWindows[w].second - kWindows[w].first);
+                line += Form(" %22s", FinalCell(k).c_str());
             }
         }
         finalNumbers.push_back(line);
     }
     finalNumbers.push_back(
-        "Background: counts and rate (c/keV/cm2/s); without counts, < the 68 % upper limit");
+        "Background: counts and rate (c/keV/cm2/s); without counts, < the 68 % upper limit. Sanity cuts "
+        "(cuts.yaml:sanity) only: no");
+    finalNumbers.push_back(
+        "selection; veto cut only: the sanity cuts and the veto cut (no two veto peaks within 0.5 us at the "
+        "trigger, none over 1400 ADC)");
     std::printf("\n");
     for (const auto& line : finalNumbers) std::printf("%s\n", line.c_str());
 

@@ -219,7 +219,8 @@ or background) is checked against its file names. The scripts write the pairs be
      background of the BDTs in the events of odd eventID, seen by the training, and of even eventID, never
      seen: the same within their errors if the BDT is not overtrained), background rates in r < 1 and 2 cm
      and in 1-7 and 1-10 keV, the final numbers (efficiencies and background of all the pairs with each
-     selection, first page of the PDF), the background spectra of all the pairs, and the hitmaps of the
+     selection, and without a selection, the sanity cuts alone and with the veto cut; first page of the
+     PDF), the background spectra of all the pairs, and the hitmaps of the
      main track (the background before the selections with the generic sanity cuts, `cuts.yaml:sanity`: a
      main track with hits in both projections). It can be made again alone, in the folder of the datasets:
 
@@ -244,9 +245,9 @@ datasets `Dataset_<sample>_MM.root` calibrated directly (`Dataset_<sample>_MM_Ca
 `_MM_LogOdds`, `_MM_LogOddsSelected`...), only the BDT of the Micromegas (`BDTMM`) and no veto cut
 (`BackgroundPlots.yaml vetoes=false`); the summary finds the `_MM_` datasets and shows the BDT of the
 Micromegas and the log odds. The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field changes from
-run to run: it enters the drift velocity, hence the observables along z (e.g. `MaxTrackSigmaZ2`), and is
-given per run by a file of options (`RUN_OPTIONS`, a line per run or range of runs, the first one of the run
-used):
+run to run: it enters the drift velocity, hence the observables along z (e.g.
+`trackAnalysis_MaxTrackSigmaZ`), and is given per run by a file of options (`RUN_OPTIONS`, a line per run or
+range of runs, the first one of the run used):
 
 ```text
 # runs     options of RawToTracks.yaml (values with units without spaces)

@@ -27,7 +27,4 @@ manager:
     observables: ["trackAnalysis_NTracks*", "trackAnalysis_TotalEnergy", "trackAnalysis_MaxTrack*",
                   "trackAnalysis_EnergyBalance_XZ_YZ", "trackAnalysis_SigmaBalance_XZ_YZ"]
     cuts: ["quality"]
-    # Legacy tckAna_MaxTrack_XYZ_SigmaZ2
-    columns:
-      MaxTrackSigmaZ2: "trackAnalysis_MaxTrackSigmaZ * trackAnalysis_MaxTrackSigmaZ"
     outputFileName: "Dataset.root"  # --o

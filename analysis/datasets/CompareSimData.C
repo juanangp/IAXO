@@ -68,7 +68,7 @@ void CompareSimData(const std::string& simulation = "Dataset_Fe55_MM_Calibrated.
     // The calibrated energy, then the observables of LogOdds.yaml with its ranges
     const std::vector<Variable> variables = {
         {"calib_Energy", "Energy (keV)", 56, 0, 14},
-        {"MaxTrackSigmaZ2", "MaxTrackSigmaZ2 (mm^{2})", 60, 0, 0.3},
+        {"trackAnalysis_MaxTrackSigmaZ", "MaxTrackSigmaZ (mm)", 55, 0, 0.55},
         {"trackAnalysis_EnergyBalance_XZ_YZ", "EnergyBalance_XZ_YZ", 100, -1, 1},
         {"trackAnalysis_MaxTrack_XZ_NHits", "MaxTrack_XZ_NHits", 20, 0, 20},
         {"trackAnalysis_MaxTrack_YZ_NHits", "MaxTrack_YZ_NHits", 20, 0, 20},
