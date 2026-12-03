@@ -12,6 +12,11 @@
 // cut would reject. The events without veto data (vetoCombine_matched 0) are left out. Launched in the folder
 // of the datasets (<output dir>/datasets of ../DataChain.sh), e.g.:
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/datasets/VetoWindows.C+("../pairs.txt")' 2>&1 | tee vw.log
+// VetoWindowEvents lists the candidates of a background (r < 2 cm and the whole readout) flagged in a window
+// by a criterion (0 a peak, 1 two within 0.5 us, 2 a peak over 1400 ADC), with all their veto peaks (time,
+// amplitude, the veto: side, layer and position from its physical channel, IAXO_D1_Vetoes), e.g. the
+// coincident pairs 10 to 30 us after the trigger in the background 346:
+//   restRoot -l -b -q -e '.L <IAXO>/analysis/datasets/VetoWindows.C+' -e 'VetoWindowEvents("346", 10, 30, 1)'
 
 #include <Math/ProbFuncMathCore.h>
 #include <ROOT/RDataFrame.hxx>
@@ -19,10 +24,12 @@
 #include <TString.h>
 #include <TSystem.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <numeric>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -187,4 +194,69 @@ void VetoWindows(const std::string& pairsFile = "../pairs.txt") {
                 "readout (the expected numbers summed over the pairs, each with its calibration)\n",
                 allCalibrations.events, total[0].candidates, total[1].candidates);
     PrintTable(allCalibrations, total);
+}
+
+// The name of a veto from its physical channel (IAXO_D1_Vetoes: <side offset> + 10 * <layer> + <n>)
+std::string VetoName(double channel) {
+    static const char* sides[] = {"Top", "Bottom", "Right", "Left", "Back", "Front"};
+    const int id = std::lround(channel);
+    if (id < 0 || id >= 600) return "?";
+    return Form("%s L%d V%d", sides[id / 100], (id % 100) / 10, id % 10);
+}
+
+void VetoWindowEvents(const std::string& background = "346", double start = 10, double end = 30,
+                      size_t criterion = 1) {
+    const std::string fileName = "Dataset_Background" + background + "_Combined_LogOddsSelected.root";
+    if (gSystem->AccessPathName(fileName.c_str())) {
+        std::printf("No %s\n", fileName.c_str());
+        return;
+    }
+    TRestDataSet dataSet(fileName);
+    const std::string candidate = std::string(kVetoCut) + " && " + kEnergy;
+    // The physical channel of each peak, from the signals of vetoToSignal
+    const char* channels =
+        "ROOT::RVec<double> c(vetoPeaks_PeaksSignalID.size(), -1); "
+        "for (size_t i = 0; i < c.size(); i++) for (size_t j = 0; j < vetoToSignal_SignalsID.size(); j++) "
+        "if (vetoToSignal_SignalsID[j] == vetoPeaks_PeaksSignalID[i]) "
+        "c[i] = vetoToSignal_SignalsPhysicalID[j]; "
+        "return c;";
+    auto events = dataSet.GetDataFrame()
+                      .Filter("vetoCombine_matched == 1")
+                      .Filter(candidate)
+                      .Define("vetoWindowFlag", Flag({"", start, end}, criterion))
+                      .Filter("vetoWindowFlag > 0")
+                      .Define("vwEvent", "double(eventID)")
+                      .Define("vwTime", "double(timeSeconds)")
+                      .Define("vwEnergy", "double(calib_Energy)")
+                      .Define("vwX", "double(trackAnalysis_MaxTrack_XZ_MeanX)")
+                      .Define("vwY", "double(trackAnalysis_MaxTrack_YZ_MeanY)")
+                      .Define("vwPeakTimes", "ROOT::RVec<double>(vetoPeaks_PeaksTime)")
+                      .Define("vwPeakAmplitudes", "ROOT::RVec<double>(vetoPeaks_PeaksAmplitude)")
+                      .Define("vwPeakChannels", channels);
+    auto event = events.Take<double>("vwEvent");
+    auto time = events.Take<double>("vwTime");
+    auto energy = events.Take<double>("vwEnergy");
+    auto x = events.Take<double>("vwX");
+    auto y = events.Take<double>("vwY");
+    auto times = events.Take<ROOT::RVec<double>>("vwPeakTimes");
+    auto amplitudes = events.Take<ROOT::RVec<double>>("vwPeakAmplitudes");
+    auto peakChannels = events.Take<ROOT::RVec<double>>("vwPeakChannels");
+
+    std::printf("Background %s: %zu candidates (log odds, veto cut, 1-10 keV, whole readout) with %s from %g "
+                "to %g us; * the peaks in that window\n",
+                background.c_str(), event->size(), kCriteria.at(criterion).c_str(), start, end);
+    for (size_t e = 0; e < event->size(); e++) {
+        const double r = std::hypot((*x)[e], (*y)[e]);
+        std::printf("\nEvent %.0f, time %.0f s: %.2f keV, x %.1f mm, y %.1f mm, r %.1f mm%s\n", (*event)[e],
+                    (*time)[e], (*energy)[e], (*x)[e], (*y)[e], r, r < 20 ? " (r < 2 cm)" : "");
+        const auto& t = (*times)[e];
+        std::vector<size_t> order(t.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) { return t[i] < t[j]; });
+        for (size_t i : order) {
+            const double channel = (*peakChannels)[e][i];
+            std::printf("  %s %8.2f us %7.0f ADC  %4.0f %s\n", t[i] >= start && t[i] < end ? "*" : " ", t[i],
+                        (*amplitudes)[e][i], channel, VetoName(channel).c_str());
+        }
+    }
 }
