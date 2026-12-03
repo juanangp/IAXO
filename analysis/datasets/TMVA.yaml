@@ -25,7 +25,9 @@
 #     the 1000 of the log odds). Without them the SigmaZ2 of the legacy (bulk below 1 mm2, a tail up to 2e4
 #     mm2) was unused: the cuts tried by the BDT (nCuts) are spread between the minimum and the maximum.
 #     SigmaZ instead of SigmaZ2 since 2026-12-03: a monotonic change, only the grid of the cuts tried
-#     differs (uniform in SigmaZ).
+#     differs (uniform in SigmaZ). The longitudinal widths of the projections (XZ/YZ SigmaZ) instead of their
+#     numbers of hits since 2026-12-03, as in LogOdds.yaml; the energy ratio kept (no binning in a BDT),
+#     while it is a cut of the selection of the log odds.
 #   - Vetoes (VetoDataSet.yaml): the number of veto peaks at the trigger, -1 to 3 us (vetoPeaksTrigger), of
 #     their pairs within 0.5 us (vetoCoincidentTrigger), and of those over 1400 ADC, the pulse of a muon
 #     (vetoLargeTrigger). Not the windows before and after the
@@ -88,20 +90,21 @@ manager:
         select: "${PARAM:vetoes}"
         cases:
           "true": ["trackAnalysis_MaxTrackSigmaZ", "trackAnalysis_EnergyBalance_XZ_YZ",
-                   "trackAnalysis_MaxTrack_XZ_NHits", "trackAnalysis_MaxTrack_YZ_NHits",
+                   "trackAnalysis_MaxTrack_XZ_SigmaZ", "trackAnalysis_MaxTrack_YZ_SigmaZ",
                    "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
                    "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ",
                    "vetoPeaksTrigger", "vetoCoincidentTrigger", "vetoLargeTrigger"]
           "false": ["trackAnalysis_MaxTrackSigmaZ", "trackAnalysis_EnergyBalance_XZ_YZ",
-                    "trackAnalysis_MaxTrack_XZ_NHits", "trackAnalysis_MaxTrack_YZ_NHits",
+                    "trackAnalysis_MaxTrack_XZ_SigmaZ", "trackAnalysis_MaxTrack_YZ_SigmaZ",
                     "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
                     "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ"]
-      # The ranges [min, max) of LogOdds.yaml (sanity cuts)
+      # The ranges [min, max) of LogOdds.yaml (sanity cuts); the energy ratio, a cut of the selection of the
+      # log odds (LogOddsSelection.yaml) and an observable of the BDT, with the range it had there
       ranges:
         trackAnalysis_MaxTrackSigmaZ: [0, 5.5]
         trackAnalysis_EnergyBalance_XZ_YZ: [-1, 1]
-        trackAnalysis_MaxTrack_XZ_NHits: [0, 20]
-        trackAnalysis_MaxTrack_YZ_NHits: [0, 20]
+        trackAnalysis_MaxTrack_XZ_SigmaZ: [0, 3]
+        trackAnalysis_MaxTrack_YZ_SigmaZ: [0, 3]
         trackAnalysis_MaxTrackEnergyRatio: [0, 0.6]
         trackAnalysis_MaxTrack_XZ_SigmaX: [0, 10]
         trackAnalysis_MaxTrack_YZ_SigmaY: [0, 10]

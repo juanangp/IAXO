@@ -70,12 +70,12 @@ void CompareSimData(const std::string& simulation = "Dataset_Fe55_MM_Calibrated.
         {"calib_Energy", "Energy (keV)", 56, 0, 14},
         {"trackAnalysis_MaxTrackSigmaZ", "MaxTrackSigmaZ (mm)", 55, 0, 0.55},
         {"trackAnalysis_EnergyBalance_XZ_YZ", "EnergyBalance_XZ_YZ", 100, -1, 1},
-        {"trackAnalysis_MaxTrack_XZ_NHits", "MaxTrack_XZ_NHits", 20, 0, 20},
-        {"trackAnalysis_MaxTrack_YZ_NHits", "MaxTrack_YZ_NHits", 20, 0, 20},
-        {"trackAnalysis_MaxTrackEnergyRatio", "MaxTrackEnergyRatio", 20, 0, 1},
+        {"trackAnalysis_MaxTrack_XZ_SigmaZ", "MaxTrack_XZ_SigmaZ (mm)", 60, 0, 3},
+        {"trackAnalysis_MaxTrack_YZ_SigmaZ", "MaxTrack_YZ_SigmaZ (mm)", 60, 0, 3},
+        {"trackAnalysis_MaxTrackEnergyRatio", "MaxTrackEnergyRatio (cut of LogOddsSelection.yaml)", 20, 0, 1},
         {"trackAnalysis_MaxTrack_XZ_SigmaX", "MaxTrack_XZ_SigmaX", 100, 0, 10},
         {"trackAnalysis_MaxTrack_YZ_SigmaY", "MaxTrack_YZ_SigmaY", 100, 0, 10},
-        {"trackAnalysis_SigmaBalance_XZ_YZ", "SigmaBalance_XZ_YZ", 25, -1, 1}};
+        {"trackAnalysis_SigmaBalance_XZ_YZ", "SigmaBalance_XZ_YZ", 60, -0.6, 0.6}};
 
     ROOT::RDataFrame simulationFrame("AnalysisTree", simulation);
     ROOT::RDataFrame dataFrame("AnalysisTree", data);

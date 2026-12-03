@@ -25,6 +25,16 @@ backgroundWindow10:
   conditions:
     range: "calib_Energy > 1 && calib_Energy < 10"
 
+# All the energy in the main track: the energy ratio (energy out of the main track over the total) 0, a cut
+# of the selection of the log odds (LogOddsSelection.yaml, selectionCuts), in its efficiency (2026-12-03,
+# instead of a term of the log odds: R00344/R00346 in r < 2 cm, 95 % of the 55Fe peak and 97 % of the escape
+# peak at exactly 0, 3 % of the background of 1-10 keV; < 0.05 would keep 1 % more X-rays and twice the
+# background)
+energyRatio:
+  class: "TRestCut"
+  conditions:
+    mainTrack: "trackAnalysis_MaxTrackEnergyRatio == 0"
+
 # The fiducial region: the main track within 1 cm of the centre of the readout (r < 10 mm), that of the
 # calibration and of the background; the background is also given within 2 cm (r < 20 mm)
 fiducial:
