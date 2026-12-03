@@ -1377,16 +1377,17 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         gPad->SetRightMargin(0.03);
         const auto sorted = ranking.Sorted();
         const int n = sorted.size();
+        // An empty row at the bottom for the legend (it hid the bars of the last observables)
         auto importance = std::make_unique<TH1D>(Form("importance%zu", b),
                                                  Form("%s;;Importance, separation", b == 0 ? "BDT MM+vetoes" :
                                                                                              "BDT MM only"),
-                                                 n, 0, n);
-        auto separation = std::make_unique<TH1D>(Form("separation%zu", b), "", n, 0, n);
+                                                 n + 1, 0, n + 1);
+        auto separation = std::make_unique<TH1D>(Form("separation%zu", b), "", n + 1, 0, n + 1);
         importance->SetDirectory(nullptr);
         separation->SetDirectory(nullptr);
         for (int i = 0; i < n; i++) {
-            // The most important at the top of the horizontal bars
-            const int bin = n - i;
+            // The most important at the top of the horizontal bars, the first bin empty (the legend)
+            const int bin = n + 1 - i;
             importance->GetXaxis()->SetBinLabel(bin, sorted[i].c_str());
             importance->SetBinContent(bin, Ranking::Mean(ranking.importance[sorted[i]]));
             separation->SetBinContent(bin, Ranking::Mean(ranking.separation[sorted[i]]));
@@ -1402,7 +1403,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         importance->GetXaxis()->SetLabelSize(0.03);
         importance->Draw("hbar");
         separation->Draw("hbar same");
-        auto legend = std::make_unique<TLegend>(0.6, 0.12, 0.95, 0.22);
+        auto legend = std::make_unique<TLegend>(0.45, 0.11, 0.96, 0.15);
+        legend->SetNColumns(2);
+        legend->SetBorderSize(0);
         legend->AddEntry(importance.get(), "Importance", "f");
         legend->AddEntry(separation.get(), "Separation", "f");
         legend->SetTextSize(0.03);

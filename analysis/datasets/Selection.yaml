@@ -11,6 +11,9 @@
 # Micromegas alone (_BDTMM):
 #   restManager --c Selection.yaml --i Dataset_U238Body_MM_BDTMM.root \
 #       --set reference=Dataset_Run229_MM_BDTMM.root
+# The energy ratio 0 (cuts.yaml:energyRatio, also a cut of the training, TMVA.yaml) is part of the
+# selection (selectionCuts): it selects every dataset, and the calibration entries failing it count as
+# rejected, so the 80 % includes it.
 # The same selection with the log odds of LogOdds.yaml: LogOddsSelection.yaml.
 
 parameters:
@@ -22,6 +25,7 @@ manager:
 
   energy: {include: "cuts.yaml:energy"}
   fiducial: {include: "cuts.yaml:fiducial"}
+  energyRatio: {include: "cuts.yaml:energyRatio"}
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
@@ -33,5 +37,6 @@ manager:
       class: "TRestDataSetSignalSelection"
       referenceFileName: "${PARAM:reference}"
       cuts: ["energy", "fiducial"]  # of the calibration only (applyCuts false by default)
+      selectionCuts: ["energyRatio"]
       observable: "bdt_score"
       quantiles: [0.2, 1]

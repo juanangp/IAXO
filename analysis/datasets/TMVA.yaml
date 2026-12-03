@@ -26,8 +26,11 @@
 #     mm2) was unused: the cuts tried by the BDT (nCuts) are spread between the minimum and the maximum.
 #     SigmaZ instead of SigmaZ2 since 2026-12-03: a monotonic change, only the grid of the cuts tried
 #     differs (uniform in SigmaZ). The longitudinal widths of the projections (XZ/YZ SigmaZ) instead of their
-#     numbers of hits since 2026-12-03, as in LogOdds.yaml; the energy ratio kept (no binning in a BDT),
-#     while it is a cut of the selection of the log odds.
+#     numbers of hits since 2026-12-03, as in LogOdds.yaml. The energy ratio is not an observable but a
+#     hard cut (2026-12-04, as for the log odds): the training uses only the events with all the energy in
+#     the main track (cuts.yaml:energyRatio in `cuts` and `backgroundCuts`), and the selection applies it
+#     (Selection.yaml, selectionCuts, in the 80 % of the calibration). As an observable it was the most
+#     important (0.13 with vetoes, 0.22 without), a split at 0 that the BDT could combine with the others.
 #   - Vetoes (VetoDataSet.yaml): the number of veto peaks at the trigger, -1 to 3 us (vetoPeaksTrigger), of
 #     their pairs within 0.5 us (vetoCoincidentTrigger), and of those over 1400 ADC, the pulse of a muon
 #     (vetoLargeTrigger). Not the windows before and after the
@@ -41,7 +44,7 @@
 # The importance of each observable in the BDT and its separation between signal and background are in the
 # output dataset (variableImportance, variableSeparation of the process bdt; REST_ViewTMVA draws them) and in
 # the summary of DataChain.sh.
-# vetoes: true, the BDT of the Micromegas and the vetoes (output _BDT); false, of the Micromegas alone (its 8
+# vetoes: true, the BDT of the Micromegas and the vetoes (output _BDT); false, of the Micromegas alone (its 7
 #   observables, output _BDTMM), also for the simulations: trained with the data (the 55Fe of the run 229 as
 #   signal, the background of the run 228), it classifies every simulation (contaminations, environmental
 #   gammas, and muons and neutrons combined with their vetoes, the vetoes then a simple cut of
@@ -66,6 +69,7 @@ manager:
   trainingEnergy: {include: "cuts.yaml:trainingEnergy"}
   backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
   fiducial: {include: "cuts.yaml:fiducial"}
+  energyRatio: {include: "cuts.yaml:energyRatio"}
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
@@ -80,32 +84,31 @@ manager:
     bdt:
       class: "TRestDataSetTMVA"
       referenceFileName: "${PARAM:signal}"
-      cuts: ["trainingEnergy", "fiducial"]
+      cuts: ["trainingEnergy", "fiducial", "energyRatio"]
       backgroundFileName: "${PARAM:background}"
-      backgroundCuts: ["backgroundWindow10"]  # the background in 1-10 keV, in the whole readout
+      # the background in 1-10 keV, in the whole readout, with all the energy in the main track
+      backgroundCuts: ["backgroundWindow10", "energyRatio"]
       method: "BDT"
       options: "NTrees=800:MinNodeSize=2.5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"
-      # The 8 observables of the Micromegas, with or without the vetoes
+      # The 7 observables of the Micromegas (those of LogOdds.yaml), with or without the vetoes
       observables:
         select: "${PARAM:vetoes}"
         cases:
           "true": ["trackAnalysis_MaxTrackSigmaZ", "trackAnalysis_EnergyBalance_XZ_YZ",
                    "trackAnalysis_MaxTrack_XZ_SigmaZ", "trackAnalysis_MaxTrack_YZ_SigmaZ",
-                   "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
+                   "trackAnalysis_MaxTrack_XZ_SigmaX",
                    "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ",
                    "vetoPeaksTrigger", "vetoCoincidentTrigger", "vetoLargeTrigger"]
           "false": ["trackAnalysis_MaxTrackSigmaZ", "trackAnalysis_EnergyBalance_XZ_YZ",
                     "trackAnalysis_MaxTrack_XZ_SigmaZ", "trackAnalysis_MaxTrack_YZ_SigmaZ",
-                    "trackAnalysis_MaxTrackEnergyRatio", "trackAnalysis_MaxTrack_XZ_SigmaX",
+                    "trackAnalysis_MaxTrack_XZ_SigmaX",
                     "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ"]
-      # The ranges [min, max) of LogOdds.yaml (sanity cuts); the energy ratio, a cut of the selection of the
-      # log odds (LogOddsSelection.yaml) and an observable of the BDT, with the range it had there
+      # The ranges [min, max) of LogOdds.yaml (sanity cuts)
       ranges:
         trackAnalysis_MaxTrackSigmaZ: [0, 5.5]
         trackAnalysis_EnergyBalance_XZ_YZ: [-1, 1]
         trackAnalysis_MaxTrack_XZ_SigmaZ: [0, 3]
         trackAnalysis_MaxTrack_YZ_SigmaZ: [0, 3]
-        trackAnalysis_MaxTrackEnergyRatio: [0, 0.6]
         trackAnalysis_MaxTrack_XZ_SigmaX: [0, 10]
         trackAnalysis_MaxTrack_YZ_SigmaY: [0, 10]
         trackAnalysis_SigmaBalance_XZ_YZ: [-0.6, 0.6]

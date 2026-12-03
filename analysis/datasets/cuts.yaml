@@ -26,7 +26,8 @@ backgroundWindow10:
     range: "calib_Energy > 1 && calib_Energy < 10"
 
 # All the energy in the main track: the energy ratio (energy out of the main track over the total) 0, a cut
-# of the selection of the log odds (LogOddsSelection.yaml, selectionCuts), in its efficiency (2026-12-03,
+# of the selections of the log odds and of the BDTs (LogOddsSelection.yaml and Selection.yaml,
+# selectionCuts; also of the training, TMVA.yaml, since 2026-12-04), in their efficiency (2026-12-03,
 # instead of a term of the log odds: R00344/R00346 in r < 2 cm, 95 % of the 55Fe peak and 97 % of the escape
 # peak at exactly 0, 3 % of the background of 1-10 keV; < 0.05 would keep 1 % more X-rays and twice the
 # background)

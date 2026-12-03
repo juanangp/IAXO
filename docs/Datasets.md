@@ -194,7 +194,8 @@ or background) is checked against its file names. The scripts write the pairs be
      not depend on a number of bins; the numbers of hits of the projections were replaced by their
      longitudinal widths (`trackAnalysis_MaxTrack_XZ_SigmaZ`, `_YZ_SigmaZ`, also in the BDT), and the energy
      ratio is no longer a term but a cut of the selection (`cuts.yaml:energyRatio`, all the energy in the
-     main track: ~95 % of the X-rays), included in the 80 %;
+     main track: ~95 % of the X-rays), included in the 80 %; the same cut, instead of an observable, for
+     the BDTs since 2026-12-04 (their training and `Selection.yaml`);
    - `BackgroundPlots.yaml` on each background before the selections and after the log odds
      (`BackgroundPlots_Background<B>_Combined_Calibrated.pdf`, `..._LogOddsSelected.pdf`);
    - the background of all the backgrounds of the pairs together after the log odds: their
