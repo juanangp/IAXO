@@ -91,8 +91,10 @@ manager:
       backgroundCuts: ["backgroundWindow10", "energyRatio"]
       method: "BDT"
       # Regularized against overtraining: with NTrees=800 and MinNodeSize=2.5 % the BDT with the vetoes kept
-      # 35 background events of odd eventID (training) and 66 of even (-3.1 sd, 727 h, r < 2 cm, 1-10 keV)
-      options: "NTrees=300:MinNodeSize=5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"
+      # 35 background events of odd eventID (training) and 66 of even (-3.1 sd, 727 h, r < 2 cm, 1-10 keV);
+      # with NTrees=300 and MinNodeSize=5 % still 39 and 73 (-3.2 sd), hence the bagging: each tree trained
+      # on a random half of the training sample. AdaBoost, AdaBoostBeta=0.5 and nCuts=20: TMVA defaults
+      options: "NTrees=300:MinNodeSize=5%:MaxDepth=3:UseBaggedBoost:BaggedSampleFraction=0.5"
       # The 7 observables of the Micromegas (those of LogOdds.yaml), with or without the vetoes
       observables:
         select: "${PARAM:vetoes}"
