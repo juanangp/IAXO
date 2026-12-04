@@ -90,7 +90,9 @@ manager:
       # the background in 1-10 keV, in the whole readout, with the energy ratio below 4 %
       backgroundCuts: ["backgroundWindow10", "energyRatio"]
       method: "BDT"
-      options: "NTrees=800:MinNodeSize=2.5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"
+      # Regularized against overtraining: with NTrees=800 and MinNodeSize=2.5 % the BDT with the vetoes kept
+      # 35 background events of odd eventID (training) and 66 of even (-3.1 sd, 727 h, r < 2 cm, 1-10 keV)
+      options: "NTrees=300:MinNodeSize=5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"
       # The 7 observables of the Micromegas (those of LogOdds.yaml), with or without the vetoes
       observables:
         select: "${PARAM:vetoes}"
