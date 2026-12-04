@@ -24,7 +24,12 @@
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
 # Environment variables (optional): DRY_RUN=1, the commands are written, not launched; VETOES=0, runs
 # without vetoes (DataChain.sh VETOES=0): the datasets Dataset_<sample>_MM_..., only the BDT of the
-# Micromegas (BDTMM), no veto cut.
+# Micromegas (BDTMM), no veto cut; APPEND=1, after DataChain.sh APPEND=1: the BDTs are not trained again,
+# only the runs whose datasets DataChain.sh made since they were classified (the pairs added) are
+# classified and selected with the BDTs of the last complete launch (state in datasets/state,
+# ReadPairs.sh), then 4 and 5 as always; the summary checks the training (odd against even eventID) with
+# the pairs of that training only (state/training_pairs.txt), the pairs added never seen by the BDTs. It
+# stops if the configurations of datasets/ or the installation changed since the last complete launch.
 
 usage="Usage: HighLevel.sh <output dir> <file of pairs, e.g. <output dir>/pairs.txt>"
 outputDir=${1:?$usage}
@@ -91,6 +96,24 @@ changeTo() {
     [ "$dryRun" = "1" ] || cd "$1"
 }
 
+appendRuns=${APPEND:-0}
+stateDir=$outputDir/datasets/state
+signature=$(analysisSignature "$config" "${VETOES:-1}")
+if [ "$appendRuns" = "1" ]; then
+    stored=$(cat "$stateDir/highlevel.signature" 2>/dev/null)
+    if [ "$stored" != "$signature" ]; then
+        echo "APPEND=1: no complete launch of HighLevel.sh, or the configurations of datasets/ or the" \
+            "installation changed since the last one: launch without APPEND"
+        exit 1
+    fi
+else
+    # A complete launch: the state of the previous classifications forgotten
+    doCommand mkdir -p "$stateDir"
+    doCommand find "$stateDir" -maxdepth 1 -name "highlevel*" -type f -delete
+    doCommand rm -f "$stateDir/training_pairs.txt"
+fi
+highLevelFailed=0
+
 changeTo "$outputDir/datasets" || exit 1
 # A dataset of Training.yaml: generate <sample: signal or background> <output> <input pattern>
 generate() {
@@ -99,49 +122,85 @@ generate() {
         --set sample="$1" --i "$3" --o "$2"
 }
 
-# 1. The samples of the training: all the runs of the file, their odd events
-for role in signal background; do
-    doCommand mkdir -p "training/$role"
-    doCommand find "training/$role" -maxdepth 1 -type l -delete
-done
-for run in "${calibrations[@]}"; do
-    doCommand ln -sfn "../../Dataset_Calibration${run}_${kind}_Calibrated.root" training/signal/
-done
-for run in "${backgrounds[@]}"; do
-    doCommand ln -sfn "../../Dataset_Background${run}_${kind}_Calibrated.root" training/background/
-done
-generate signal "Dataset_TrainingSignal_${kind}_Calibrated.root" "training/signal/*.root"
-generate background "Dataset_TrainingBackground_${kind}_Calibrated.root" "training/background/*.root"
+# Whether a run is to be classified: always in a complete launch; with APPEND=1, if its datasets were made
+# by DataChain.sh since it was classified (its state differs from that of its classification)
+toClassify() {
+    local sample=$1
+    [ "$appendRuns" = "1" ] || return 0
+    if [ -f "$stateDir/highlevel_$sample" ] && [ -f "$stateDir/$sample" ] &&
+        [ "$(cat "$stateDir/highlevel_$sample")" = "$(cat "$stateDir/$sample")" ]; then
+        echo "# $sample: already classified (APPEND=1), kept"
+        return 1
+    fi
+    return 0
+}
 
-# 2. The BDTs, trained with them (the output keeps the BDT: the signal of the classifications)
-for bdt in $bdts; do
-    vetoes=true
-    [ "$bdt" = "BDTMM" ] && vetoes=false
-    execute "$logs/tmva_Training_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
-        --i "Dataset_TrainingSignal_${kind}_Calibrated.root" --set vetoes=$vetoes \
-        --set signal="Dataset_TrainingSignal_${kind}_Calibrated.root" \
-        --set background="Dataset_TrainingBackground_${kind}_Calibrated.root"
-done
+# Stores the state of a run when it was classified without error (not with DRY_RUN=1): classified <sample>
+# <failed: 0 or 1>
+classified() {
+    [ "$dryRun" = "1" ] && return
+    if [ "$2" = "0" ]; then
+        cp "$stateDir/$1" "$stateDir/highlevel_$1" 2>/dev/null
+    else
+        rm -f "$stateDir/highlevel_$1"
+        highLevelFailed=1
+        echo "FAILED classification of $1"
+    fi
+}
+
+if [ "$appendRuns" = "1" ]; then
+    for bdt in $bdts; do
+        if [ ! -f "Dataset_TrainingSignal_${kind}_$bdt.root" ] && [ "$dryRun" != "1" ]; then
+            echo "APPEND=1: no trained BDT Dataset_TrainingSignal_${kind}_$bdt.root: launch without APPEND"
+            exit 1
+        fi
+    done
+    echo "# APPEND=1: the BDTs of the last complete launch, not trained again"
+else
+    # 1. The samples of the training: all the runs of the file, their odd events
+    for role in signal background; do
+        doCommand mkdir -p "training/$role"
+        doCommand find "training/$role" -maxdepth 1 -type l -delete
+    done
+    for run in "${calibrations[@]}"; do
+        doCommand ln -sfn "../../Dataset_Calibration${run}_${kind}_Calibrated.root" training/signal/
+    done
+    for run in "${backgrounds[@]}"; do
+        doCommand ln -sfn "../../Dataset_Background${run}_${kind}_Calibrated.root" training/background/
+    done
+    generate signal "Dataset_TrainingSignal_${kind}_Calibrated.root" "training/signal/*.root"
+    generate background "Dataset_TrainingBackground_${kind}_Calibrated.root" "training/background/*.root"
+
+    # 2. The BDTs, trained with them (the output keeps the BDT: the signal of the classifications)
+    for bdt in $bdts; do
+        vetoes=true
+        [ "$bdt" = "BDTMM" ] && vetoes=false
+        execute "$logs/tmva_Training_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
+            --i "Dataset_TrainingSignal_${kind}_Calibrated.root" --set vetoes=$vetoes \
+            --set signal="Dataset_TrainingSignal_${kind}_Calibrated.root" \
+            --set background="Dataset_TrainingBackground_${kind}_Calibrated.root" || highLevelFailed=1
+    done
+    [ "$dryRun" = "1" ] || cp "$pairsFile" "$stateDir/training_pairs.txt"
+fi
 
 # 3. All the events of each run, classified by the BDTs; each background selected at 80 % of its
-# calibration
+# calibration (with APPEND=1 only the runs of the pairs added)
 for run in "${calibrations[@]}" "${backgrounds[@]}"; do
-    sample=Background$run
-    [ -z "${calibrationOf[$run]}" ] && sample=Calibration$run
+    sample=$(sampleOf "$run")
+    toClassify "$sample" || continue
+    failed=0
     for bdt in $bdts; do
         vetoes=true
         [ "$bdt" = "BDTMM" ] && vetoes=false
         execute "$logs/tmva_${sample}_$bdt.log" 0 restManager --c "$config/datasets/TMVA.yaml" \
             --i "Dataset_${sample}_${kind}_Calibrated.root" --set vetoes=$vetoes \
-            --set signal="Dataset_TrainingSignal_${kind}_$bdt.root"
+            --set signal="Dataset_TrainingSignal_${kind}_$bdt.root" || failed=1
+        [ -n "${calibrationOf[$run]}" ] || continue
+        execute "$logs/selection_${sample}_$bdt.log" 0 restManager \
+            --c "$config/datasets/Selection.yaml" --i "Dataset_${sample}_${kind}_$bdt.root" \
+            --set reference="Dataset_Calibration${calibrationOf[$run]}_${kind}_$bdt.root" || failed=1
     done
-done
-for run in "${backgrounds[@]}"; do
-    for bdt in $bdts; do
-        execute "$logs/selection_Background${run}_$bdt.log" 0 restManager \
-            --c "$config/datasets/Selection.yaml" --i "Dataset_Background${run}_${kind}_$bdt.root" \
-            --set reference="Dataset_Calibration${calibrationOf[$run]}_${kind}_$bdt.root"
-    done
+    classified "$sample" "$failed"
 done
 
 # 4. The background of all the runs after each BDT
@@ -160,7 +219,13 @@ done
 changeTo ..
 
 # 5. The summary
-execute "$logs/summary.log" 0 restRoot -l -b -q -e \
-    ".x $config/datasets/DataChainSummary.C+(\".\", \"$pairsFile\")"
+# A complete launch without errors: APPEND=1 can add pairs to it
+if [ "$appendRuns" != "1" ] && [ "$highLevelFailed" = "0" ] && [ "$dryRun" != "1" ]; then
+    echo "$signature" >"$stateDir/highlevel.signature"
+fi
+# (the check of the training with the pairs of the last training)
+summary=".x $config/datasets/DataChainSummary.C+(\".\", \"$pairsFile\", \"DataChainSummary.pdf\", "
+summary+="\"$stateDir/training_pairs.txt\")"
+execute "$logs/summary.log" 0 restRoot -l -b -q -e "$summary"
 [ "$dryRun" = "1" ] || echo "BDTs, AllBDT/BackgroundPlots_All_*.pdf and DataChainSummary.pdf in" \
     "$outputDir/datasets"

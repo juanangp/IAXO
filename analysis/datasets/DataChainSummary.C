@@ -213,6 +213,10 @@ struct Pair {
     std::string background;  // the background run (empty: a calibration alone)
     // The first pair of its calibration: the calibration in the tables, plots and sums of the calibrations
     bool firstOfCalibration = true;
+    // In the training of the BDTs (its file of pairs, HighLevel.sh): the background (or the calibration of
+    // a pair without background), and the calibration; a run added later (APPEND=1) was never seen by the
+    // BDTs, also its events of odd eventID
+    bool trained = true, calibrationTrained = true;
     std::vector<CalibrationFile> files;
     double calibrationHours = 0, backgroundHours = 0;
     long long calibrationEntries = 0;
@@ -536,12 +540,38 @@ std::vector<std::string> ReadPairs(const std::string& directory, const std::stri
     return names;
 }
 
+// The runs (calibrations and backgrounds) of the file of pairs of the training of the BDTs
+// (state/training_pairs.txt of HighLevel.sh), read as ReadPairs (without checking their datasets); false if
+// there is no such file
+bool ReadTrainingRuns(const std::string& fileName, std::set<std::string>& runs) {
+    std::ifstream file(fileName);
+    if (fileName.empty() || !file) return false;
+    for (std::string line; std::getline(file, line);) {
+        std::istringstream words(line.substr(0, line.find('#')));
+        std::string calibration, calibrationExcluded, background;
+        if (!(words >> calibration)) continue;
+        words >> calibrationExcluded >> background;
+        calibration = std::to_string(std::stoi(calibration));
+        if (background == "-") background.clear();
+        if (!background.empty()) background = std::to_string(std::stoi(background));
+        runs.insert(calibration);
+        if (!background.empty()) runs.insert(background);
+    }
+    return true;
+}
+
 }  // namespace
 
+// trainingPairsFile: the file of pairs of the training of the BDTs (HighLevel.sh: state/training_pairs.txt;
+// without it all the runs are in the training): the check of the training (odd against even eventID) only
+// with its runs, the pairs whose background was added later marked
 void DataChainSummary(const std::string& directory = ".", const std::string& pairsFile = "../pairs.txt",
-                      const std::string& outputFileName = "DataChainSummary.pdf") {
+                      const std::string& outputFileName = "DataChainSummary.pdf",
+                      const std::string& trainingPairsFile = "") {
     gStyle->SetOptStat(0);
     const auto names = ReadPairs(directory, pairsFile);
+    std::set<std::string> trainingRuns;
+    const bool hasTraining = ReadTrainingRuns(trainingPairsFile, trainingRuns);
     if (names.empty()) {
         std::printf("No pair of %s with its datasets in %s\n", pairsFile.c_str(), directory.c_str());
         return;
@@ -583,6 +613,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         pair.name = names[c].substr(0, slash);
         if (slash != std::string::npos) pair.background = names[c].substr(slash + 1);
         pair.firstOfCalibration = calibrationsSeen.insert(pair.name).second;
+        pair.calibrationTrained = !hasTraining || trainingRuns.count(pair.name) > 0;
+        pair.trained = pair.background.empty() ? pair.calibrationTrained
+                                               : !hasTraining || trainingRuns.count(pair.background) > 0;
         const std::string base = directory + "/Dataset_";
         const std::string calibrationFile =
             base + "Calibration" + pair.name + "_" + gKind + "_Calibrated.root";
@@ -862,6 +895,13 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                 "subtracted) and background counts\nin r < %.0f cm, %.0f-%.0f keV (the window of the "
                 "training); Odd - even: their difference in\nstandard deviations (all the pairs)\n",
                 kRadii.back() / 10, kWindows[checkWindow].first, kWindows[checkWindow].second);
+    bool anyAdded = false;
+    for (const auto& c : pairs) anyAdded = anyAdded || !c.trained;
+    if (anyAdded) {
+        std::printf("Pairs marked *: their background added after the training of the BDTs (APPEND=1), "
+                    "never seen by\nthem (odd and even eventID): not in All nor in Odd - even (nor a "
+                    "calibration added)\n");
+    }
     std::printf("%-15s", "");
     for (size_t s : shownSelections) {
         if (kSelections[s].bdt < kNBDTs) std::printf(" %-41s", kSelections[s].name);
@@ -874,15 +914,17 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     std::printf("\n");
     Efficiency allParity[kNSelections][2];  // [selection][odd, even]
     double allParityCounts[kNSelections][2] = {};
+    std::set<std::string> parityCalibrations;  // the calibrations of the training already summed
     for (const auto& c : pairs) {
-        std::printf("%-15s", c.Label().c_str());
+        std::printf("%-15s", (c.Label() + (c.trained ? "" : " *")).c_str());
+        const bool sumCalibration = c.calibrationTrained && parityCalibrations.insert(c.name).second;
         for (size_t s : shownSelections) {
             const auto [b, v, name] = kSelections[s];
             if (b >= kNBDTs) continue;
             for (size_t p = 0; p < kParities.size(); p++) {
                 const auto& e = c.parityEfficiency[b][v][p];
                 std::printf(" %12s", EfficiencyCell(e).c_str());
-                if (!c.firstOfCalibration) continue;
+                if (!sumCalibration) continue;
                 allParity[s][p].total += e.total;
                 allParity[s][p].passed += e.passed;
             }
@@ -892,7 +934,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                     continue;
                 }
                 std::printf(" %7.0f", c.parityCounts[b][v][checkWindow][p]);
-                allParityCounts[s][p] += c.parityCounts[b][v][checkWindow][p];
+                if (c.trained) allParityCounts[s][p] += c.parityCounts[b][v][checkWindow][p];
             }
         }
         std::printf("\n");

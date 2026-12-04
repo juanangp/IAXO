@@ -237,7 +237,28 @@ or background) is checked against its file names. The scripts write the pairs be
          2>&1 | tee ../logs/summary.log
      ```
 
-A change of the file of pairs needs step 2 again (`STEP=datasets`), then `HighLevel.sh`. The spread of the
+A change of the file of pairs needs step 2 again (`STEP=datasets`), then `HighLevel.sh`. To add pairs
+without processing again those already processed, `APPEND=1` for both scripts:
+
+```bash
+APPEND=1 IAXO/analysis/DataChain.sh <data dir> <output dir> <output dir>/pairs.txt 16 2>&1 | tee chain.log
+APPEND=1 IAXO/analysis/HighLevel.sh <output dir> <output dir>/pairs.txt 2>&1 | tee highlevel.log
+```
+
+- `DataChain.sh` (step 1 skips the files already processed anyway) makes the datasets of the runs of the
+  pairs added only: a new calibration, a new background, or a background with another calibration;
+- `HighLevel.sh` does not train the BDTs again: it classifies and selects those runs with the BDTs of the
+  last complete launch, then the background of all the runs and the summary. In the check of the training
+  (odd against even eventID) only the runs of that training count; the pairs whose background was added
+  later are marked `*` (never seen by the BDTs: a test independent of the training);
+- both stop, asking for a complete launch, if the configurations of `datasets/` or the installation of
+  rest-for-physics-toolkit changed since the last complete launch, or (`DataChain.sh`) if the excluded
+  subruns of a run already processed changed: the runs would be analysed with different versions.
+
+A complete launch (without `APPEND`) processes every pair and trains the BDTs with all of them, so that the
+pairs added enter the training. The state is in `datasets/state` (`ReadPairs.sh`): the signature of the
+configurations and the installation of the last complete launch, what each run was made and classified
+with, and the file of pairs of the training (`training_pairs.txt`). The spread of the
 gain of the files of a calibration (`Gain RMS` of the summary and its page of the gain in time) shows a
 calibration with a gain change, to be left out of the file. Options of `DataChain.sh` by environment
 variables: `STEP` (`all`, `files` or `datasets`), `RAW_TO_TRACKS_OPTIONS` and `VETO_OPTIONS` (e.g.

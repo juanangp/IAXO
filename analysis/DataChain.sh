@@ -23,6 +23,8 @@
 #      - the log odds of the Micromegas (datasets/LogOdds.yaml, the PDFs of the calibration: no training
 #        with the background) of each run, a background selected at 80 % of its calibration
 #        (datasets/LogOddsSelection.yaml: Dataset_Background<run>_Combined_LogOddsSelected.root);
+#      every run of the pairs, or with APPEND=1 only those of the pairs added (or a background with another
+#      calibration) since the last launch;
 #      - the spectra of each background (datasets/BackgroundPlots.yaml) before the selections and after the
 #        log odds (BackgroundPlots_Background<run>_Combined_*.pdf);
 #      - the background of all the runs of the file after the log odds, without and with the veto cut (not
@@ -49,6 +51,11 @@
 #       191      --set driftField=95V/cm --set sampling=20ns
 #     (values with units without spaces); a run not in the file, only RAW_TO_TRACKS_OPTIONS. A file already
 #     processed is not processed again when its options change: remove its .done marker;
+#   APPEND=1: step 2 only on the runs of the pairs added to the file of pairs (state in datasets/state,
+#     ReadPairs.sh): a new calibration, a new background, or a background with another calibration; the
+#     runs already processed are kept. It stops if the configurations of datasets/ or the installation of
+#     rest-for-physics-toolkit changed since the last complete launch, or if the excluded subruns of a run
+#     already processed changed: those need a complete launch (without APPEND), which processes every run;
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
 # The readout of the vetoes (IAXO_D1_Vetoes
@@ -65,6 +72,7 @@ dryRun=${DRY_RUN:-0}
 vetoes=${VETOES:-1}
 runOptionsFile=${RUN_OPTIONS:-}
 allRuns=${ALL_RUNS:-0}
+appendRuns=${APPEND:-0}
 # The kind of the datasets of a run: the Micromegas combined with the vetoes, or the Micromegas alone
 if [ "$vetoes" != "0" ] && [ "$vetoes" != "1" ]; then
     echo "VETOES must be 0 or 1"
@@ -283,50 +291,103 @@ makeDataSets() {
         [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
     done
     execute "$logs/dataset_${sample}_MM.log" 0 restManager --c "$config/datasets/DataSet.yaml" \
-        --i "$links/R*_ANA_*.root" --o "Dataset_${sample}_MM.root"
+        --i "$links/R*_ANA_*.root" --o "Dataset_${sample}_MM.root" || runFailed=1
     if [ "$vetoes" = "0" ]; then
         execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
-            --i "Dataset_${sample}_MM.root" --set calibration="$calibrationDataSet"
+            --i "Dataset_${sample}_MM.root" --set calibration="$calibrationDataSet" || runFailed=1
         return
     fi
     execute "$logs/dataset_${sample}_Veto.log" 0 restManager --c "$config/datasets/VetoDataSet.yaml" \
-        --i "$links/R*_VETO_*.root" --o "Dataset_${sample}_Veto.root"
+        --i "$links/R*_VETO_*.root" --o "Dataset_${sample}_Veto.root" || runFailed=1
     execute "$logs/combine_$sample.log" 0 restManager --c "$config/datasets/Combine.yaml" \
-        --i "Dataset_${sample}_MM.root" --set vetoDataSet="Dataset_${sample}_Veto.root"
+        --i "Dataset_${sample}_MM.root" --set vetoDataSet="Dataset_${sample}_Veto.root" || runFailed=1
     execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
-        --i "Dataset_${sample}_Combined.root" --set calibration="$calibrationDataSet"
+        --i "Dataset_${sample}_Combined.root" --set calibration="$calibrationDataSet" || runFailed=1
+}
+
+# Whether the datasets of a run are to be made: always in a complete launch; with APPEND=1, if its state
+# (sampleState) is not the stored one (a run of a pair added, or a background with another calibration)
+toProcess() {
+    local sample=$1 state=$2
+    [ "$appendRuns" = "1" ] || return 0
+    [ -f "$stateDir/$sample" ] && [ "$(cat "$stateDir/$sample")" = "$state" ] || return 0
+    echo "# $sample: already processed (APPEND=1), kept"
+    return 1
+}
+
+# Stores the state of a run if all its datasets were made without error (runFailed 0; not with DRY_RUN=1),
+# otherwise removes it (processed again by APPEND=1): storeState <sample> <state>
+storeState() {
+    [ "$dryRun" = "1" ] && return
+    if [ "$runFailed" = "0" ]; then
+        echo "$2" >"$stateDir/$1"
+    else
+        rm -f "$stateDir/$1"
+        stepFailed=1
+        echo "FAILED datasets of $1"
+    fi
 }
 
 # Step 2: the datasets of the runs of the pairs, the log odds and the background (docs/Datasets.md)
 if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     plotVetoes=true
     [ "$vetoes" = "0" ] && plotVetoes=false
+    stateDir=$outputDir/datasets/state
+    signature=$(analysisSignature "$config" "$vetoes")
+    if [ "$appendRuns" = "1" ]; then
+        # The runs already processed must have been processed as they would be now
+        if [ ! -f "$stateDir/signature" ] || [ "$(cat "$stateDir/signature")" != "$signature" ]; then
+            echo "APPEND=1: no complete launch of step 2, or the configurations of datasets/ or the" \
+                "installation changed since the last one: launch without APPEND"
+            exit 1
+        fi
+        for run in "${calibrations[@]}" "${backgrounds[@]}"; do
+            sample=$(sampleOf "$run")
+            [ -f "$stateDir/$sample" ] || continue
+            stored=$(cat "$stateDir/$sample")
+            if [ "${stored%% calibration*}" != "excluded ${excluded[$run]:--}" ]; then
+                echo "APPEND=1: the excluded subruns of $sample changed ($stored): launch without APPEND"
+                exit 1
+            fi
+        done
+    else
+        # A complete launch: the state of the previous launches forgotten
+        doCommand mkdir -p "$stateDir"
+        doCommand find "$stateDir" -maxdepth 1 -type f -delete
+    fi
+    stepFailed=0
     changeTo "$outputDir/datasets" || exit 1
     # Each calibration with itself, its log odds with its own PDFs
     for run in "${calibrations[@]}"; do
         calibration=Calibration$run
+        toProcess "$calibration" "$(sampleState "$run")" || continue
+        runFailed=0
         makeDataSets "$calibration" "$run" "Dataset_${calibration}_MM.root"
         execute "$logs/logodds_$calibration.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
             --i "Dataset_${calibration}_${kind}_Calibrated.root" \
-            --set reference="Dataset_${calibration}_${kind}_Calibrated.root"
+            --set reference="Dataset_${calibration}_${kind}_Calibrated.root" || runFailed=1
+        storeState "$calibration" "$(sampleState "$run")"
     done
     # Each background with its calibration: the log odds with the PDFs of the calibration, selected at 80 %
     # of the calibration, and its spectra before the selections and after the log odds
     for run in "${backgrounds[@]}"; do
         background=Background$run
         calibration=Calibration${calibrationOf[$run]}
+        toProcess "$background" "$(sampleState "$run")" || continue
+        runFailed=0
         makeDataSets "$background" "$run" "Dataset_${calibration}_MM.root"
         execute "$logs/logodds_$background.log" 0 restManager --c "$config/datasets/LogOdds.yaml" \
             --i "Dataset_${background}_${kind}_Calibrated.root" \
-            --set reference="Dataset_${calibration}_${kind}_Calibrated.root"
+            --set reference="Dataset_${calibration}_${kind}_Calibrated.root" || runFailed=1
         execute "$logs/logoddsselection_$background.log" 0 restManager \
             --c "$config/datasets/LogOddsSelection.yaml" --i "Dataset_${background}_${kind}_LogOdds.root" \
-            --set reference="Dataset_${calibration}_${kind}_LogOdds.root"
+            --set reference="Dataset_${calibration}_${kind}_LogOdds.root" || runFailed=1
         for stage in Calibrated LogOddsSelected; do
             execute "$logs/plots_${background}_${kind}_$stage.log" 0 restManager \
                 --c "$config/datasets/BackgroundPlots.yaml" --set sample="${background}_${kind}_$stage" \
-                --set vetoes="$plotVetoes"
+                --set vetoes="$plotVetoes" || runFailed=1
         done
+        storeState "$background" "$(sampleState "$run")"
     done
     # The background of all the runs together after the log odds: their LogOddsSelected datasets linked in
     # All and summed (BackgroundPlots.yaml with a pattern; the veto cut in its second row)
@@ -340,6 +401,10 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         execute "$logs/plots_All.log" 0 restManager --c "$config/datasets/BackgroundPlots.yaml" \
             --set sample="Background*_${kind}_LogOddsSelected" --set name=All --set vetoes="$plotVetoes"
         changeTo ..
+    fi
+    # A complete launch without errors: APPEND=1 can add pairs to it
+    if [ "$appendRuns" != "1" ] && [ "$stepFailed" = "0" ] && [ "$dryRun" != "1" ]; then
+        echo "$signature" >"$stateDir/signature"
     fi
     [ "$dryRun" = "1" ] || echo "Datasets in $outputDir/datasets, background after the log odds in" \
         "$outputDir/datasets/All/BackgroundPlots_All.pdf; then HighLevel.sh for the BDT and the summary"
