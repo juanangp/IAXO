@@ -27,10 +27,11 @@
 #     SigmaZ instead of SigmaZ2 since 2026-12-03: a monotonic change, only the grid of the cuts tried
 #     differs (uniform in SigmaZ). The longitudinal widths of the projections (XZ/YZ SigmaZ) instead of their
 #     numbers of hits since 2026-12-03, as in LogOdds.yaml. The energy ratio is not an observable but a
-#     hard cut (2026-12-04, as for the log odds): the training uses only the events with all the energy in
-#     the main track (cuts.yaml:energyRatio in `cuts` and `backgroundCuts`), and the selection applies it
-#     (Selection.yaml, selectionCuts, in the 80 % of the calibration). As an observable it was the most
-#     important (0.13 with vetoes, 0.22 without), a split at 0 that the BDT could combine with the others.
+#     hard cut (2026-12-04, as for the log odds): the training uses only the events with an energy
+#     ratio below 4 % (cuts.yaml:energyRatio in `cuts` and `backgroundCuts`), and the
+#     selection applies it (Selection.yaml, selectionCuts, in the 80 % of the calibration). As an
+#     observable it was the most important (0.13 with vetoes, 0.22 without), a split at 0 that the BDT
+#     could combine with the others.
 #   - Vetoes (VetoDataSet.yaml): the number of veto peaks at the trigger, -1 to 3 us (vetoPeaksTrigger), of
 #     their pairs within 0.5 us (vetoCoincidentTrigger), and of those over 1400 ADC, the pulse of a muon
 #     (vetoLargeTrigger). Not the windows before and after the
@@ -86,7 +87,7 @@ manager:
       referenceFileName: "${PARAM:signal}"
       cuts: ["trainingEnergy", "fiducial", "energyRatio"]
       backgroundFileName: "${PARAM:background}"
-      # the background in 1-10 keV, in the whole readout, with all the energy in the main track
+      # the background in 1-10 keV, in the whole readout, with the energy ratio below 4 %
       backgroundCuts: ["backgroundWindow10", "energyRatio"]
       method: "BDT"
       options: "NTrees=800:MinNodeSize=2.5%:MaxDepth=3:BoostType=AdaBoost:AdaBoostBeta=0.5:nCuts=20"

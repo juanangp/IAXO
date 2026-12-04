@@ -38,7 +38,7 @@ manager:
         #     R00346), a correlation of ~0.45 with SigmaX and SigmaZ (NHits 0.92 with SigmaX), continuous;
         #   - the energy ratio out: ~97 % of the X-rays at exactly 0 (all the energy in the main track), a
         #     point mass that a density does not describe; a cut of the selection (LogOddsSelection.yaml,
-        #     cuts.yaml:energyRatio), in its efficiency.
+        #     cuts.yaml:energyRatio: the energy ratio below 4 %), in its efficiency.
         # The bins: automatic (no nBins), from the calibration by the Freedman-Diaconis rule (width
         # 2 IQR / n^(1/3)), and each term is -log of the density: the log odds do not depend on a number of
         # bins (with fixed bins of SigmaZ, 0.05 instead of 0.025 mm, the log odds kept 280 counts instead of
