@@ -26,6 +26,10 @@ parameters:
                                        # largest pulse ~825 ADC, as in the data (Run00229)
   noise: 4.7                           # ADC, white noise (rms): baseline sigma 4.3 ADC after the common noise
                                        # reduction, as in the data (Run00229)
+  seed: 0                              # 0: random numbers different in each execution; another value (e.g.
+                                       # --set seed=1): the random processes re-seeded at each event from it,
+                                       # their name and the event ID, the same output in every execution and
+                                       # with any number of threads (--j)
 
 manager:
   class: "TRestManager"
@@ -84,11 +88,13 @@ manager:
       class: "TRestDetectorHitsDriftProcess"
       fluctuations: "fano"
       maxHits: 2000
+      seed: "${PARAM:seed}"
     hitsSmearing:                      # energy resolution of the amplification: 21% FWHM at 5.9 keV, for the
       class: "TRestDetectorHitsSmearingProcess"   # 23% of the 55Fe peak of the data (Run00229)
       energyReference: 5.9 keV
       resolutionReference: 21
       subtractFano: true               # hitsDrift already applies the Fano fluctuations
+      seed: "${PARAM:seed}"
     hitsToSignal:                      # hits without channel (out of the 60 x 60 mm strips) removed
       class: "TRestDetectorHitsToSignalProcess"
       observables: ["NHitsRejected"]
@@ -109,6 +115,7 @@ manager:
       observables: ["TriggerTime", "NSaturatedSignals"]
     addNoise:
       class: "TRestRawSignalAddNoiseProcess"
+      seed: "${PARAM:seed}"
       noise:
         - method: "white"
           amplitude: "${PARAM:noise}"

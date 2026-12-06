@@ -27,6 +27,10 @@ parameters:
   gain: 4                              # ADC per photoelectron
   noise: 5                             # ADC, white noise (rms): baseline sigma of most vetoes in the run 346
                                        # (3 to 8 ADC, a few noisy ones up to 90)
+  seed: 0                              # 0: random numbers different in each execution; another value (e.g.
+                                       # --set seed=1): the random processes re-seeded at each event from it,
+                                       # their name and the event ID, the same output in every execution and
+                                       # with any number of threads (--j)
 
 manager:
   class: "TRestManager"
@@ -87,12 +91,14 @@ manager:
     scintillation:
       class: "TRestDetectorScintillationProcess"
       observables: ["NPhotons"]
+      seed: "${PARAM:seed}"
     lightCollection:
       class: "TRestDetectorLightCollectionProcess"
       model: "attenuation"
       collectionEfficiency: 0.037      # walls and light guide, fitted to the run 346
       quantumEfficiency: 0.25          # PMT
       observables: ["NPhotoelectrons", "NHitsWithoutChannel"]
+      seed: "${PARAM:seed}"
     photosensor:
       class: "TRestDetectorPhotosensorProcess"
       timeJitter: 0.5 ns               # PMT transit time spread
@@ -103,6 +109,7 @@ manager:
       afterpulseDelay: 1.5 us
       afterpulseSpread: 0.2 us
       observables: ["NAvalanches", "NDarkCounts", "NAfterpulses"]
+      seed: "${PARAM:seed}"
     hitsToSignal:
       class: "TRestDetectorHitsToSignalProcess"
       sampling: 1 ns
@@ -125,6 +132,7 @@ manager:
       observables: ["TriggerTime", "NSaturatedSignals"]
     addNoise:                          # the veto peaks have a threshold in sigmas of this noise
       class: "TRestRawSignalAddNoiseProcess"
+      seed: "${PARAM:seed}"
       noise:
         - method: "white"
           amplitude: "${PARAM:noise}"
