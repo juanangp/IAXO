@@ -17,6 +17,7 @@ the command line):
 | `electronicsAssembly` | `ElectronicsBox`, `None` |
 | `shieldingAssembly` | `Shielding` (the lead as a block, volume `shieldingVolume`), `ShieldingLayers` (the lead in 20 layers of 1 cm, `shieldingVolumeLayer1` the innermost, to find where the background comes from), `ShieldingLayersNoCopperBox`, `None` |
 | `vetoAssembly` | `VetoSystem`, `None` |
+| `vetoWrappingReflectivity` | Reflectivity of the wrapping of the vetoes behind an air gap, `0.95` (only for restG4Optics, `simulations/VetoOptics.yaml`; restG4 has no optical physics) |
 
 `None` is a cube of air of 1 mm: the part is not in the setup. The constants of `dimensions.xml` (and of
 the other files) can be changed the same way when they are in the `parameters`, e.g. the world

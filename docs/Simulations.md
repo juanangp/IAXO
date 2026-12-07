@@ -65,7 +65,9 @@ environmental gammas of the IAXOLab: its spectrum for the sphere of `Environment
 to fit the flux of the gammas of the laboratory to the measured spectrum (forward folding: the simulated
 spectrum with the resolution of the detector against the measured one), the flux then given to
 `Environmental.yaml` (`flux`). The pencil beams (`frontal`, `lateral`) give its response to gammas of
-each energy.
+each energy. Only the energy deposited in the crystal is simulated: the resolution of the NaI (light
+collection, non-proportionality, photomultiplier) is fitted to the measured spectra, so no optical response
+(restG4Optics) is used for it.
 
 The fit (`simulations/gammas/FitEnvironmentalGammas.C`) takes the spectra of the NaI measured in the
 IAXOLab (2025, the folder `gammas-measurement`: `Merged_Background_<position>_900V_500Shaping.root` of its

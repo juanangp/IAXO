@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 
 <!DOCTYPE gdml [
-<!ENTITY materials SYSTEM "https://github.com/rest-for-physics-toolkit/rest-common-materials/releases/download/v1.0/materials.xml">
+<!ENTITY materials SYSTEM "https://github.com/rest-for-physics-toolkit/rest-common-materials/releases/download/v1.1/materials.xml">
 <!ENTITY dimensions SYSTEM "dimensions.xml">
 <!ENTITY chamber SYSTEM "chamber.gdml">
 <!ENTITY pipe SYSTEM "pipe.gdml">
@@ -18,6 +18,9 @@
        shieldingAssembly:   Shielding (lead block), ShieldingLayers (lead in 1 cm layers),
                             ShieldingLayersNoCopperBox or None
        vetoAssembly:        VetoSystem or None
+       vetoWrappingReflectivity: reflectivity of the wrapping of the vetoes behind an air gap (their optical
+                            surface, only for restG4Optics: restG4 has no optical physics), to be tuned to
+                            the data (simulations/VetoOptics.yaml)
      None is a 1 mm cube of air: the part is not in the setup (e.g. the legacy ChamberAndPipe.gdml, the
      chamber, the pipe and the electronics, is None for the shielding and the vetoes). -->
 <!ENTITY gas "Argon2%Isobutane1.4bar">
@@ -26,6 +29,7 @@
 <!ENTITY electronicsAssembly "ElectronicsBox">
 <!ENTITY shieldingAssembly "Shielding">
 <!ENTITY vetoAssembly "VetoSystem">
+<!ENTITY vetoWrappingReflectivity "0.95">
 ]>
 
 <!-- IAXO-D1, the Micromegas detector of BabyIAXO, in the IAXOLab: chamber, pipe to the telescope,

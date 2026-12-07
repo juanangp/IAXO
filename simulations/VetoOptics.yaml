@@ -1,0 +1,41 @@
+# Optical response of the vetoes of IAXO-D1 with restG4Optics (optical physics of Geant4): the probability
+# that a scintillation photon of a veto reaches its light guide versus the distance to the light guide, the
+# collectionProbability of Geant4ToRawVetoes.yaml (--set light=optics). A response per length of the
+# scintillators, in the same file: veto1500mm and veto800mm. From the directory of the outputs (the parent of
+# this repository):
+#   restG4Optics IAXO/simulations/VetoOptics.yaml --threads 8 2>&1 | tee vetoOptics1500.log
+#   restG4Optics IAXO/simulations/VetoOptics.yaml --set veto=800mm --threads 8 2>&1 | tee vetoOptics800.log
+# (VetoOptics.root; a response already in it is skipped, --set overwrite=true to compute it again).
+# The geometry is that of restG4 (../geometry/setup.gdml): the materials of rest-common-materials (with
+# their optical properties from v1.1) and the optical surface of the wrapping (vetoes.gdml), whose
+# reflectivity is the entity vetoWrappingReflectivity of setup.gdml (--set vetoWrappingReflectivity=0.9).
+# One veto of each length is simulated (the others are equal; the photons do not leave the scintillator):
+# volume and readoutVolume as the readout IAXO_D1_Vetoes (rest-common-readouts), so the distance is the
+# same as in the pipeline, to the origin of the light guide. The light guide is the end of the response: its
+# transmission to the PMT is not simulated (part of opticsEfficiency of Geant4ToRawVetoes.yaml).
+
+parameters:
+  veto: "1500mm"                       # 1500mm (vetoLayerTop1) or 800mm (vetoLayerTop3)
+  points: 10000                        # emission points in the scintillator
+  responseFile: "VetoOptics.root"
+  overwrite: false
+
+optics:
+  class: "TRestGeant4OpticsManager"
+  verbose: "info"
+  gdml: "../geometry/setup.gdml"
+  responseFile: "${PARAM:responseFile}"
+  responseName: "veto${PARAM:veto}"
+  overwrite: ${PARAM:overwrite}
+  seed: 1
+  scintillator:
+    select: "${PARAM:veto}"
+    readoutVolume: "lightGuide$"
+    points: ${PARAM:points}
+    photons: 100                       # per point
+    distanceBins: 30
+    cases:
+      1500mm:
+        volume: "vetoLayerTop1/veto1/scintillator$"
+      800mm:
+        volume: "vetoLayerTop3/veto1/scintillator$"

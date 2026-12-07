@@ -85,3 +85,32 @@ low gain. The vetoes with a signal at the trigger per side, per event of the run
 and of the CRY muons (data / simulation): Top 1.92 / 1.99, Bottom 2.09 / 1.99, Right 0.30 / 0.23, Left
 0.33 / 0.28, Back 0.36 / 0.52, Front 0.03 / 0.02 (the muon signals stay well above the threshold: the same
 with all the light at the PMT; without the vetoes not mounted, Top 2.23 and Front 0.05 before).
+
+### Optical response of the vetoes
+
+Instead of `collectionEfficiency` and an exponential attenuation, the light reaching the light guide can be
+the optical response of the vetoes computed by `restG4Optics` (optical physics of Geant4) in the geometry of
+restG4: the optical properties of BC408 and of the lucite of rest-common-materials (v1.1) and the optical
+surface of the wrapping (`geometry/vetoes.gdml`: polished scintillator, air gap and a diffuse reflector of
+reflectivity `vetoWrappingReflectivity`, an entity of `setup.gdml`). It is computed before the pipeline in
+the working directory (not committed), a response per length of the scintillators, and used with
+`--set light=optics`:
+
+```bash
+restG4Optics IAXO/simulations/VetoOptics.yaml --threads 8 2>&1 | tee vetoOptics1500.log  # VetoOptics.root
+restG4Optics IAXO/simulations/VetoOptics.yaml --set veto=800mm --threads 8 2>&1 | tee vetoOptics800.log
+restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_all_IAXO.root \
+    --set light=optics 2>&1 | tee vetoraw.log
+```
+
+The 800 mm vetoes (layers Top3, Bottom1, Back and Front) take `veto800mm` (`channelResponses` of
+`lightCollection`), the others `veto1500mm`; the distance is to the origin of the light guide, as in the
+readout. The response ends at the light guide: its transmission to the PMT and the quantum efficiency are
+`opticsEfficiency`, the parameter fitted to the run 346 in this case (as `collectionEfficiency` in the
+other): 0.019. With the CRY muons (1002 events) the photoelectrons per event have the same distribution as
+in the fitted case (mean 3795 and median 4016 with `collectionEfficiency`, 2083 and 2173 with
+`opticsEfficiency` 0.01, the same quantiles relative to the median); the largest veto peak at the trigger
+(`vetoPeaks`, -1 to 3 us) is over 3500 ADC in 73.2 % of the events in the fitted case and 67.3 % with
+0.018, so 0.019 (x 1.037, the amplitude exceeded by 73.2 % of them scaled to 3500 ADC): 74.4 % (75 % in
+the data). `vetoWrappingReflectivity` (`restG4Optics ... --set vetoWrappingReflectivity=0.9`) changes the
+dependence on the distance; the curves used are stored in the metadata of `lightCollection` (`responses`).

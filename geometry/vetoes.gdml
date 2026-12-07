@@ -6,16 +6,36 @@
      neoprene wrapping, between two cadmium neutron capture layers, with a lucite light guide at its -z end
      (the PMT is not in the geometry). Physical volumes: vetoSystem<Side>/vetoLayer<Side><layer>/veto<n>/
      scintillator (wrapping, captureLayerTop, captureLayerBottom, lightGuide); the numbering (side, layer and
-     n) is that of the channels of the vetoes in the data. -->
+     n) is that of the channels of the vetoes in the data.
+
+     Optical surface of the wrapping, for restG4Optics (simulations/VetoOptics.yaml; restG4 has no optical
+     physics): the polished scintillator, an air gap and a diffuse reflector of reflectivity
+     vetoWrappingReflectivity (entity of setup.gdml) behind it (unified model, groundbackpainted with
+     sigma_alpha 0: the reflection on the reflector is Lambertian; SPECULARSPIKECONSTANT 1: the total
+     internal and Fresnel reflections on the scintillator are specular, otherwise the unified model makes
+     them Lambertian and the bar no longer guides the light). The scintillator is in optical contact with
+     its light guide (no surface). The optical properties of BC408 and of the lucite are those of
+     rest-common-materials. -->
 
 <define>
     <constant name="vetoFullThickness"
               value="vetoThickness+2*vetoWrappingThickness+2*vetoCaptureLayerThickness"/>
     <constant name="vetoCaptureLayerY"
               value="vetoThickness/2+vetoWrappingThickness+vetoCaptureLayerThickness/2"/>
+    <!-- Optical surface of the wrapping: (photon energy in MeV, value) -->
+    <matrix name="vetoWrappingGap_RINDEX" coldim="2" values="1.5e-06 1.0003 4.0e-06 1.0003"/>
+    <matrix name="vetoWrapping_REFLECTIVITY" coldim="2"
+            values="1.5e-06 &vetoWrappingReflectivity; 4.0e-06 &vetoWrappingReflectivity;"/>
+    <matrix name="vetoWrapping_SPECULARSPIKE" coldim="2" values="1.5e-06 1 4.0e-06 1"/>
 </define>
 
 <solids>
+    <opticalsurface name="vetoWrappingSurface" model="unified" finish="groundbackpainted"
+                    type="dielectric_dielectric" value="0">
+        <property name="RINDEX" ref="vetoWrappingGap_RINDEX"/>
+        <property name="REFLECTIVITY" ref="vetoWrapping_REFLECTIVITY"/>
+        <property name="SPECULARSPIKECONSTANT" ref="vetoWrapping_SPECULARSPIKE"/>
+    </opticalsurface>
     <box name="scintillatorWrappingRemoveSideSolid" x="vetoWidth+2*vetoWrappingThickness"
          y="vetoThickness+2*vetoWrappingThickness" z="1.2*vetoWrappingThickness" lunit="mm"/>
     <box name="scintillatorSolid-1500mm" x="vetoWidth" y="vetoThickness" z="1500" lunit="mm"/>
@@ -96,6 +116,13 @@
         <materialref ref="G4_LUCITE"/>
         <solidref ref="scintillatorLightGuideSolid"/>
     </volume>
+    <!-- The photons of the scintillator reaching its wrapping -->
+    <skinsurface name="scintillatorWrappingSkin-1500mm" surfaceproperty="vetoWrappingSurface">
+        <volumeref ref="scintillatorWrappingVolume-1500mm"/>
+    </skinsurface>
+    <skinsurface name="scintillatorWrappingSkin-800mm" surfaceproperty="vetoWrappingSurface">
+        <volumeref ref="scintillatorWrappingVolume-800mm"/>
+    </skinsurface>
 
     <assembly name="veto-1500mm">
         <physvol name="scintillator">
