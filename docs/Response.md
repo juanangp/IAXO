@@ -44,11 +44,10 @@ data: [Simulation and data](SimulationAndData.md)).
 ## Vetoes
 
 The readout of the vetoes (a channel per scintillator, read at its light guide) is `IAXO_D1_Vetoes` of
-`IAXO.root` of [rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts)
-(v1.2), generated there from `geometry/setup.gdml` of this repository at a fixed commit (read by URL): a
-change of the geometry of the vetoes needs a new release of rest-common-readouts with the new commit. Its
-physical channels are `<side offset> + 10 * <layer> + <n>` (offsets: Top 0, Bottom 100, Right 200, Left
-300, Back 400, Front 500), and its decoding (`IAXO/IAXO_D1_Vetoes.dec` there) gives their DAQ channels,
+`readouts/IAXO.root`, generated from `geometry/setup.gdml` by `readouts/generate.sh` (again after a change
+of the geometry of the vetoes). Its physical channels are `<side offset> + 10 * <layer> + <n>` (offsets: Top
+0, Bottom 100, Right 200, Left 300, Back 400, Front 500), and its decoding (`readouts/IAXO_D1_Vetoes.dec`)
+gives their DAQ channels,
 those of the legacy iaxo-readouts (`GenerateReadoutsWithVetoSystem.C`). Eight vetoes of the geometry are
 not mounted in the IAXOLab (Top L2 N4, Top L3 N4, Front L1 to L3 N2 and N3; VXXX, without a channel, in the
 legacy map): they stay in the geometry but their lines of the decoding are commented out, so they give no

@@ -7,7 +7,7 @@
 # (output R00001_RAW_U238_chamberBodyVolume_IAXO.root). The vetoes are another run on the same restG4 file
 # (Geant4ToRawVetoes.yaml); their datasets are combined by event (../analysis/datasets/Combine.yaml).
 # The observables of the Geant4 truth (g4Ana, quenching) are kept in the analysis tree.
-# The readout is IAXO.root of rest-common-readouts (plane at z = -15 mm, rotated 45 degrees, as the geometry
+# The readout is ../readouts/IAXO.root (plane at z = -15 mm, rotated 45 degrees, as the geometry
 # of the simulations) and the gas a medium of ArIso.root of rest-common-transport (the tables at 1 bar,
 # scaled with E/p to the pressure).
 # Parameters: the conditions of the data to compare with (defaults of the legacy background model: Ar + 2%
@@ -15,6 +15,7 @@
 # of the data (e.g. the 55Fe peak of a calibration).
 
 parameters:
+  readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   medium: "Ar98_iC4H10_2"              # Ar99_iC4H10_1 for Ar + 1% iC4H10
   pressure: 1.4 bar
   driftField: 131.67 V/cm
@@ -48,7 +49,7 @@ manager:
   readoutManager:
     class: "TRestDetectorReadoutManager"
     readouts:
-      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.2/IAXO.root"
+      - inputFileName: "${PARAM:readoutFile}"
         instanceName: "IAXO_D1_Readout"
         decodingName: "nominal_decoding"
 

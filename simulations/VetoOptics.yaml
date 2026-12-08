@@ -11,7 +11,7 @@
 # their optical properties from v1.1) and the optical surface of the wrapping (vetoes.gdml), whose
 # reflectivity is the entity vetoWrappingReflectivity of setup.gdml (--set vetoWrappingReflectivity=0.9).
 # One veto of each length is simulated (the others are equal; the photons do not leave the scintillator):
-# volume and readoutVolume as the readout IAXO_D1_Vetoes (rest-common-readouts), so the distance is the
+# volume and readoutVolume as the readout IAXO_D1_Vetoes (../readouts/IAXO.yaml), so the distance is the
 # same as in the pipeline, to the origin of the light guide. The light guide is the end of the response: its
 # transmission to the PMT is not simulated (part of opticsEfficiency of Geant4ToRawVetoes.yaml).
 

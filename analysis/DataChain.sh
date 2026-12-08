@@ -59,7 +59,7 @@
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
 # The readout of the vetoes (IAXO_D1_Vetoes
-# of rest-common-readouts) is that of the run 346: check the DAQ channels of the vetoes of earlier runs
+# of ../readouts/IAXO.root) is that of the run 346: check the DAQ channels of the vetoes of earlier runs
 # (DaqID warnings of VetoAnalysis.yaml). Needs bash 4.3 or later (wait -n).
 
 usage="Usage: DataChain.sh <data dir> <output dir> <file of pairs, e.g. <output dir>/pairs.txt> [jobs]"
@@ -82,6 +82,8 @@ kind=Combined
 [ "$vetoes" = "0" ] && kind=MM
 
 config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The readouts of the repository (restManager runs in the folder of each run)
+readoutFile=$(cd "$config/../readouts" && pwd)/IAXO.root
 dataDir=$(realpath -m "$dataDir")
 outputDir=$(realpath -m "$outputDir")
 pairsFile=$(realpath -m "$pairsFile")
@@ -219,7 +221,7 @@ processFile() {
     if [ ! -f "$ana.done" ]; then
         [ "$dryRun" = "1" ] || echo "Start RawToTracks $base $options (log $logs/${base}_ANA.log)"
         if execute "$logs/${base}_ANA.log" 1 restManager --c "$config/RawToTracks.yaml" --i "$file" \
-            $RAW_TO_TRACKS_OPTIONS $options; then
+            --set "readoutFile=$readoutFile" $RAW_TO_TRACKS_OPTIONS $options; then
             [ "$dryRun" = "1" ] || [ ! -f "$ana" ] || touch "$ana.done"
         else
             echo "FAILED RawToTracks: $file (log $logs/${base}_ANA.log)"
@@ -228,7 +230,7 @@ processFile() {
     if [ "$vetoes" != "0" ] && [ ! -f "$veto.done" ]; then
         [ "$dryRun" = "1" ] || echo "Start VetoAnalysis $base (log $logs/${base}_VETO.log)"
         if execute "$logs/${base}_VETO.log" 1 restManager --c "$config/VetoAnalysis.yaml" --i "$file" \
-            $VETO_OPTIONS; then
+            --set "readoutFile=$readoutFile" $VETO_OPTIONS; then
             [ "$dryRun" = "1" ] || [ ! -f "$veto" ] || touch "$veto.done"
         else
             echo "FAILED VetoAnalysis: $file (log $logs/${base}_VETO.log)"

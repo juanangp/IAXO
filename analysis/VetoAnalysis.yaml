@@ -1,6 +1,6 @@
 # Analysis of the signals of the vetoes of IAXO-D1 (legacy iaxo-analysis rawToTrackIAXO, rawAnaVeto and
 # rawPeaksVETO; rest-for-physics-toolkit libraries/raw/examples/VetoAnalysis.yaml): the veto signals (DAQ
-# channels 4612 to 4907, the readout IAXO_D1_Vetoes of rest-common-readouts), their baseline and, for each
+# channels 4612 to 4907, the readout IAXO_D1_Vetoes of ../readouts/IAXO.root), their baseline and, for each
 # veto signal, its amplitude and time in samples (vetoAna_SignalsID, vetoAna_AmpSgnMaxMethod,
 # vetoAna_PeakTime, vetoAna_PointsOverThr).
 # Then the veto signals in time (TRestDetectorSignalEvent, us from the trigger: sampling 200 ns, the trigger
@@ -18,8 +18,8 @@
 #   restManager --c VetoAnalysis.yaml --i R00001_VETORAW_cryShowers_all_IAXO.root --set input=simulation
 # input: femdaq (the old FEMDAQ, with the vetoes from the run 346: FEM 0 the strips, FEM 1 the vetoes),
 #   feminos, aqs or simulation (../simulations/Geant4ToRawVetoes.yaml), as RawToTracks.yaml.
-# The readout of the vetoes, IAXO_D1_Vetoes of IAXO.root of rest-common-readouts, gives the physical
-# channel (side, layer and position) of each signal (decoding IAXO_D1_Vetoes.dec there).
+# The readout of the vetoes, IAXO_D1_Vetoes of ../readouts/IAXO.root, gives the physical channel (side,
+# layer and position) of each signal (decoding ../readouts/IAXO_D1_Vetoes.dec).
 # The legacy gains of the veto bases (ADC per energy, legacy channelIDToADCtoEnergyFactor) are not applied:
 # the amplitudes are in ADC.
 # Observables as expressions (in a TRestCut or a TRestAnalysisPlot; vetoPeaks times in us from the trigger):
@@ -30,6 +30,7 @@
 # (simulation).
 
 parameters:
+  readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   input: "femdaq"
 
 manager:
@@ -66,7 +67,7 @@ manager:
     class: "TRestDetectorReadoutManager"
     readout: "IAXO_D1_Vetoes"
     readouts:
-      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.2/IAXO.root"
+      - inputFileName: "${PARAM:readoutFile}"
         instanceName: "IAXO_D1_Vetoes"
         decodingName: "nominal_decoding"
 

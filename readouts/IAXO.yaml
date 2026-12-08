@@ -1,0 +1,58 @@
+# Readouts of IAXO-D1, in IAXO.root (one entry each in the readout manager; committed, read by the pipelines
+# as IAXO/readouts/IAXO.root from the parent of this repository). Generated again after a change of this
+# file, of a decoding or of the geometry of the vetoes, from any directory:
+#   IAXO/readouts/generate.sh 2>&1 | tee readouts.log
+
+# Micromegas readout of IAXO-D1 in the IAXOLab (rest-framework example MicromegasReadout.yaml, decoding
+# iaxo_d1_iaxolab.dec): 120 strips per axis, pitch 0.5 mm, readout plane at z = -15 mm with a 30 mm drift
+# volume, rotated 45 degrees.
+readout:
+  class: "TRestMicromegasReadout"
+  name: "IAXO_D1_Readout"
+  decodingFile: "IAXO_D1.dec"
+  readoutParameters:
+    nChannels: 120
+    pitch: 0.5
+    thickness: 1 um
+    gasThickness: 30 mm
+    positionRelative: [0.0, 0.0, -1.50 cm]
+    globalRotation: 45 deg
+
+# Vetoes of IAXO-D1 in the IAXOLab, from the geometry of its simulations (../geometry/setup.gdml): a channel
+# per scintillator (vetoSystem<Side>/vetoLayer<Side><layer>/veto<n>/scintillator), physical channel
+# <side offset> + 10 * <layer> + <n> (offsets: Top 0, Bottom 100, Right 200, Left 300, Back 400, Front 500),
+# read at its light guide (readoutVolume: the one of the same veto; the PMT is at its end, not in the
+# geometry). Decoding
+# IAXO_D1_Vetoes.dec: the 51 vetoes read (the lines of the 8 not mounted and of V32, disconnected, are
+# commented out: no channel, no signal).
+vetoes:
+  class: "TRestGDMLReadout"
+  name: "IAXO_D1_Vetoes"
+  decodingFile: "IAXO_D1_Vetoes.dec"
+  readoutParameters:
+    gdmlFileName: "../geometry/setup.gdml"
+    readoutInfo:
+      - volume: "vetoSystemTop/vetoLayerTop([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 0
+        multiplier: 10
+      - volume: "vetoSystemBottom/vetoLayerBottom([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 100
+        multiplier: 10
+      - volume: "vetoSystemRight/vetoLayerRight([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 200
+        multiplier: 10
+      - volume: "vetoSystemLeft/vetoLayerLeft([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 300
+        multiplier: 10
+      - volume: "vetoSystemBack/vetoLayerBack([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 400
+        multiplier: 10
+      - volume: "vetoSystemFront/vetoLayerFront([0-9])/veto([0-9])/scintillator$"
+        readoutVolume: "lightGuide$"
+        offset: 500
+        multiplier: 10

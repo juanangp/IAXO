@@ -4,8 +4,7 @@ Simulation and analysis of IAXO-D1, the Micromegas detector of BabyIAXO in the I
 [rest-for-physics-toolkit](https://github.com/rest-for-physics-toolkit/rest-framework), the new version of
 REST-for-Physics. It replaces [iaxo/iaxo](https://github.com/iaxo/iaxo) and its submodules (iaxo-geometry,
 iaxo-simulations, iaxo-analysis, iaxo-readouts; legacy REST-for-Physics), with the layout of AlphaCAMM and
-without submodules: `geometry/`, `simulations/` and `analysis/`. The Micromegas readout is in
-rest-common-readouts.
+without submodules: `geometry/`, `readouts/`, `simulations/` and `analysis/`.
 
 | File | Content |
 |---|---|
@@ -17,6 +16,7 @@ rest-common-readouts.
 | `geometry/shielding.gdml` | Lead shielding with its copper box, as a block or in 1 cm layers. |
 | `geometry/vetoes.gdml` | Veto system: six sides of three layers of scintillators. |
 | `geometry/NaI.gdml` | The 3" x 3" NaI scintillator of the measurement of the environmental gammas, with or without its aluminium housing. |
+| `readouts/IAXO.yaml`, `IAXO_D1.dec`, `IAXO_D1_Vetoes.dec` | Readouts of the Micromegas and of the vetoes and their decodings; `readouts/IAXO.root` is generated from them by `readouts/generate.sh` (committed). |
 | `simulations/Contamination.yaml` | restG4: radioactive decays in a volume of the setup (materials, radon). |
 | `simulations/Cosmics.yaml` | restG4: cosmic rays, the showers of CRY (called by restG4) or the neutrons of HENSA (`simulations/cosmics/`). |
 | `simulations/CosmicRates.C` | Rate of the events of the cosmic simulations per second simulated. |
@@ -47,11 +47,13 @@ rest-common-readouts.
 
 The materials are those of
 [rest-common-materials](https://github.com/rest-for-physics-toolkit/rest-common-materials) v1.1 (with the
-optical properties of restG4Optics) and the
-readouts (`IAXO.root`: `IAXO_D1_Readout`, the Micromegas, 120 + 120 strips, 0.5 mm pitch, rotated 45
-degrees; `IAXO_D1_Vetoes`, the vetoes, generated from `geometry/setup.gdml` of this repository) those of
-[rest-common-readouts](https://github.com/rest-for-physics-toolkit/rest-common-readouts) v1.2, read by URL
-(downloaded once and cached in `$REST_HOME/.rest/download`).
+optical properties of restG4Optics), read by URL (downloaded once and cached in `$REST_HOME/.rest/download`).
+The readouts are `readouts/IAXO.root` (committed): `IAXO_D1_Readout`, the Micromegas, 120 + 120 strips,
+0.5 mm pitch, rotated 45 degrees; `IAXO_D1_Vetoes`, the vetoes, from `geometry/setup.gdml`. Their sources are
+`readouts/IAXO.yaml` and the decodings `IAXO_D1.dec` and `IAXO_D1_Vetoes.dec`; after a change of them or of
+the geometry of the vetoes, `IAXO/readouts/generate.sh 2>&1 | tee readouts.log` generates the file again.
+The pipelines read it relative to the launch directory (the parent of this repository); launched from
+another directory, `--set readoutFile=<path>/IAXO/readouts/IAXO.root` (as `analysis/DataChain.sh` does).
 
 ## Documentation
 

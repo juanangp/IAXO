@@ -1,0 +1,70 @@
+# Decoding of the vetoes of IAXO-D1 (IAXO.yaml, IAXO_D1_Vetoes): DAQ channel (feminos-daq) and physical
+# channel <side offset> + 10 * <layer> + <n> of vetoSystem<Side>/vetoLayer<Side><layer>/veto<n>/scintillator
+# (side offsets: Top 0, Bottom 100, Right 200, Left 300, Back 400, Front 500). From the channel map of the
+# legacy iaxo-readouts (generation/vetos/GenerateReadoutsWithVetoSystem.C); the comment is the name of the
+# veto (V<number>). Eight vetoes of the geometry are not mounted in the IAXOLab (Top L2 N4, Top L3 N4,
+# Front L1 to L3 N2 and N3; VXXX in the legacy map, placeholders 4900 to 4907): their lines are commented
+# out, so they give no signal (TRestDetectorLightCollectionProcess: hits without channel) but stay in the
+# geometry. V32 (Back L3 N1, DAQ channel 4760) is mounted but gives no signal (disconnected or off: no pulse
+# in the run 346): commented out as well.
+# daqChannel physicalID
+4723	11	# Top L1 N1 V5
+4709	12	# Top L1 N2 V16
+4740	13	# Top L1 N3 V58
+4692	14	# Top L1 N4 V23
+4688	21	# Top L2 N1 V2
+4744	22	# Top L2 N2 V21
+4705	23	# Top L2 N3 V20
+# 4900	24	# Top L2 N4 VXXX
+4719	31	# Top L3 N1 V35
+4713	32	# Top L3 N2 V42
+4735	33	# Top L3 N3 V15
+# 4901	34	# Top L3 N4 VXXX
+4641	111	# Bottom L1 N1 V17
+4663	112	# Bottom L1 N2 V26
+4715	113	# Bottom L1 N3 V38
+4625	114	# Bottom L1 N4 V45
+4637	121	# Bottom L2 N1 V51
+4668	122	# Bottom L2 N2 V61
+4620	123	# Bottom L2 N3 V48
+4647	124	# Bottom L2 N4 V4
+4748	131	# Bottom L3 N1 V13
+4732	132	# Bottom L3 N2 V11
+4700	133	# Bottom L3 N3 V47
+4684	134	# Bottom L3 N4 V49
+4884	211	# Right L1 N1 V7
+4728	212	# Right L1 N2 V53
+4791	213	# Right L1 N3 V55
+4785	221	# Right L2 N1 V40
+4812	222	# Right L2 N2 V6
+4769	223	# Right L2 N3 V59
+4807	231	# Right L3 N1 V41
+4781	232	# Right L3 N2 V1
+4836	233	# Right L3 N3 V52
+4853	311	# Left L1 N1 V50
+4844	312	# Left L1 N2 V9
+4876	313	# Left L1 N3 V22
+4888	321	# Left L2 N1 V39
+4849	322	# Left L2 N2 V60
+4872	323	# Left L2 N3 V12
+4828	331	# Left L3 N1 V14
+4867	332	# Left L3 N2 V54
+4892	333	# Left L3 N3 V57
+4628	411	# Back L1 N1 V24
+4633	412	# Back L1 N2 V27
+4651	413	# Back L1 N3 V31
+4660	421	# Back L2 N1 V33
+4656	422	# Back L2 N2 V44
+4616	423	# Back L2 N3 V43
+# 4760	431	# Back L3 N1 V32
+4697	432	# Back L3 N2 V18
+4672	433	# Back L3 N3 V37
+4820	511	# Front L1 N1 V25
+# 4903	512	# Front L1 N2 VXXX
+# 4902	513	# Front L1 N3 VXXX
+4756	521	# Front L2 N1 V8
+# 4905	522	# Front L2 N2 VXXX
+# 4904	523	# Front L2 N3 VXXX
+4816	531	# Front L3 N1 V34
+# 4907	532	# Front L3 N2 VXXX
+# 4906	533	# Front L3 N3 VXXX

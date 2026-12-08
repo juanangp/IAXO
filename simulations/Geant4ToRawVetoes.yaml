@@ -1,15 +1,14 @@
 # Response of the vetoes of IAXO-D1 (legacy iaxo-simulations analysis/analysis.rml, veto part): from the
 # Geant4 events of a simulation with the vetoes (e.g. Cosmics.yaml) to raw signals of the vetoes, with the
-# DAQ channels of the data (readout IAXO_D1_Vetoes of IAXO.root, rest-common-readouts):
+# DAQ channels of the data (readout IAXO_D1_Vetoes of ../readouts/IAXO.root):
 #   restManager --c Geant4ToRawVetoes.yaml --i Run00001_cryShowers_all_IAXO.root
 # (output R00001_VETORAW_cryShowers_all_IAXO.root, the input of ../analysis/VetoAnalysis.yaml). The
 # Micromegas is another run on the same restG4 file (Geant4ToRaw.yaml), so this one has no Micromegas
 # signals: the window of the vetoes is placed with the time of the first energy deposit in the gas
 # (g4Ana_gas_FirstHitTime, the trigger of the Micromegas). Events without energy in the gas or without veto
 # signals are rejected.
-# The readout of the vetoes is IAXO_D1_Vetoes of IAXO.root of rest-common-readouts (generated from
-# geometry/setup.gdml of this repository; decoding IAXO_D1_Vetoes.dec there, the vetoes not mounted
-# commented out).
+# The readout of the vetoes is IAXO_D1_Vetoes of ../readouts/IAXO.root (generated from
+# ../geometry/setup.gdml; decoding ../readouts/IAXO_D1_Vetoes.dec, the vetoes not mounted commented out).
 # The light: the energy of the nuclear recoils is quenched (Birks), each deposit gives scintillation
 # photons (lightYield of BC408), attenuated and delayed along the scintillator to its light guide
 # (attenuationLength: 215 cm as the legacy analysis, 400 cm according to the manufacturer), a fraction
@@ -29,6 +28,7 @@
 # instead of collectionEfficiency. The curves used are kept in the metadata of lightCollection (responses).
 
 parameters:
+  readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   sampling: 200 ns                     # sca wckdiv 0x14 of the FEM of the vetoes (run 346)
   attenuationLength: 215 cm
   light: "fitted"                      # fitted (collectionEfficiency) or optics (restG4Optics response)
@@ -62,7 +62,7 @@ manager:
     class: "TRestDetectorReadoutManager"
     readout: "IAXO_D1_Vetoes"
     readouts:
-      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.2/IAXO.root"
+      - inputFileName: "${PARAM:readoutFile}"
         instanceName: "IAXO_D1_Vetoes"
         decodingName: "nominal_decoding"
 

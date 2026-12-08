@@ -19,6 +19,7 @@
 # (simulation), with the observables of trackAnalysis used by the datasets (datasets/DataSet.yaml).
 
 parameters:
+  readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   input: "femdaq"
   sampling: 40 ns
   medium: "Ar98_iC4H10_2"
@@ -58,7 +59,7 @@ manager:
   readoutManager:
     class: "TRestDetectorReadoutManager"
     readouts:
-      - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.2/IAXO.root"
+      - inputFileName: "${PARAM:readoutFile}"
         instanceName: "IAXO_D1_Readout"
         decodingName: "nominal_decoding"
 

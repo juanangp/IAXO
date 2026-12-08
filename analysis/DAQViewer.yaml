@@ -4,8 +4,7 @@
 #   REST_DAQViewer("IAXO/analysis/DAQViewer.yaml", "Run00012_..._000.root")
 # The viewer only takes the parameters and these two sections (at any depth, so the YAML of an analysis with
 # restManager can be given instead); each readout is drawn in its own column: spectrum, hit map and signals of
-# the event (the Micromegas and the vetoes of IAXO-D1). The readout files are read by URL (downloaded once and
-# cached in $REST_HOME/.rest/download).
+# the event (the Micromegas and the vetoes of IAXO-D1). The readout file is relative to the launch directory.
 # After editing this file, "Reload Config" in the viewer applies it.
 
 # Binning of the amplitude spectra: spectrumBins, spectrumMin, spectrumMax for all the readouts (default 2048,
@@ -30,10 +29,10 @@ parameters:
 readoutManager:
   class: "TRestDetectorReadoutManager"
   readouts:
-    - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.2/IAXO.root"
+    - inputFileName: "IAXO/readouts/IAXO.root"
       instanceName: "IAXO_D1_Readout"
       decodingName: "nominal_decoding"
-    - inputFileName: "https://github.com/rest-for-physics-toolkit/rest-common-readouts/releases/download/v1.2/IAXO.root"
+    - inputFileName: "IAXO/readouts/IAXO.root"
       instanceName: "IAXO_D1_Vetoes"
       decodingName: "nominal_decoding"
 

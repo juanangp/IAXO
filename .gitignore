@@ -8,6 +8,8 @@
 !simulations/gammas/EnvironmentalGammasFit.root
 # Optical responses (restG4Optics, VetoOptics.yaml)
 !simulations/optics/*.root
+# Readouts (readouts/generate.sh)
+!readouts/*.root
 # Legacy CRY spectra, not used (CRY is called by restG4)
 simulations/cosmics/cry.root
 # Files of TMVA (TMVA.yaml)
