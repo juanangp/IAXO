@@ -21,8 +21,9 @@
 # PMT are placeholders (only the product of lightYield, collectionEfficiency, quantumEfficiency and gain is
 # fitted; gain: ADC per photoelectron).
 # With --set light=optics the light reaching the light guide is the optical response of VetoOptics.yaml
-# (restG4Optics, the file opticsResponse computed before, one response per length of the scintillators:
-# the vetoes of 800 mm are the layers Top3, Bottom1, Back and Front), which includes the attenuation and
+# (restG4Optics, the file opticsResponse committed in simulations/optics/, its path relative to the launch
+# directory, the parent of this repository; one response per length of the scintillators: the vetoes of
+# 800 mm are the layers Top3, Bottom1, Back and Front), which includes the attenuation and
 # the losses at the walls (attenuationLength is then not used); opticsEfficiency, the transmission of the
 # light guide (not simulated) times the quantum efficiency of the PMT, is the parameter fitted to the run 346
 # instead of collectionEfficiency. The curves used are kept in the metadata of lightCollection (responses).
@@ -31,7 +32,7 @@ parameters:
   sampling: 200 ns                     # sca wckdiv 0x14 of the FEM of the vetoes (run 346)
   attenuationLength: 215 cm
   light: "fitted"                      # fitted (collectionEfficiency) or optics (restG4Optics response)
-  opticsResponse: "VetoOptics.root"    # VetoOptics.yaml, for light=optics
+  opticsResponse: "IAXO/simulations/optics/VetoOptics.root"  # VetoOptics.yaml, for light=optics
   opticsEfficiency: 0.019              # light=optics: light guide transmission x quantum efficiency,
                                        # fitted as collectionEfficiency (run 346: the largest veto peak at
                                        # the trigger saturated, > 3500 ADC, in 73 % of the CRY muons)

@@ -5,7 +5,8 @@
 # this repository):
 #   restG4Optics IAXO/simulations/VetoOptics.yaml --threads 8 2>&1 | tee vetoOptics1500.log
 #   restG4Optics IAXO/simulations/VetoOptics.yaml --set veto=800mm --threads 8 2>&1 | tee vetoOptics800.log
-# (VetoOptics.root; a response already in it is skipped, --set overwrite=true to compute it again).
+# (simulations/optics/VetoOptics.root, committed: compute it again after a change of the geometry or of the
+# optical properties, --set overwrite=true, a response already in the file is skipped otherwise).
 # The geometry is that of restG4 (../geometry/setup.gdml): the materials of rest-common-materials (with
 # their optical properties from v1.1) and the optical surface of the wrapping (vetoes.gdml), whose
 # reflectivity is the entity vetoWrappingReflectivity of setup.gdml (--set vetoWrappingReflectivity=0.9).
@@ -17,7 +18,7 @@
 parameters:
   veto: "1500mm"                       # 1500mm (vetoLayerTop1) or 800mm (vetoLayerTop3)
   points: 10000                        # emission points in the scintillator
-  responseFile: "VetoOptics.root"
+  responseFile: "IAXO/simulations/optics/VetoOptics.root"  # from the parent of this repository
   overwrite: false
 
 optics:

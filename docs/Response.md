@@ -92,14 +92,16 @@ Instead of `collectionEfficiency` and an exponential attenuation, the light reac
 the optical response of the vetoes computed by `restG4Optics` (optical physics of Geant4) in the geometry of
 restG4: the optical properties of BC408 and of the lucite of rest-common-materials (v1.1) and the optical
 surface of the wrapping (`geometry/vetoes.gdml`: polished scintillator, air gap and a diffuse reflector of
-reflectivity `vetoWrappingReflectivity`, an entity of `setup.gdml`). It is computed before the pipeline in
-the working directory (not committed), a response per length of the scintillators, and used with
-`--set light=optics`:
+reflectivity `vetoWrappingReflectivity`, an entity of `setup.gdml`). It is computed once, a response per
+length of the scintillators, and committed (`simulations/optics/VetoOptics.root`, the default
+`opticsResponse` of `Geant4ToRawVetoes.yaml`); `restG4Optics` computes it again after a change of the
+geometry or of the optical properties (`--set overwrite=true`). It is used with `--set light=optics`:
 
 ```bash
-restG4Optics IAXO/simulations/VetoOptics.yaml --threads 8 2>&1 | tee vetoOptics1500.log  # VetoOptics.root
-restG4Optics IAXO/simulations/VetoOptics.yaml --set veto=800mm --threads 8 2>&1 | tee vetoOptics800.log
-restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_all_IAXO.root \
+restG4Optics IAXO/simulations/VetoOptics.yaml --set overwrite=true --threads 8 2>&1 | tee vetoOptics1500.log
+restG4Optics IAXO/simulations/VetoOptics.yaml --set veto=800mm --set overwrite=true --threads 8 \
+    2>&1 | tee vetoOptics800.log
+restManager --c IAXO/simulations/Geant4ToRawVetoes.yaml --i Run00001_cryShowers_muons_IAXO.root \
     --set light=optics 2>&1 | tee vetoraw.log
 ```
 

@@ -29,7 +29,7 @@ rest-common-readouts.
 | `simulations/physics.yaml` | Physics lists of the simulations. |
 | `simulations/Geant4ToRaw.yaml` | Response of the Micromegas: from the Geant4 events to raw signals, as the data. |
 | `simulations/Geant4ToRawVetoes.yaml` | Response of the vetoes: raw signals of the vetoes (`--set light=optics`: with the optical response of `VetoOptics.yaml`). |
-| `simulations/VetoOptics.yaml` | restG4Optics: optical response of the vetoes (probability that a photon reaches the light guide versus the distance to it), one per length of the scintillators (docs/Response.md). |
+| `simulations/VetoOptics.yaml` | restG4Optics: optical response of the vetoes (probability that a photon reaches the light guide versus the distance to it), one per length of the scintillators (docs/Response.md), committed in `simulations/optics/VetoOptics.root`. |
 | `analysis/RawToTracks.yaml` | Micromegas: raw signals (data of FEMDAQ, feminos-daq, MultiFEMINOS or simulation) to tracks and their analysis. |
 | `analysis/VetoAnalysis.yaml` | Vetoes: amplitude and time of each veto signal. |
 | `analysis/DataChain.sh` | Data with vetoes (or without them, `VETOES=0`, e.g. the LSC; options per run, e.g. the drift field, with `RUN_OPTIONS`): RawToTracks and VetoAnalysis of the files of the runs of a file of pairs (every run of the data dir with `ALL_RUNS=1`) in the folder of its run (in parallel, resumable), then the datasets of the runs of the pairs (each background with its calibration and the subruns left out; not in the repository, e.g. `<output dir>/pairs.txt`; `APPEND=1`: only the runs of the pairs added), calibrated with their calibration, the log odds and the background of each run and of all of them (`datasets/All/BackgroundPlots_All.pdf`). |
