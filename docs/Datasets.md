@@ -64,8 +64,9 @@ restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=Back
 ```
 
 Here the BDT classifies the background it was trained with, so its selection may be optimistic: the
-analysis of the data (`HighLevel.sh`, below) trains it with the events of odd eventID of all the runs,
-classifies all the events and checks the training with those of even eventID, never seen by it.
+analysis of the data (`HighLevel.sh`, below) trains two BDTs with all the runs (`folds: 2`): the one
+trained with the events of even eventID scores the odd ones and the other way round, so no event is scored
+by a BDT that saw it.
 
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
@@ -208,12 +209,14 @@ or background) is checked against its file names. The scripts write the pairs be
      with the veto cut, and the spectra).
 3. `HighLevel.sh`, with the same output dir and file of pairs, after `DataChain.sh`:
    - the samples of the training (`Training.yaml`), merged from the calibrated datasets of all the runs of
-     the pairs: the events of odd eventID of the calibrations (55Fe and escape peaks, r < 1 cm) as signal,
+     the pairs: the events of the calibrations (55Fe and escape peaks, r < 1 cm) as signal,
      `Dataset_TrainingSignal_Combined_Calibrated.root`, and of the backgrounds (1-10 keV) as background,
-     `Dataset_TrainingBackground_Combined_Calibrated.root`. The eventID of a run has no relation with the
-     event: odd and even are two random halves, and the BDT has the statistics of all the runs;
+     `Dataset_TrainingBackground_Combined_Calibrated.root`;
    - two BDTs trained with them, of the Micromegas and the vetoes (`BDT`) and of the Micromegas alone
-     (`BDTMM`, the vetoes then only the veto cut, as for the simulations), kept in
+     (`BDTMM`, the vetoes then only the veto cut, as for the simulations), each one two folds of eventID
+     (`TMVA.yaml`, `folds: 2`): the BDT trained with the events of even eventID scores those of odd eventID
+     and the other way round. The eventID of a run has no relation with the event: odd and even are two
+     random halves, and every event of the samples is used for the training; kept in
      `Dataset_TrainingSignal_Combined_BDT.root` and `_BDTMM.root`;
    - all the events of each run classified by the BDTs (`Dataset_<sample>_Combined_BDT.root`,
      `_BDTMM.root`); each background selected at 80 % of its calibration
@@ -226,8 +229,9 @@ or background) is checked against its file names. The scripts write the pairs be
      signal and background, efficiency of the five selections (BDT with the vetoes, BDT of the Micromegas
      alone, that BDT with the veto cut, and the log odds without and with the veto cut) at the 55Fe peak
      and at the escape peak of argon (~3 keV), the check of the training (efficiency at the 55Fe peak and
-     background of the BDTs in the events of odd eventID, seen by the training, and of even eventID, never
-     seen: the same within their errors if the BDT is not overtrained), background rates in r < 1 and 2 cm
+     background in the events of odd eventID, scored by the BDT trained with the even ones, and of even
+     eventID, scored by the BDT trained with the odd ones: the same within their errors if both BDTs are
+     equivalent), background rates in r < 1 and 2 cm
      and in 1-7 and 1-10 keV, the final numbers (efficiencies and background of all the pairs with each
      selection, and without a selection, alone and with the veto cut; first page of the PDF), the
      background spectra of all the pairs, and the hitmaps of the main track (logarithmic scale; the bin with

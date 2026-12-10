@@ -19,9 +19,10 @@
 # (Selection.yaml, cuts.yaml:energy).
 #
 # Input variables:
-#   - Micromegas: the observables of the main track of the legacy IAXO analysis (those of LogOdds.yaml), with
-#     the ranges of LogOdds.yaml as sanity cuts (`ranges`, keep them equal): the entries out of them are left
-#     out of the training and get a NaN score (never selected; in the calibration they count as rejected, as
+#   - Micromegas: the observables of the main track of the legacy IAXO analysis (those of LogOdds.yaml and
+#     the sigma balance, without MaxTrackSigmaZ since 2026-12-10, see `observables`), with the ranges of
+#     LogOdds.yaml as sanity cuts (`ranges`, keep them equal): the entries out of them are left out of the
+#     training and get a NaN score (never selected; in the calibration they count as rejected, as
 #     the 1000 of the log odds). Without them the SigmaZ2 of the legacy (bulk below 1 mm2, a tail up to 2e4
 #     mm2) was unused: the cuts tried by the BDT (nCuts) are spread between the minimum and the maximum.
 #     SigmaZ instead of SigmaZ2 since 2026-12-03: a monotonic change, only the grid of the cuts tried
@@ -42,10 +43,17 @@
 # Not the time since the previous event (TRestDataSetTardis): it depends on the rate of each run (ms in a
 # 55Fe calibration, s in a background run), the BDT learns that difference and the X-rays of a background run
 # (the signal searched) look like background in it: the background selected was far too low.
+# Cross-training (folds: 2, 2026-12-10): two BDTs, one trained with the events of even eventID, which scores
+# those of odd eventID, and one trained with the odd ones, which scores the even ones (the eventID of a run
+# has no relation with the event: two random halves). Every event of the training samples is scored by a BDT
+# that never saw it, and all of them are used for the training; before, a single BDT trained with the odd
+# events (Training.yaml), the even ones its check. A dataset of other events (a run not in the training, a
+# simulation) is scored by both, each event by the BDT of its fold. ROC integral and score distributions of
+# the output: the test samples of both folds together.
 # The importance of each observable in the BDT and its separation between signal and background are in the
 # output dataset (variableImportance, variableSeparation of the process bdt; REST_ViewTMVA draws them) and in
 # the summary of DataChain.sh.
-# vetoes: true, the BDT of the Micromegas and the vetoes (output _BDT); false, of the Micromegas alone (its 7
+# vetoes: true, the BDT of the Micromegas and the vetoes (output _BDT); false, of the Micromegas alone (its 6
 #   observables, output _BDTMM), also for the simulations: trained with the data (the 55Fe of the run 229 as
 #   signal, the background of the run 228), it classifies every simulation (contaminations, environmental
 #   gammas, and muons and neutrons combined with their vetoes, the vetoes then a simple cut of
@@ -90,28 +98,31 @@ manager:
       # the background in 1-10 keV, in the whole readout, with the energy ratio below 4 %
       backgroundCuts: ["backgroundWindow10", "energyRatio"]
       method: "BDT"
-      # Regularized against overtraining: with NTrees=800 and MinNodeSize=2.5 % the BDT with the vetoes kept
-      # 35 background events of odd eventID (training) and 66 of even (-3.1 sd, 727 h, r < 2 cm, 1-10 keV);
-      # with NTrees=300 and MinNodeSize=5 % still 39 and 73 (-3.2 sd), hence the bagging: each tree trained
-      # on a random half of the training sample: 51 and 59 (-0.8 sd; 2026-12-05). AdaBoost, AdaBoostBeta=0.5
-      # and nCuts=20: TMVA defaults
+      folds: 2  # foldColumn eventID
+      # Regularized against overtraining (a single BDT trained with the odd events): with NTrees=800 and
+      # MinNodeSize=2.5 % the BDT with the vetoes kept 35 background events of odd eventID (training) and 66
+      # of even (-3.1 sd, 727 h, r < 2 cm, 1-10 keV); with NTrees=300 and MinNodeSize=5 % still 39 and 73
+      # (-3.2 sd), hence the bagging: each tree trained on a random half of the training sample: 51 and 59
+      # (-0.8 sd; 2026-12-05). AdaBoost, AdaBoostBeta=0.5 and nCuts=20: TMVA defaults
       options: "NTrees=300:MinNodeSize=5%:MaxDepth=3:UseBaggedBoost:BaggedSampleFraction=0.5"
-      # The 7 observables of the Micromegas (those of LogOdds.yaml), with or without the vetoes
+      # The 6 observables of the Micromegas (those of LogOdds.yaml and the sigma balance), with or without the
+      # vetoes. Not MaxTrackSigmaZ (2026-12-10): the width along Z of the main XZ and YZ tracks together,
+      # nearly XZ_SigmaZ and YZ_SigmaZ again. The sigma balance, a function of XZ_SigmaX and YZ_SigmaY, out
+      # of the log odds (counted twice there) but kept here: a ratio the cuts of the trees do not build.
       observables:
         select: "${PARAM:vetoes}"
         cases:
-          "true": ["trackAnalysis_MaxTrackSigmaZ", "trackAnalysis_EnergyBalance_XZ_YZ",
+          "true": ["trackAnalysis_EnergyBalance_XZ_YZ",
                    "trackAnalysis_MaxTrack_XZ_SigmaZ", "trackAnalysis_MaxTrack_YZ_SigmaZ",
                    "trackAnalysis_MaxTrack_XZ_SigmaX",
                    "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ",
                    "vetoPeaksTrigger", "vetoCoincidentTrigger", "vetoLargeTrigger"]
-          "false": ["trackAnalysis_MaxTrackSigmaZ", "trackAnalysis_EnergyBalance_XZ_YZ",
+          "false": ["trackAnalysis_EnergyBalance_XZ_YZ",
                     "trackAnalysis_MaxTrack_XZ_SigmaZ", "trackAnalysis_MaxTrack_YZ_SigmaZ",
                     "trackAnalysis_MaxTrack_XZ_SigmaX",
                     "trackAnalysis_MaxTrack_YZ_SigmaY", "trackAnalysis_SigmaBalance_XZ_YZ"]
-      # The ranges [min, max) of LogOdds.yaml (sanity cuts)
+      # The ranges [min, max) of LogOdds.yaml (sanity cuts; that of the sigma balance as it had there)
       ranges:
-        trackAnalysis_MaxTrackSigmaZ: [0, 5.5]
         trackAnalysis_EnergyBalance_XZ_YZ: [-1, 1]
         trackAnalysis_MaxTrack_XZ_SigmaZ: [0, 3]
         trackAnalysis_MaxTrack_YZ_SigmaZ: [0, 3]

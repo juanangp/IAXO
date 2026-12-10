@@ -12,12 +12,14 @@
 //   - Log odds, and Log odds + veto cut: the log odds of the Micromegas (LogOdds.yaml, datasets
 //     <sample>_Combined_LogOdds and Dataset_Background<B>_Combined_LogOddsSelected.root; the PDFs of the
 //     calibration, no training with the background: all the events), without and with the veto cut.
-// The BDTs are trained once with all the runs of the file (HighLevel.sh), with their events of odd eventID
-// (Dataset_TrainingSignal_Combined_BDT.root...), and classify all the events of each run
-// (Dataset_<sample>_Combined_BDT.root..., Dataset_Background<B>_Combined_BDT_Selected.root...): the cut at
-// 80 % of the calibration at the 55Fe peak. The check of the training: the efficiency at the 55Fe peak and
-// the background of the BDTs in the events of odd eventID (seen by the training) and of even eventID (never
-// seen), the same within their errors if the BDT is not overtrained. In the fiducial regions r < 1 cm and
+// The BDTs are trained once with all the runs of the file (HighLevel.sh), each one as two BDTs (TMVA.yaml,
+// folds: 2): one trained with the events of even eventID scores those of odd eventID, the other trained with
+// the odd ones scores the even ones (Dataset_TrainingSignal_Combined_BDT.root...); they classify all the
+// events of each run (Dataset_<sample>_Combined_BDT.root..., Dataset_Background<B>_Combined_BDT_Selected.root
+// ...): the cut at 80 % of the calibration at the 55Fe peak. The check of the training: the efficiency at
+// the 55Fe peak and the background in the events of odd eventID (scored by the BDT of the even ones) and of
+// even eventID (scored by the BDT of the odd ones), the same within their errors if both BDTs are
+// equivalent (neither learnt its half of the samples). In the fiducial regions r < 1 cm and
 // r < 2 cm and in the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables (pairs,
 // calibration files, the BDTs, efficiency of each selection on the calibration at the 55Fe peak and at the
 // argon escape peak, ~3 keV, the check of the training, background, and the final numbers: the efficiency and
@@ -83,7 +85,8 @@ namespace {
 
 // The methods of selection: the name of their datasets (_<name>; the background selected, _<selected>), their
 // score (the events above the score of the 80 % of the calibration kept) and whether it is a BDT, trained
-// with the odd events of all the runs, or the log odds (LogOdds.yaml, the PDFs of the calibration only)
+// with all the runs (each event scored by the BDT of the other parity of eventID), or the log odds
+// (LogOdds.yaml, the PDFs of the calibration only)
 struct Method {
     const char* name;
     const char* selected;
@@ -122,7 +125,8 @@ const char* kRadius2 =
     "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX + "
     "trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY";
 const char* kPeak = "calib_Energy > 4 && calib_Energy < 8";
-// The events seen by the training of the BDTs (odd eventID) and those never seen (even), Training.yaml
+// The events of odd eventID (scored by the BDT trained with the even ones) and of even eventID (by the BDT
+// trained with the odd ones), TMVA.yaml folds: 2
 const std::array<const char*, 2> kParities = {"eventID % 2 == 1", "eventID % 2 == 0"};
 // The peaks of the calibration where the efficiency of the selections is measured: the 55Fe peak (where the
 // cut of the BDT is set) and the escape peak of argon (5.9 - 2.96 keV), in keV
@@ -214,8 +218,8 @@ struct Pair {
     // The first pair of its calibration: the calibration in the tables, plots and sums of the calibrations
     bool firstOfCalibration = true;
     // In the training of the BDTs (its file of pairs, HighLevel.sh): the background (or the calibration of
-    // a pair without background), and the calibration; a run added later (APPEND=1) was never seen by the
-    // BDTs, also its events of odd eventID
+    // a pair without background), and the calibration; a run added later (APPEND=1) was never in the
+    // samples of the training
     bool trained = true, calibrationTrained = true;
     std::vector<CalibrationFile> files;
     double calibrationHours = 0, backgroundHours = 0;
@@ -588,7 +592,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     const ROOT::RDF::TH2DModel hitmapModel("hitmap", "", kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize,
                                            kHitmapBins, -kReadoutHalfSize, kReadoutHalfSize);
 
-    // The BDTs trained with the odd events of all the runs (HighLevel.sh): their ROC integral (test sample),
+    // The BDTs trained with all the runs (HighLevel.sh): their ROC integral (the test samples of both folds),
     // the importance and separation of their observables
     double roc[kNBDTs] = {NAN, NAN};
     for (size_t b = 0; b < kNBDTs; b++) {
@@ -823,8 +827,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
 
     // The selections
     std::printf("\nSelections, cut at 80 %% of the calibration of each pair at the 55Fe peak. The BDTs are "
-                "trained once\nwith the events of odd eventID of all the runs of the pairs (calibrations as "
-                "signal, backgrounds in\n1-10 keV as background) and classify all the events\n"
+                "trained once\nwith all the runs of the pairs (calibrations as signal, backgrounds in "
+                "1-10 keV as background),\ntwo per BDT: the one trained with the even eventIDs classifies "
+                "the odd ones and the other way round\n"
                 "  BDT MM+vetoes       BDT of the observables of the Micromegas and of the vetoes\n"
                 "  BDT MM only         BDT of the observables of the Micromegas only, the vetoes not used\n"
                 "  BDT MM + veto cut   BDT MM only and no two veto peaks within 0.5 us at the trigger, "
@@ -886,20 +891,21 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
     }
     std::printf("\n");
 
-    // The check of the training of the BDTs: the events of odd eventID (seen by the training) against those
-    // of even eventID (never seen)
+    // The check of the training of the BDTs: the events of odd eventID (scored by the BDT trained with the
+    // even ones) against those of even eventID (scored by the BDT trained with the odd ones)
     const size_t checkWindow = kWindows.size() - 1;
-    std::printf("\nCheck of the training of the BDTs: the events of odd eventID (seen by the training) and "
-                "of even\neventID (never seen), the same within their errors if the BDT is not "
-                "overtrained. Efficiency (%%)\nat the 55Fe peak (r < 1 cm, 4-8 keV, the background not "
-                "subtracted) and background counts\nin r < %.0f cm, %.0f-%.0f keV (the window of the "
-                "training); Odd - even: their difference in\nstandard deviations (all the pairs)\n",
+    std::printf("\nCheck of the training of the BDTs: the events of odd eventID (scored by the BDT trained "
+                "with the\neven ones) and of even eventID (by the BDT trained with the odd ones), the same "
+                "within their\nerrors if both BDTs are equivalent. Efficiency (%%) at the 55Fe peak (r < 1 "
+                "cm, 4-8 keV, the\nbackground not subtracted) and background counts in r < %.0f cm, "
+                "%.0f-%.0f keV (the window of\nthe training); Odd - even: their difference in standard "
+                "deviations (all the pairs)\n",
                 kRadii.back() / 10, kWindows[checkWindow].first, kWindows[checkWindow].second);
     bool anyAdded = false;
     for (const auto& c : pairs) anyAdded = anyAdded || !c.trained;
     if (anyAdded) {
         std::printf("Pairs marked *: their background added after the training of the BDTs (APPEND=1), "
-                    "never seen by\nthem (odd and even eventID): not in All nor in Odd - even (nor a "
+                    "never in the\nsamples of the training: not in All nor in Odd - even (nor a "
                     "calibration added)\n");
     }
     std::printf("%-15s", "");
@@ -1130,11 +1136,19 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         all->GetXaxis()->SetTimeFormat("#splitline{%d/%m}{%H:%M}%F1970-01-01 00:00:00");
         all->GetXaxis()->SetLabelOffset(0.03);
         all->GetXaxis()->SetTitleOffset(1.4);
+        // Room at the top for the legend, a row of the calibrations
+        const double yMax = TMath::MaxElement(all->GetN(), all->GetY());
+        const double yMin = TMath::MinElement(all->GetN(), all->GetY());
         if (panel == 1) {
             all->SetMinimum(0);
-            all->SetMaximum(1.3 * TMath::MaxElement(all->GetN(), all->GetY()));
+            all->SetMaximum(1.5 * yMax);
+        } else {
+            all->SetMinimum(yMin - 0.1 * (yMax - yMin));
+            all->SetMaximum(yMax + 0.5 * (yMax - yMin));
         }
-        auto legend = std::make_unique<TLegend>(0.12, 0.7, 0.3, 0.88);
+        auto legend = std::make_unique<TLegend>(0.11, 0.78, 0.89, 0.88);
+        legend->SetBorderSize(0);
+        legend->SetFillStyle(0);
         for (size_t c = 0; c < pairs.size(); c++) {
             TGraph* g = panel == 0 ? static_cast<TGraph*>(gains[c].get()) : resolutions[c].get();
             if (g->GetN() == 0 || !pairs[c].firstOfCalibration) continue;
@@ -1144,7 +1158,8 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             g->Draw("P same");
             legend->AddEntry(g, pairs[c].name.c_str(), "p");
         }
-        legend->SetTextSize(0.05);
+        legend->SetNColumns(std::max(1, legend->GetListOfPrimitives()->GetSize()));
+        legend->SetTextSize(0.06);
         legend->Draw();
         keep.push_back(std::move(all));
         keep.push_back(std::move(legend));
@@ -1194,7 +1209,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         all->SetLineColor(kBlack);
         all->SetLineWidth(2);
         all->Draw("hist");
-        auto legend = std::make_unique<TLegend>(0.12, 0.5, 0.5, 0.88);
+        // Wide enough for the longest entry (the symbol in 12 % of the width), left of the 55Fe peak
+        auto legend = std::make_unique<TLegend>(0.1, 0.45, 0.5, 0.88);
+        legend->SetMargin(0.12);
         legend->AddEntry(all, "All", "l");
         // The selections whose datasets are missing are left out
         std::vector<size_t> shown;
@@ -1211,7 +1228,7 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                                   EfficiencyCell(allEfficiencies[s][1]).c_str()),
                              "l");
         }
-        legend->SetTextSize(0.045);
+        legend->SetTextSize(0.032);
         legend->Draw();
         canvas.cd(2);
         gPad->SetGridy();
@@ -1287,7 +1304,11 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         canvas.cd(w + 1);
         gPad->SetLogy();
         double minimum = 1e9, maximum = 0;
-        auto legend = std::make_unique<TLegend>(0.45, 0.75, 0.88, 0.88);
+        // Above the points: the frame up to 30 times the highest upper limit (logarithmic scale)
+        auto legend = std::make_unique<TLegend>(0.35, 0.62, 0.89, 0.89);
+        legend->SetMargin(0.1);
+        legend->SetBorderSize(0);
+        legend->SetFillStyle(0);
         const size_t firstGraph = graphs.size();
         int index = 0;
         for (size_t r = 0; r < kRadii.size(); r++) {
@@ -1324,10 +1345,10 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             frame->GetXaxis()->SetBinLabel(c + 1, pairs[c].Label().c_str());
         }
         frame->SetMinimum(minimum < 1e9 ? minimum : 1e-8);
-        frame->SetMaximum(maximum > 0 ? 3 * maximum : 1e-3);
+        frame->SetMaximum(maximum > 0 ? 30 * maximum : 1e-3);
         frame->Draw("AXIS");
         for (size_t g = firstGraph; g < graphs.size(); g++) graphs[g]->Draw("P same");
-        legend->SetTextSize(0.035);
+        legend->SetTextSize(0.028);
         legend->Draw();
         keep.push_back(std::move(frame));
         keep.push_back(std::move(legend));

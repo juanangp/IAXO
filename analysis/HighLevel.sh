@@ -4,11 +4,12 @@
 # and the summary (docs/Datasets.md):
 #   1. the samples of the training (datasets/Training.yaml), merged from the combined and calibrated
 #      datasets of the runs (links in datasets/training/signal and datasets/training/background): the
-#      events with an odd eventID of all the calibrations (55Fe and escape peaks, r < 1 cm) as signal,
+#      events of all the calibrations (55Fe and escape peaks, r < 1 cm) as signal,
 #      Dataset_TrainingSignal_Combined_Calibrated.root, and of all the backgrounds (1-10 keV) as background,
 #      Dataset_TrainingBackground_Combined_Calibrated.root;
-#   2. two BDTs (datasets/TMVA.yaml) trained with them: BDT, of the Micromegas and the vetoes, and BDTMM, of
-#      the Micromegas alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the
+#   2. two BDTs (datasets/TMVA.yaml) trained with them, each one two folds (the BDT trained with the even
+#      eventIDs scores the odd ones and the other way round): BDT, of the Micromegas and the vetoes, and
+#      BDTMM, of the Micromegas alone (the vetoes then only the simple veto cut, cuts.yaml:vetoes, as for the
 #      simulations), kept in Dataset_TrainingSignal_Combined_BDT.root and _BDTMM.root;
 #   3. all the events of each run classified by them (Dataset_<sample>_Combined_BDT.root, _BDTMM.root);
 #      each background selected at 80 % of its calibration (datasets/Selection.yaml:
@@ -18,7 +19,7 @@
 #   5. the summary (datasets/DataChainSummary.C: calibrations, gain in time, efficiencies and background of
 #      the log odds and of the BDTs; table in logs/summary.log, datasets/DataChainSummary.pdf), with the
 #      check of the training: the efficiency and the background of the BDTs in the events of odd eventID
-#      (seen by the training) and of even eventID (never seen), compatible if the BDT is not overtrained.
+#      and of even eventID (each scored by the BDT of the other half), compatible if both are equivalent.
 # Usage, with the same output dir, file of pairs and VETOES as DataChain.sh:
 #   IAXO/analysis/HighLevel.sh <output dir> <file of pairs> 2>&1 | tee highlevel.log
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
@@ -157,7 +158,7 @@ if [ "$appendRuns" = "1" ]; then
     done
     echo "# APPEND=1: the BDTs of the last complete launch, not trained again"
 else
-    # 1. The samples of the training: all the runs of the file, their odd events
+    # 1. The samples of the training: all the runs of the file, all their events
     for role in signal background; do
         doCommand mkdir -p "training/$role"
         doCommand find "training/$role" -maxdepth 1 -type l -delete

@@ -1,8 +1,9 @@
 # Simulation and data
 
 `analysis/datasets/CompareSimData.C` compares a simulated dataset with one of data,
-both calibrated: the spectrum in the fiducial region and the 8 observables of the log odds in the energy
-window of the calibration (shapes, means, Kolmogorov-Smirnov probability), and the efficiency of the log
+both calibrated: the spectrum in the fiducial region and 7 observables of the main track (the 5 of the log
+odds, the sigma balance and MaxTrackSigmaZ) in the energy window of the calibration (shapes, means,
+Kolmogorov-Smirnov probability), and the efficiency of the log
 odds of the data on both. E.g. the simulated 55Fe against the run 229 (dataset of the pipeline tests of
 rest-for-physics-toolkit, rest-common-data v1.2), the reference of the response of the Micromegas, from
 the working folder of the datasets (each sample named without "_": the run 229 as Run229, the 55Fe with
@@ -44,7 +45,7 @@ the efficiency of the selections of the data on the simulated 55Fe is above that
 response (diffusion and X/Y asymmetry) is to come from electric field simulations, not by hand (pending,
 see [Detector response](Response.md)), and then this comparison is to be done again.
 
-The BDT of the Micromegas alone (`TMVA.yaml --set vetoes=false`, its 8 observables) classifies the
+The BDT of the Micromegas alone (`TMVA.yaml --set vetoes=false`, its 6 observables) classifies the
 simulations without muons as the data: trained with the data (the run 229 as signal, the background of the
 run 228 of the pipeline tests as background), the dataset of the training keeps it and is the reference
 (`--set signal=`) of the other datasets, and the selection (`Selection.yaml`) keeps 80 % of the run 229:

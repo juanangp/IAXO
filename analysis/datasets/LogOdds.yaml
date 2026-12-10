@@ -39,24 +39,26 @@ manager:
         #   - the energy ratio out: ~97 % of the X-rays at exactly 0 (all the energy in the main track), a
         #     point mass that a density does not describe; a cut of the selection (LogOddsSelection.yaml,
         #     cuts.yaml:energyRatio: the energy ratio below 4 %), in its efficiency.
-        # The bins: automatic (no nBins), from the calibration by the Freedman-Diaconis rule (width
-        # 2 IQR / n^(1/3)), and each term is -log of the density: the log odds do not depend on a number of
-        # bins (with fixed bins of SigmaZ, 0.05 instead of 0.025 mm, the log odds kept 280 counts instead of
-        # 249 in r < 2 cm, 1-7 keV). PDFs written in the output (pdf_<observable>, binWidth in its metadata).
+        # Redundant observables out (2026-12-10): the log odds add the terms as if the observables were
+        # independent, so an observable that repeats others counts their information twice:
+        #   - SigmaBalance_XZ_YZ = (XZ_SigmaX - YZ_SigmaY) / (XZ_SigmaX + YZ_SigmaY), a function of two
+        #     observables of the list;
+        #   - MaxTrackSigmaZ (sqrt of the legacy MaxTrack_XYZ_SigmaZ2), the width along Z of the hits of the
+        #     main XZ and YZ tracks together: that of XZ_SigmaZ and YZ_SigmaZ, plus the distance between
+        #     their means.
+        # The 5 observables left. The bins: automatic (no nBins), from the calibration by the
+        # Freedman-Diaconis rule (width 2 IQR / n^(1/3)), and each term is -log of the density: the log odds
+        # do not depend on a number of bins (with fixed bins of SigmaZ, 0.05 instead of 0.025 mm, the log
+        # odds kept 280 counts instead of 249 in r < 2 cm, 1-7 keV). PDFs written in the output
+        # (pdf_<observable>, binWidth in its metadata).
         # An entry out of the range of an observable gets 1000 (as the offset of the legacy): the range is a
         # hard cut, so it must hold the whole calibration and not much more (LogOddsCheck.C gives the range of
         # 99 % of a calibration); bins also cover the range, so a range much wider than the calibration
-        # leaves empty bins (1000 too). Not the ranges of the legacy for SigmaZ2 ([0, 20] mm2):
-        #   - SigmaZ, the longitudinal width of the main track (mm), instead of the SigmaZ2 of the legacy (the
-        #     same information without a column of its own): [0, 5.5] mm (the SigmaZ2 range was [0, 30] mm2);
-        #   - XZ/YZ SigmaZ: [0, 3] mm (the 55Fe of R00344 in r < 1 cm up to 2.4 mm, 99 % below 1.1 mm);
-        #   - the sigma balance: entries at +-1 (one projection without width) out of [-0.6, 0.6].
+        # leaves empty bins (1000 too). XZ/YZ SigmaZ: [0, 3] mm (the 55Fe of R00344 in r < 1 cm up to
+        # 2.4 mm, 99 % below 1.1 mm).
         # The BDT (TMVA.yaml, `ranges`) has the same ranges, as sanity cuts: keep them equal.
-        # sqrt(MaxTrack_XYZ_SigmaZ2)
-        - {observable: "trackAnalysis_MaxTrackSigmaZ", range: [0, 5.5]}
         - {observable: "trackAnalysis_EnergyBalance_XZ_YZ", range: [-1, 1]}
         - {observable: "trackAnalysis_MaxTrack_XZ_SigmaZ", range: [0, 3]}
         - {observable: "trackAnalysis_MaxTrack_YZ_SigmaZ", range: [0, 3]}
         - {observable: "trackAnalysis_MaxTrack_XZ_SigmaX", range: [0, 10]}
         - {observable: "trackAnalysis_MaxTrack_YZ_SigmaY", range: [0, 10]}
-        - {observable: "trackAnalysis_SigmaBalance_XZ_YZ", range: [-0.6, 0.6]}

@@ -2,12 +2,13 @@
 # the combined and calibrated datasets of the runs (Dataset_<sample>_Combined_Calibrated.root, step 2 of
 # ../DataChain.sh) by restManager, --i the files (a pattern, quoted), --o the dataset and the parameter
 # sample:
-#   - signal: all the calibrations, their events with an odd eventID, the 55Fe and escape peaks
-#     (cuts.yaml:trainingEnergy) in the fiducial region;
-#   - background: all the backgrounds, their events with an odd eventID, in 1-10 keV
-#     (cuts.yaml:backgroundWindow10, the whole readout).
-# The BDT classifies then all the events of each run; those of even eventID, never seen by the training,
-# check it (DataChainSummary.C: their efficiency and background as those of odd eventID if not overtrained).
+#   - signal: all the calibrations, the 55Fe and escape peaks (cuts.yaml:trainingEnergy) in the fiducial
+#     region;
+#   - background: all the backgrounds in 1-10 keV (cuts.yaml:backgroundWindow10, the whole readout).
+# All their events: TMVA.yaml (folds: 2) trains a BDT with those of even eventID, which scores the odd ones,
+# and another with the odd ones, which scores the even ones (2026-12-10; before, a single BDT trained with the
+# odd events only). The check (DataChainSummary.C): the efficiency and the background of the odd events as
+# those of the even ones if both BDTs are equivalent.
 # e.g.
 #   restManager --c Training.yaml --set sample=signal --i "training/signal/*.root" \
 #       --o Dataset_TrainingSignal_Combined_Calibrated.root
@@ -20,10 +21,6 @@ manager:
   class: "TRestManager"
   name: "manager"
 
-  oddEvents:
-    class: "TRestCut"
-    conditions:
-      odd: "eventID % 2 == 1"
   trainingEnergy: {include: "cuts.yaml:trainingEnergy"}
   fiducial: {include: "cuts.yaml:fiducial"}
   backgroundWindow10: {include: "cuts.yaml:backgroundWindow10"}
@@ -34,6 +31,6 @@ manager:
     cuts:
       select: "${PARAM:sample}"
       cases:
-        signal: ["oddEvents", "trainingEnergy", "fiducial"]
-        background: ["oddEvents", "backgroundWindow10"]
+        signal: ["trainingEnergy", "fiducial"]
+        background: ["backgroundWindow10"]
     outputFileName: "Dataset_Training_Combined_Calibrated.root"  # --o
