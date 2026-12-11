@@ -14,6 +14,9 @@
 # The energy ratio below 4 % (cuts.yaml:energyRatio, also a cut of the training,
 # TMVA.yaml) is part of the selection (selectionCuts): it selects every dataset, and the calibration
 # entries failing it count as rejected, so the 80 % includes it.
+# folds: 2, the folds of TMVA.yaml (the BDT of the even eventIDs scores the odd ones and the other way
+# round): a range of the score per fold, each holding 80% of the calibration entries of its fold (with one
+# range, 79.6 and 80.2 %: the two BDTs score on slightly different scales).
 # The same selection with the log odds of LogOdds.yaml: LogOddsSelection.yaml.
 
 parameters:
@@ -40,3 +43,4 @@ manager:
       selectionCuts: ["energyRatio"]
       observable: "bdt_score"
       quantiles: [0.2, 1]
+      folds: 2  # foldColumn eventID, as TMVA.yaml

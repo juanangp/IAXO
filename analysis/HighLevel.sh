@@ -19,7 +19,8 @@
 #   5. the summary (datasets/DataChainSummary.C: calibrations, gain in time, efficiencies and background of
 #      the log odds and of the BDTs; table in logs/summary.log, datasets/DataChainSummary.pdf), with the
 #      check of the training: the efficiency and the background of the BDTs in the events of odd eventID
-#      and of even eventID (each scored by the BDT of the other half), compatible if both are equivalent.
+#      and of even eventID (each scored by the BDT of the other half): the efficiencies the same (a cut per
+#      fold, Selection.yaml), the backgrounds compatible if both BDTs are equivalent.
 # Usage, with the same output dir, file of pairs and VETOES as DataChain.sh:
 #   IAXO/analysis/HighLevel.sh <output dir> <file of pairs> 2>&1 | tee highlevel.log
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.

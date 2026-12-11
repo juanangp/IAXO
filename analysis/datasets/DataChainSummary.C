@@ -18,7 +18,8 @@
 // events of each run (Dataset_<sample>_Combined_BDT.root..., Dataset_Background<B>_Combined_BDT_Selected.root
 // ...): the cut at 80 % of the calibration at the 55Fe peak. The check of the training: the efficiency at
 // the 55Fe peak and the background in the events of odd eventID (scored by the BDT of the even ones) and of
-// even eventID (scored by the BDT of the odd ones), the same within their errors if both BDTs are
+// even eventID (scored by the BDT of the odd ones): the efficiencies the same by construction (a cut per
+// fold, Selection.yaml folds: 2), the backgrounds the same within their errors if both BDTs are
 // equivalent (neither learnt its half of the samples). In the fiducial regions r < 1 cm and
 // r < 2 cm and in the energy windows 1-7 keV (the region of interest) and 1-10 keV. Tables (pairs,
 // calibration files, the BDTs, efficiency of each selection on the calibration at the 55Fe peak and at the
