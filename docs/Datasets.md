@@ -348,6 +348,11 @@ datasets `Dataset_<sample>_MM.root` calibrated directly (`Dataset_<sample>_MM_Ca
 (`BackgroundPlots.yaml vetoes=false`); the summary finds the `_MM_` datasets and shows the BDT of the
 Micromegas and the log odds. Their file names have one more field
 (`Run00200_OpenLoop_IAXOD1_LSC_Calibration_000.root`: `femdaqDescription=IAXOD1_LSC` of the input format).
+The first bin of their FEMDAQ files is ~1650 ADC in every channel (baseline ~250): `commonNoiseReduction`
+of `RawToTracks.yaml` searches the real signal, which excludes a channel from the estimate of the common
+noise, only in the bins 10-500 (`signalRange`, the same for all the data); with the whole signal every
+channel had real signal and the noise was never subtracted (Run00200: 55Fe peak of ~50 % FWHM instead of
+~25 %). That bin, common to all the channels, is corrected as well.
 The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field enters the drift velocity, hence the
 observables along z (e.g. `trackAnalysis_MaxTrackSigmaZ`): 600 V on the cathode and 325 V on the
 Micromegas, 91.67 V/cm (`setups/LSC/setup.sh`). Runs with another field are given by a file of options
