@@ -71,23 +71,90 @@ by a BDT that saw it.
 The signal of the BDT is the calibration with its vetoes, so their accidental peaks are learnt as
 signal-like. The vetoes are analysed in time (`VetoAnalysis.yaml`: `TRestRawToDetectorSignalProcess` with
 the pulses over the noise of each veto, times in us from the trigger, and
-`TRestDetectorSignalPeaksFinderProcess`), and the BDT uses three of their observables (`VetoDataSet.yaml`):
-the number of veto peaks at the trigger (`vetoPeaksTrigger`, -1 to 3 us), of their pairs within 0.5 us
-(`vetoCoincidentTrigger`) and of those over 1400 ADC
-(`vetoLargeTrigger`, the pulse of a muon; the accidental peaks have a median of 243 ADC). The BDT has the
-ranges of the log odds as sanity cuts (`ranges` in `TMVA.yaml`): an entry with an observable out of them
-gets no score and is never selected. The numbers of veto peaks before the trigger
-(`vetoPeaksBefore28to10us`, `10to1us`) and after it (`vetoPeaksDelayed3to10us`, `10to30us`, `30to60us`) are
-in the datasets but not in the BDT: they count mostly accidental peaks, whose rate differs from run to run,
-with no separation between X-rays and background, and the BDT learnt the conditions of the runs (the
-background of a campaign selected by its own BDT had half the counts of the BDTs of the other campaigns);
-the delayed groups of vetoes in the background are mostly afterpulses of the photomultipliers after a muon
-at the trigger, events already rejected. `BackgroundPlots.yaml` draws the spectrum of a combined
+`TRestDetectorSignalPeaksFinderProcess`), and the BDT uses three of their observables (Observables
+of the BDT, below). `BackgroundPlots.yaml` draws the spectrum of a combined
 dataset (0 to 14 keV, bins of 0.5 keV, rate per cm2) in the fiducial regions of the background, the main
 track within 1 cm and 2 cm of the centre (3.14 and 12.57 cm2), without and with the veto cut (below), and
 gives the counts and the rate in each region in the windows of the background, 1 to 7 keV and 1 to 10 keV.
 The calibration by segments of the readout (gain map, `GainMap.yaml`) is not part of the chain: it is for
 special runs (e.g. a calibration illuminating the whole readout).
+
+The gain of each strip (`ChannelGain.yaml`, TRestDataSetChannelGain) is fitted on the 55Fe peak of a
+calibrated calibration dataset (the amplitudes of the strips, kept by `DataSet.yaml`): the corrected X and
+Y strips of each event collect the same charge; the dead strips (DAQ 4443, 4476, 4602) are not fitted and
+the events near them not used. The data are not corrected for them (the energy is corrected only by
+position, with the gain map): they are given to the simulation,
+`simulations/Geant4ToRaw.yaml --set channelGains=Dataset_Calibration_MM_ChannelGain.root`, so the
+simulated events have the gain differences of the strips of the data. In the run 344 the Y strips above
+Y = 2 mm collect ~7 % less charge than the X strips, and the dead strips explain most of the rest of the X/Y
+balance (EnergyBalance 0.059); its 2486 events give gains with a statistical error of ~0.09, mostly noise:
+more calibration events are needed before using them.
+
+The time shifts of the AGET chips are measured on the raw events of a calibration: `RawToTracks.yaml`
+stores the time of each chip in each event (`chipTimeShift_BlockTimes`, TRestRawSignalTimeShiftProcess);
+the X and the Y strips of an event see the same charge at the same time, so the times of an X chip and a
+Y chip differ by their offsets. Processing a run with
+`RawToTracks.yaml --set timeShifts=<the ANA file of the calibration>` fits the offsets on that file, rounds
+them to whole samples and shifts the signals of every event: the calibration again and the background of
+its period, then the datasets and the calibration. In the run 344 the chips 1 (X < 0) and 2 (Y < 0) sample
+one clock cycle (40 ns) before the chips 0 and 3 (measured offsets -0.95, -1.05 and -0.03 samples): the Z of
+the XZ and YZ tracks differed by ~1.25 mm in two quadrants, MaxTrackSigmaZ 0.67 mm (0.51 mm with the shifts,
+simulation 0.36 mm).
+
+### Observables of the BDT
+
+`TMVA.yaml` trains the BDT on 9 observables with the vetoes (output `_BDT`), and on the 6 of the Micromegas
+alone with `vetoes=false` (output `_BDTMM`, also for the simulations).
+
+Micromegas (`trackAnalysis` of `RawToTracks.yaml`, `TRestTrackAnalysisProcess`): the X strips give XZ hits
+and the Y strips YZ hits, with Z = v_drift t (`timeProjection`); the hits are grouped in tracks and
+`MaxTrack_<P>` is the most energetic track of the projection P. The widths are standard deviations weighted
+by the energy, about the energy-weighted mean: sigma_X = sqrt(sum E_i (x_i - <x>)^2 / sum E_i)
+(`TRestHits::GetSigmaX`).
+
+| Observable (prefix `trackAnalysis_`) | Meaning | Range |
+|---|---|---|
+| `MaxTrack_XZ_SigmaX` | X width of the main XZ track (mm) | [0, 10) |
+| `MaxTrack_YZ_SigmaY` | Y width of the main YZ track (mm) | [0, 10) |
+| `MaxTrack_XZ_SigmaZ` | Longitudinal (Z, drift) width of the main XZ track (mm) | [0, 3) |
+| `MaxTrack_YZ_SigmaZ` | Longitudinal width of the main YZ track (mm) | [0, 3) |
+| `EnergyBalance_XZ_YZ` | (E_XZ - E_YZ) / (E_XZ + E_YZ) of the two main tracks | [-1, 1) |
+| `SigmaBalance_XZ_YZ` | (sigma_X - sigma_Y) / (sigma_X + sigma_Y) of the main XZ, YZ tracks | [-0.6, 0.6) |
+
+Both balances are 0 when the denominator is 0. The ranges are those of `LogOdds.yaml`, sanity cuts
+(`ranges` in `TMVA.yaml`): an entry with an observable out of them is left out of the training and gets a
+NaN score (never selected).
+
+Vetoes (`VetoDataSet.yaml`): `VetoAnalysis.yaml` keeps the channels of the vetoes (4612-4907), corrects
+their baseline, converts the pulses over the noise of each veto into signals (`vetoToSignal`,
+`TRestRawToDetectorSignalProcess`, sampling 200 ns, times in us from the trigger) and finds their peaks
+(`vetoPeaks`, `TRestDetectorSignalPeaksFinderProcess`: threshold 20 ADC, one peak per pulse with a minimum
+distance of 5 us; `vetoPeaks_PeaksTime`, `vetoPeaks_PeaksAmplitude`).
+
+| Observable | Definition |
+|---|---|
+| `vetoPeaksTrigger` | Peaks with -1 <= t < 3 us, the trigger window (prompt veto peaks at 0.6-2.6 us) |
+| `vetoCoincidentTrigger` | Pairs of those peaks within 0.5 us (a muon crossing several vetoes, a shower) |
+| `vetoLargeTrigger` | Those peaks over 1400 ADC, a muon (medians: 1751 ADC at the trigger, 243 accidental) |
+
+Left out on purpose:
+
+- the energy ratio of the main track (`MaxTrackEnergyRatio`): a hard cut (below 4 %, `cuts.yaml:energyRatio`)
+  instead of an observable, which the BDT used as a split at 0;
+- `MaxTrackSigmaZ` (2026-12-10): nearly the XZ and YZ SigmaZ again;
+- the veto peaks before the trigger (`vetoPeaksBefore28to10us`, `10to1us`) and after it
+  (`vetoPeaksDelayed3to10us`, `10to30us`, `30to60us`), kept in the datasets for studies: they count mostly
+  accidental peaks, whose rate differs from run to run, with no separation between X-rays and background
+  (0.001-0.006), and the BDT learnt the conditions of the runs (the background of a campaign selected by its
+  own BDT had half the counts of the BDTs of the other campaigns); the delayed groups of vetoes in the
+  background are mostly afterpulses of the photomultipliers after a muon at the trigger, events already
+  rejected;
+- the time since the previous event (`TRestDataSetTardis`): it depends on the rate of each run (above).
+
+The training uses two folds (even and odd eventID), 300 trees of depth 3, a minimum node size of 5 % and
+bagged boosting (`options` in `TMVA.yaml`). The importance and the separation of each observable are stored
+in the output dataset (`variableImportance`, `variableSeparation`; `REST_ViewTMVA` draws them) and in the
+summary of `DataChain.sh`.
 
 ### The veto cut
 
@@ -281,9 +348,10 @@ datasets `Dataset_<sample>_MM.root` calibrated directly (`Dataset_<sample>_MM_Ca
 (`BackgroundPlots.yaml vetoes=false`); the summary finds the `_MM_` datasets and shows the BDT of the
 Micromegas and the log odds. Their file names have one more field
 (`Run00200_OpenLoop_IAXOD1_LSC_Calibration_000.root`: `femdaqDescription=IAXOD1_LSC` of the input format).
-The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field changes from run to run: it enters the
-drift velocity, hence the observables along z (e.g. `trackAnalysis_MaxTrackSigmaZ`), and is given per run
-by a file of options (`RUN_OPTIONS`, a line per run or range of runs, the first one of the run used):
+The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field enters the drift velocity, hence the
+observables along z (e.g. `trackAnalysis_MaxTrackSigmaZ`): 600 V on the cathode and 325 V on the
+Micromegas, 91.67 V/cm (`setups/LSC/setup.sh`). Runs with another field are given by a file of options
+(`RUN_OPTIONS`, a line per run or range of runs, the first one of the run used), e.g.:
 
 ```text
 # runs     options of RawToTracks.yaml (values with units without spaces)

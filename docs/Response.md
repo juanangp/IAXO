@@ -19,27 +19,65 @@ Data: `RawToTracks.yaml` with `--set input=femdaq` (the old FEMDAQ, e.g. the run
 `--set sampling=20ns`), `feminos` (feminos-daq) or `aqs` (MultiFEMINOS); `VetoAnalysis.yaml` with the same
 inputs (FEMDAQ files with the vetoes from the run 346: FEM 0 the strips at 40 ns, `sca wckdiv 0x4`, FEM 1
 the vetoes at 200 ns, `0x14`). The conditions of the response and of the reconstruction are parameters
-with the values of the legacy background model (Ar + 2% iC4H10 at 1.4 bar, drift field 131.67 V/cm,
-sampling 40 ns for the Micromegas and 200 ns for the vetoes): `--set medium=Ar99_iC4H10_1
---set driftField=155V/cm` for the gas with 1% of isobutane.
+with the values of the runs of the IAXOLab (Ar + 2% iC4H10 at 1.4 bar, drift 800 V and mesh 325 V over
+3 cm: 158.33 V/cm, sampling 40 ns for the Micromegas and 200 ns for the vetoes; the legacy background model
+had 131.67 V/cm, the same drift velocity within 0.2 % in the transport table): `--set medium=Ar99_iC4H10_1
+--set driftField=155V/cm` for the gas with 1% of isobutane. `--set driftVelocity=` of `RawToTracks.yaml`
+gives an effective drift velocity instead of that of the medium (e.g. tuned with the data).
 
 ## Micromegas
 
 Tuned parameters of the Micromegas response (`simulations/Geant4ToRaw.yaml`), with the simulated 55Fe
-calibration (`Calibration.yaml`) against the 300 events of the run 229 of the pipeline tests of
-rest-for-physics-toolkit (a first tuning, to be done again with the whole run):
+calibration (`Calibration.yaml`) against the run 344 (transport, gain; `simulations/TuneResponse.sh`, the
+selection of `analysis/datasets/CompareSimData.C`, the data with `chipTimeShift`):
 
 | Parameter | Value | Tuned with (simulation / data) |
 |---|---|---|
-| `gain` | 1050 ADC/keV | 55Fe peak of `trackAnalysis_MaxTrackEnergy` (5893 / 5786), largest pulse (827 / 825 ADC) |
-| `resolutionReference` (`hitsSmearing`) | 21% FWHM | resolution of that peak (data 23% FWHM; 17% with 15%) |
-| `noise` | 4.7 ADC | baseline sigma after the common noise reduction (data 4.3 ADC; 4.55 with 5) |
+| `transport` | `fixed` | the diffusion of the transport table (`transport: table`) gives narrower events |
+| `driftVelocity` | 32.73 mm/us | transport table at 158.33 V/cm (not tuned) |
+| `shapingType`, `shapingTime` | `shaper`, 1150 ns | mean raw pulse of the strips (fit 1156 / 1151 ns; `shaperSin` 1014 ns, the AGET setting, is narrower with a shorter tail) |
+| `noise`, `noiseShapingTime`, `whiteNoise` | 6.4 ADC, 18 samples, 2.2 ADC | noise of the strips, samples 20-140 with the mean removed: rms 5.54 / 5.53 ADC, autocorrelation 0.88 / 0.89 (1 sample), 0.67 / 0.66 (8), 0.25 / 0.26 (16) |
+| `transDiff`, `transSpread` | 0.065 sqrt(cm), 0.29 mm | `SigmaX`/`SigmaY` of the tracks (0.794 / 0.796 mm, 0.792 / 0.789 mm) and their tails, strips per track (6.69 / 6.73, 6.28 / 6.19); table 0.0589 |
+| `longDiff`, `longSpread` | 0.058 sqrt(cm), 0 | `SigmaZ` of the XZ/YZ tracks (0.430 / 0.436 mm, 0.429 / 0.445 mm); table 0.0353 |
+| `gain` | 1020 ADC/keV | 55Fe peak of `trackAnalysis_MaxTrackEnergy` (5.74 / 5.76 keV) |
+| `resolution` (`hitsSmearing`) | 18% FWHM | FWHM of the calibrated 55Fe peak, gaussian fit (24.2% / 24.2%), and of the escape peak (44% / 46%); spectrum KS probability 0.84 |
 
-Pending: the same tuning with the whole run 229 (8 files, 69727 events), also of the number of strips per
-event (14 / 16: diffusion, thresholds). The widths of the 55Fe events (transverse and longitudinal) and the
-X/Y charge asymmetry from electric field simulations of the drift volume and of the Micromegas cell
-(drift and amplification responses of restGarfield, as AlphaCAMM), not yet made (the comparison with the
-data: [Simulation and data](SimulationAndData.md)).
+The pulse and the noise are measured on the raw signals of the run 344 (the mean pulse of the strips aligned
+to the peak of the strip of maximum amplitude; the baseline before the pulses) and fix the widths along
+the drift: the times of the strips come from fits of the top of their pulses, shifted by the noise (more
+for a wider pulse), and the thresholds of the zero suppression, relative to the noise of the baseline,
+set the number of strips at the edges of the events. With the former pulse (`shaperSin` 1014 ns, symmetric)
+and noise (8.5 ADC shaped over 20 samples, 25 % more than the data), the diffusion compensated them
+(longDiff 0.078 plus a spread of 0.25 mm, 2.2 times the table) and the narrowest events were too narrow
+along the drift. The log odds of the data (`LogOdds.yaml` with the run 344 as reference, 80 % of its 55Fe)
+on the simulated 55Fe:
+
+| Response | Log odds efficiency, 4-8 keV, r < 1 cm | 2.5-3.5 keV |
+|---|---|---|
+| Data (run 344) | 0.810 +- 0.005 | 0.40 +- 0.04 |
+| Diffusion alone (0.0725, 0.088), former pulse and noise | 0.755 | 0.30 |
+| Diffusion and spreads (0.070 + 0.26 mm, 0.078 + 0.25 mm), former pulse and noise | 0.786 +- 0.002 | 0.34 +- 0.015 |
+| Default (pulse and noise of the data) | 0.818 +- 0.002 | 0.37 +- 0.014 |
+
+Differences left:
+
+- The strips at the edges of an event peak earlier in the data than the strip of maximum charge (by
+  0.15-0.33 mm along z at 1-4 strips; the less charge relative to it, the earlier, hardly depending on
+  their amplitude), so the charge of the tracks is skewed to early times (`MaxTrackSkewZ` 0.58, simulation
+  0.01). Not a time walk nor the pulse shape (simulated, no shift): maybe the signal induced on the
+  neighbouring strips by the avalanche, not simulated. It may be the rest of the low tail of `SigmaZ`
+  (quantile 1 % 0.095 / 0.116 mm) and of `YZ_SigmaZ` (3.5 % lower).
+- `MaxTrackSigmaZ` is 9 % lower (0.462 / 0.506 mm): it combines the Z of the XZ and YZ projections, and in
+  the data a relative Z offset of ~0.13 mm remains between them in two quadrants after the shifts of whole
+  samples of `chipTimeShift`.
+- `EnergyBalance` (X/Y charge, 0.037 / 0.059) does not depend on the diffusion: the rest are gains of the
+  strips (Y > 2 mm ~7 % lower), which can be given to the simulation (`channelGains`, the gains of
+  `analysis/datasets/ChannelGain.yaml`; not by default, the 2486 events of the run 344 give gains with an
+  error of ~0.09, mostly noise).
+
+Pending: the X/Y charge asymmetry, and the widths from electric field simulations of the drift volume and
+of the Micromegas cell (drift and amplification responses of restGarfield, as AlphaCAMM) instead of the
+effective diffusion (the comparison with the data: [Simulation and data](SimulationAndData.md)).
 
 ## Vetoes
 

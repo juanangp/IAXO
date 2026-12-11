@@ -1,57 +1,116 @@
 # Simulation and data
 
-`analysis/datasets/CompareSimData.C` compares a simulated dataset with one of data,
-both calibrated: the spectrum in the fiducial region and 7 observables of the main track (the 5 of the log
-odds, the sigma balance and MaxTrackSigmaZ) in the energy window of the calibration (shapes, means,
-Kolmogorov-Smirnov probability), and the efficiency of the log
-odds of the data on both. E.g. the simulated 55Fe against the run 229 (dataset of the pipeline tests of
-rest-for-physics-toolkit, rest-common-data v1.2), the reference of the response of the Micromegas, from
-the working folder of the datasets (each sample named without "_": the run 229 as Run229, the 55Fe with
-the log odds of the data as Fe55RefData):
+The response of the Micromegas (`simulations/Geant4ToRaw.yaml`, [Detector response](Response.md)) is
+compared with a 55Fe calibration of the data: the simulated 55Fe through the same analysis
+(`analysis/RawToTracks.yaml`, `DataSet.yaml`, `Calibration.yaml`) against the run 344 (IAXOLab,
+`Run00344_NominalVeto_Test_Calibration_001.root`), its time shifts of the AGET chips corrected
+(`chipTimeShift`, [Datasets](Datasets.md)). `analysis/datasets/CompareSimData.C` gives, in the energy window
+of the calibration and the fiducial region (4-8 keV, main track within 1 cm of the centre), the calibrated
+spectrum and the observables of the log odds (shapes, means, Kolmogorov-Smirnov probability), and the
+efficiency of the selections of the data on both.
+
+## Steps
+
+From the parent folder of the repository, with the outputs in `tuning/` (each sample named without "_":
+the run 344 with the shifts as Run344Shift):
 
 ```bash
-cd datasets
-ln -s <rest-common-data>/Dataset_IAXO_D1_Run00229_Calibration.root Dataset_Run229_MM.root
-restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run229_MM.root \
-    --set calibration=Dataset_Run229_MM.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Run229_MM_Calibrated.root \
-    --set reference=Dataset_Run229_MM_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_Run229_MM_LogOdds.root \
-    --set reference=Dataset_Run229_MM_LogOdds.root
-cp Dataset_Fe55_MM_Calibrated.root Dataset_Fe55RefData_MM_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_Fe55RefData_MM_Calibrated.root \
-    --set reference=Dataset_Run229_MM_Calibrated.root
-restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_Fe55RefData_MM_LogOdds.root \
-    --set reference=Dataset_Run229_MM_LogOdds.root
-restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fe55_MM_Calibrated.root",
-    "Dataset_Run229_MM_Calibrated.root", "CompareSimData_Fe55.pdf",
-    "Dataset_Fe55RefData_MM_LogOddsSelected.root", "Dataset_Run229_MM_LogOddsSelected.root")'
+# The run 344: processed once to measure the time shifts of the chips, then with them
+restManager --c IAXO/analysis/RawToTracks.yaml --i <data>/Run00344_NominalVeto_Test_Calibration_001.root \
+    --o tuning/R00344_001_ANA_Tuning.root 2>&1 | tee tuning/ana344.log
+restManager --c IAXO/analysis/RawToTracks.yaml --i <data>/Run00344_NominalVeto_Test_Calibration_001.root \
+    --o tuning/R00344_001_ANA_TuningShift.root --set timeShifts=tuning/R00344_001_ANA_Tuning.root \
+    2>&1 | tee tuning/ana344shift.log
+cd tuning
+restManager --c ../IAXO/analysis/datasets/DataSet.yaml --i R00344_001_ANA_TuningShift.root \
+    --o Dataset_Run344Shift_MM.root 2>&1 | tee dataset344shift.log
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run344Shift_MM.root \
+    --set calibration=Dataset_Run344Shift_MM.root 2>&1 | tee calibration344shift.log
+cd ..
+# The simulated 55Fe with the default response (restG4 file Run00001_fe55_calibration_IAXO.root of
+# simulations/Calibration.yaml, its first 50000 events): Geant4ToRaw.yaml, RawToTracks.yaml, the dataset,
+# its calibration and CompareSimData.C (tuning/Final/CompareSimData_Final.pdf)
+IAXO/simulations/TuneResponse.sh tuning Final tuning/Dataset_Run344Shift_MM_Calibrated.root \
+    2>&1 | tee tuning/Final.log
+# The log odds of the data (80 % of the run 344) on both
+cd tuning && cp Final/Dataset_Final_MM_Calibrated.root .
+for sample in Run344Shift Final; do
+    restManager --c ../IAXO/analysis/datasets/LogOdds.yaml --i Dataset_${sample}_MM_Calibrated.root \
+        --set reference=Dataset_Run344Shift_MM_Calibrated.root 2>&1 | tee logodds_$sample.log
+    restManager --c ../IAXO/analysis/datasets/LogOddsSelection.yaml --i Dataset_${sample}_MM_LogOdds.root \
+        --set reference=Dataset_Run344Shift_MM_LogOdds.root 2>&1 | tee selection_$sample.log
+done
+restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Final_MM_Calibrated.root",
+    "Dataset_Run344Shift_MM_Calibrated.root", "CompareSimData_Final.pdf",
+    "Dataset_Final_MM_LogOddsSelected.root", "Dataset_Run344Shift_MM_LogOddsSelected.root")'
 ```
 
-First comparison (2026-11-28, the response of `simulations/Geant4ToRaw.yaml` of the first tuning, see
-[Detector response](Response.md)): the simulated 55Fe (929 events in 4-8 keV and r < 1 cm) against the run
-229 (47143 events), means of the observables:
+`TuneResponse.sh` with options of `Geant4ToRaw.yaml` (e.g. `--set transDiff=0.06`) gives another point of
+the tuning in `tuning/<name>/`.
 
-| Observable | Simulation | Run 229 |
-|---|---|---|
-| Transverse width, X and Y (sigma) | 0.73 mm | 0.81 mm |
-| Longitudinal width (SigmaZ2) | 0.023 mm2 | 0.040 mm2 |
-| Energy balance of the X and Y strips | 0.000 | +0.056 (X strips ~12 % more charge) |
-| Strips hit, X / Y | 6.46 / 6.47 | 6.76 / 6.25 |
+## Comparison (2026-12-11)
 
-The simulated events are narrower, transversally and above all longitudinally, and have no X/Y asymmetry:
-the efficiency of the selections of the data on the simulated 55Fe is above that on the data (log odds
-0.827, BDT of the Micromegas alone 0.861; 0.800 on the run 229 by construction). The retune of the
-response (diffusion and X/Y asymmetry) is to come from electric field simulations, not by hand (pending,
-see [Detector response](Response.md)), and then this comparison is to be done again.
+The default response against the run 344 with the shifts: 44000 simulated events and 5559 of the data in
+4-8 keV and r < 1 cm. Means (quantiles 1 % and 99 %) and Kolmogorov-Smirnov probability:
+
+| Observable | Run 344 | Simulation | KS |
+|---|---|---|---|
+| Calibrated energy (keV) | 5.759 | 5.743 | 0.84 |
+| FWHM of the 55Fe peak, of the escape peak | 24.2 %, 46 % | 24.2 %, 44 % | |
+| `MaxTrack_XZ_SigmaX` (mm) | 0.795 (0.352, 1.130) | 0.794 (0.342, 1.125) | 0.73 |
+| `MaxTrack_YZ_SigmaY` (mm) | 0.789 (0.315, 1.168) | 0.792 (0.335, 1.165) | 0.04 |
+| `MaxTrack_XZ_SigmaZ` (mm) | 0.436 (0.116, 0.892) | 0.430 (0.095, 0.903) | 0.007 |
+| `MaxTrack_YZ_SigmaZ` (mm) | 0.445 (0.100, 0.929) | 0.429 (0.086, 0.916) | 2e-7 |
+| `SigmaBalance_XZ_YZ` | 0.006 | 0.002 | 2e-8 |
+| `EnergyBalance_XZ_YZ` | 0.059 | 0.037 | 0 |
+| `MaxTrackSigmaZ` (mm, not in the selections) | 0.506 | 0.462 | 0 |
+| Strips of the main XZ / YZ track | 6.73 / 6.19 | 6.69 / 6.28 | |
+| Length of the main XZ / YZ track (mm) | 6.72 / 6.37 | 6.60 / 6.32 | |
+| `MaxTrackSkewZ` | 0.58 | 0.01 | |
+| Noise of the strips (rms, samples 20-140) | 5.53 ADC | 5.54 ADC | |
+
+The log odds of the data (`LogOdds.yaml` with the run 344 as reference, the 80 % of its 55Fe with the
+lowest total log odds) selects the same fraction of the simulated 55Fe (with the energy ratio of the main
+track below 4 %):
+
+| Sample | 4-8 keV, r < 1 cm | 2.5-3.5 keV (escape), r < 1 cm | 4-8 keV, whole readout |
+|---|---|---|---|
+| Run 344 | 0.810 +- 0.005 | 0.40 +- 0.04 | 0.773 +- 0.005 |
+| Simulation | 0.818 +- 0.002 | 0.37 +- 0.014 | 0.802 +- 0.002 |
+
+The simulated events have the transverse widths, the longitudinal widths (from the 10 % quantile up), the
+number of strips and the energy spectrum of the data. The differences left (Response.md):
+
+- The strips at the edges of an event peak earlier in the data than the strip of maximum charge (0.15-0.33
+  mm along z at 1-4 strips from it; the less charge relative to it, the earlier), so the charge of the
+  tracks is skewed to early times (`MaxTrackSkewZ`); not simulated (maybe the signal induced on the
+  neighbouring strips by the avalanche). It may be the rest of the low tail of the longitudinal widths
+  (quantile 1 %) and the 4 % lower `YZ_SigmaZ`.
+- `EnergyBalance`: the X strips collect more charge in the data than in the simulation (the dead strips are
+  simulated, `deadChannels`); the rest are the gains of the strips (Y > 2 mm ~7 % lower), which can be
+  given to the simulation (`channelGains`) once measured with more calibration events.
+- `MaxTrackSigmaZ` combines the Z of the XZ and YZ projections: in the data a relative offset of ~0.13 mm
+  remains in two quadrants after the shifts of whole samples.
+
+The response was tuned on this run: the sweeps, with the raw pulse and the noise of the data that fix the
+longitudinal widths, are in [Detector response](Response.md). The first comparison (2026-11-28, the run 229
+of the pipeline tests and the first response) gave narrower events, above all along the drift (log odds
+efficiency 0.827 on the simulated 55Fe, BDT of the Micromegas 0.861).
+
+## The BDT of the Micromegas on the simulations
 
 The BDT of the Micromegas alone (`TMVA.yaml --set vetoes=false`, its 6 observables) classifies the
-simulations without muons as the data: trained with the data (the run 229 as signal, the background of the
-run 228 of the pipeline tests as background), the dataset of the training keeps it and is the reference
-(`--set signal=`) of the other datasets, and the selection (`Selection.yaml`) keeps 80 % of the run 229:
+simulations without muons as the data: trained with the data (a calibration as signal, a background run as
+background), the dataset of the training keeps it and is the reference (`--set signal=`) of the other
+datasets, and the selection (`Selection.yaml`) keeps 80 % of the calibration. E.g. with the run 229 and the
+background run 228 of the pipeline tests of rest-for-physics-toolkit (rest-common-data v1.2), from the
+working folder of the datasets:
 
 ```bash
+ln -s <rest-common-data>/Dataset_IAXO_D1_Run00229_Calibration.root Dataset_Run229_MM.root
 ln -s <rest-common-data>/Dataset_IAXO_D1_Run00228_Background.root Dataset_Run228_MM.root
+restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run229_MM.root \
+    --set calibration=Dataset_Run229_MM.root
 restManager --c ../IAXO/analysis/datasets/Calibration.yaml --i Dataset_Run228_MM.root \
     --set calibration=Dataset_Run229_MM.root
 restManager --c ../IAXO/analysis/datasets/TMVA.yaml --i Dataset_Run229_MM_Calibrated.root \
@@ -63,5 +122,6 @@ restManager --c ../IAXO/analysis/datasets/Selection.yaml --i Dataset_U238Body_MM
     --set reference=Dataset_Run229_MM_BDTMM.root
 ```
 
-Trained this way (2026-11-28), the BDT has a ROC integral of 0.996; on its own training background, the run
-228, it leaves 27 events in 4-8 keV and r < 1 cm (optimistic: the sample of the training).
+Trained this way (2026-11-28, before the folds of `TMVA.yaml`), the BDT had a ROC integral of 0.996 and left
+27 events of its own training background in 4-8 keV and r < 1 cm. Its efficiency on the simulated 55Fe
+with the default response is to be measured again, and the simulated backgrounds simulated again with it.

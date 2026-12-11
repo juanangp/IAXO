@@ -10,23 +10,55 @@
 # The readout is ../readouts/IAXO.root (plane at z = -15 mm, rotated 45 degrees, as the geometry
 # of the simulations) and the gas a medium of ArIso.root of rest-common-transport (the tables at 1 bar,
 # scaled with E/p to the pressure).
-# Parameters: the conditions of the data to compare with (defaults of the legacy background model: Ar + 2%
-# iC4H10 at 1.4 bar, (750 - 355) V / 3 cm, sampling 40 ns); gain (ADC per keV) to be adjusted to the pulses
-# of the data (e.g. the 55Fe peak of a calibration).
+# Parameters: the conditions of the data to compare with (defaults: the runs of the IAXOLab, Ar + 2% iC4H10
+# at 1.4 bar, drift 800 V and mesh 325 V over 3 cm, sampling 40 ns); gain (ADC per keV) and resolution to be
+# adjusted to the data (e.g. the 55Fe peak of a calibration), the transport with transport fixed
+# (simulations/TuneResponse.sh).
 
 parameters:
   readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   medium: "Ar98_iC4H10_2"              # Ar99_iC4H10_1 for Ar + 1% iC4H10
   pressure: 1.4 bar
-  driftField: 131.67 V/cm
+  driftField: 158.33 V/cm              # (800 V - 325 V) / 3 cm
+  transport: "fixed"                   # fixed: the values below (the table is not loaded); table: drift
+                                       # velocity and diffusion of the transport table of the medium at
+                                       # driftField
+  driftVelocity: 32.73 mm/us           # that of the table at 158.33 V/cm (Ar + 2% iC4H10, 1.4 bar)
+  transDiff: 0.065                     # sqrt(cm) (sigma = coefficient * sqrt(drift distance)) and constant
+  transSpread: 0.29 mm                 # spreads of each electron (hitsDrift; sigma^2 = spread^2 +
+  longDiff: 0.058                      # D^2 * distance), tuned to the widths of the 55Fe events of the run
+  longSpread: 0 mm                     # 344 (SigmaX/Y, SigmaZ of XZ/YZ: means and tails, log odds
+                                       # efficiency; simulations/TuneResponse.sh) with the pulse and the
+                                       # noise below; the table gives 0.0589 and 0.0353; at another field,
+                                       # the values of the table in the metadata of an output with
+                                       # transport table (medium, charge)
   sampling: 40 ns
-  shapingTime: 1014 ns                 # AGET/AFTER shaping 0xF
+  shapingType: "shaper"                # response of the electronics (signalShaping): the mean pulse of the
+  shapingTime: 1150 ns                 # strips of the run 344 (shaper, u^3 e^-3u, 1151 ns; AGET shaping 0xF,
+                                       # 1014 ns, with the signal of the ions of the Micromegas)
   triggerDelay: 6.4 us                 # first electrons at the sample 160 (of 40 ns): the pulses in the
                                        # integral range of ../analysis/RawToTracks.yaml (samples 150-450)
-  gain: 1050                           # ADC per keV: 55Fe peak of trackAnalysis_MaxTrackEnergy at ~5750 and
-                                       # largest pulse ~825 ADC, as in the data (Run00229)
-  noise: 4.7                           # ADC, white noise (rms): baseline sigma 4.3 ADC after the common noise
-                                       # reduction, as in the data (Run00229)
+  gain: 1020                           # ADC per keV: 55Fe peak of trackAnalysis_MaxTrackEnergy at 5.74 keV,
+                                       # as the run 344 (5.76 keV; 1050 with the transport table, Run00229)
+  resolution: 18                       # % FWHM at 5.9 keV of the amplification (hitsSmearing): the 55Fe
+                                       # peak 24.2% FWHM, as the run 344 (24.2%)
+  noise: 6.4                           # ADC, rms of the noise shaped by the electronics (shaperSin of
+  noiseShapingTime: 18                 # noiseShapingTime samples) and of a white noise: as the strips of
+  whiteNoise: 2.2                      # the run 344 (samples 20-140, mean removed: rms 5.53 ADC,
+                                       # autocorrelation 0.89, 0.82, 0.66, 0.46, 0.26 at 1, 4, 8, 12, 16
+                                       # samples); the noise spreads the times of the strips (SigmaZ) and
+                                       # sets the thresholds of the zero suppression (number of strips)
+  deadChannelTransfer: 0.1             # fraction of the charge of the dead strips (hitsToSignal
+                                       # deadChannels, floating) collected by the strips around them: near
+                                       # them the run 344 loses ~0.75 keV of the Y strips and the X strips
+                                       # gain ~0.1 keV (1: no charge lost)
+  channelGains: ""                     # dataset with the relative gain of each strip measured in a
+                                       # calibration (analysis/datasets/ChannelGain.yaml), given to the
+                                       # charge of each strip (hitsToSignal); empty: all the same. Not by
+                                       # default: in the run 344 (2486 events) the fitted gains are mostly
+                                       # statistical noise (error ~0.09 vs rms 0.10 X / 0.17 Y)
+  storeAll: true                      # every event of the chain, for the event display; false: only the raw
+                                       # signals (smaller files, faster to read by RawToTracks.yaml)
   seed: 0                              # 0: random numbers different in each execution; another value (e.g.
                                        # --set seed=1): the random processes re-seeded at each event from it,
                                        # their name and the event ID, the same output in every execution and
@@ -56,20 +88,28 @@ manager:
   medium:
     class: "TRestDetectorMedium"
     name: "${PARAM:medium}"
-    mediumFile: "https://github.com/rest-for-physics-toolkit/rest-common-transport/releases/download/v1.0/ArIso.root"
     pressure: "${PARAM:pressure}"
     temperature: 293.15
     charge:
       wValue: 26.2 eV
       fanoFactor: 0.2
       driftField: "${PARAM:driftField}"
+    select: "${PARAM:transport}"
+    cases:
+      table:
+        mediumFile: "https://github.com/rest-for-physics-toolkit/rest-common-transport/releases/download/v1.0/ArIso.root"
+      fixed:
+        charge:
+          driftVelocity: "${PARAM:driftVelocity}"
+          longDiff: "${PARAM:longDiff}"
+          transDiff: "${PARAM:transDiff}"
 
   pipeline:
     class: "TRestEventProcessManager"
     name: "pipeline"
     eventsToProcess: 0
-    outputEventStorage: true           # every event of the chain, for the event display; false: only the
-    inputEventStorage: false           # raw signals (smaller files)
+    outputEventStorage: "${PARAM:storeAll}"
+    inputEventStorage: false
     quenching:                         # the energy of the nuclear recoils (e.g. of neutrons) in the gas
       class: "TRestGeant4QuenchingProcess"
       volume:
@@ -89,19 +129,25 @@ manager:
       class: "TRestDetectorHitsDriftProcess"
       fluctuations: "fano"
       maxHits: 2000
+      transSpread: "${PARAM:transSpread}"
+      longSpread: "${PARAM:longSpread}"
       seed: "${PARAM:seed}"
-    hitsSmearing:                      # energy resolution of the amplification: 21% FWHM at 5.9 keV, for the
-      class: "TRestDetectorHitsSmearingProcess"   # 23% of the 55Fe peak of the data (Run00229)
+    hitsSmearing:                      # energy resolution of the amplification
+      class: "TRestDetectorHitsSmearingProcess"
       energyReference: 5.9 keV
-      resolutionReference: 21
+      resolutionReference: "${PARAM:resolution}"
       subtractFano: true               # hitsDrift already applies the Fano fluctuations
       seed: "${PARAM:seed}"
     hitsToSignal:                      # hits without channel (out of the 60 x 60 mm strips) removed
       class: "TRestDetectorHitsToSignalProcess"
-      observables: ["NHitsRejected"]
+      deadChannels: [4443, 4476, 4602]  # strips X -9.75, Y -3.06 and Y 0.94 mm: no charge in the data (run
+                                        # 344), only a small induced signal (~75 ADC vs ~350 the neighbours)
+      deadChannelTransfer: "${PARAM:deadChannelTransfer}"
+      channelGains: "${PARAM:channelGains}"
+      observables: ["NHitsRejected", "NHitsDead"]
     signalShaping:
       class: "TRestDetectorSignalShapingProcess"
-      shapingType: "shaperSin"
+      shapingType: "${PARAM:shapingType}"
       shapingTime: "${PARAM:shapingTime}"
     signalToRaw:
       class: "TRestDetectorSignalToRawSignalProcess"
@@ -118,5 +164,9 @@ manager:
       class: "TRestRawSignalAddNoiseProcess"
       seed: "${PARAM:seed}"
       noise:
-        - method: "white"
+        - method: "shaped"
           amplitude: "${PARAM:noise}"
+          shapingType: "shaperSin"
+          shapingTime: "${PARAM:noiseShapingTime}"
+        - method: "white"
+          amplitude: "${PARAM:whiteNoise}"

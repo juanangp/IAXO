@@ -24,7 +24,10 @@ manager:
     class: "TRestDataSet"
     filePattern: "R*_ANA_*.root"  # --i
     # The scalar observables (not the vectors of all the tracks, trackAnalysis_Tracks*)
+    # and the channels and amplitudes of the signals (rawToSignal_SignalsID, rawToSignal_SignalsMaxAmplitude:
+    # the gain of each strip, ChannelGain.yaml)
     observables: ["trackAnalysis_NTracks*", "trackAnalysis_TotalEnergy", "trackAnalysis_MaxTrack*",
-                  "trackAnalysis_EnergyBalance_XZ_YZ", "trackAnalysis_SigmaBalance_XZ_YZ"]
+                  "trackAnalysis_EnergyBalance_XZ_YZ", "trackAnalysis_SigmaBalance_XZ_YZ",
+                  "rawToSignal_SignalsID", "rawToSignal_SignalsMaxAmplitude"]
     cuts: ["quality"]
     outputFileName: "Dataset.root"  # --o

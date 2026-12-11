@@ -31,6 +31,10 @@ parameters:
   pressure: 1.4 bar
   driftField: 158.33 V/cm              # (800 V - 325 V) / 3 cm
   driftVelocity: 0                     # 0: the one of the medium at driftField
+  timeShifts: ""                       # output of a calibration processed by this file, where the time
+                                       # shifts of the AGET chips are measured (chipTimeShift_BlockTimes),
+                                       # applied to all the events: the calibration again and the
+                                       # background of its period; empty: none (simulations, or to measure)
 
 manager:
   class: "TRestManager"
@@ -109,22 +113,51 @@ manager:
     micromegasChannels:
       class: "TRestRawSignalChannelSelectionProcess"
       keepChannelRange: [[4320, 4607]]
-    commonNoiseReduction:              # by groups of 72 channels (the AFTER chips)
+    # By groups of 72 channels (the AFTER chips). The real signal that excludes a channel from the estimate
+    # of the noise is searched in the bins 10-500 (signalRange): the first bin of the FEMDAQ files of the
+    # LSC is ~1650 ADC in every channel (baseline ~250), so with the whole signal no channel was used and
+    # the noise was never subtracted (Run00200: 55Fe peak of ~50 % FWHM instead of ~25 %); that bin, common
+    # to all the channels, is corrected as well.
+    commonNoiseReduction:
       class: "TRestRawCommonNoiseReductionProcess"
       channels:
         - channelRange: [[4320, 4391]]
           mode: 0
           centerWidth: 10
+          signalRange: [10, 500]
         - channelRange: [[4392, 4463]]
           mode: 0
           centerWidth: 10
+          signalRange: [10, 500]
         - channelRange: [[4464, 4535]]
           mode: 0
           centerWidth: 10
+          signalRange: [10, 500]
         - channelRange: [[4536, 4607]]
           mode: 0
           centerWidth: 10
+          signalRange: [10, 500]
 
+    # The time offsets of the AGET chips: the time of each chip in each event (BlockTimes, before the
+    # shifts) is stored; with timeShifts the offsets are fitted on those of the calibration (the X and the Y
+    # strips see the same charge at the same time) and the shifts, whole samples, applied to all the
+    # events. E.g. in the run 344 the chips 1 (X strips < 0) and 2 (Y strips < 0) sample one clock cycle
+    # (40 ns) before the chips 0 and 3: without the shifts the Z of the XZ and YZ tracks differ by ~1.25 mm
+    # in two quadrants (MaxTrackSigmaZ). No shifts without timeShifts (the simulations).
+    chipTimeShift:
+      class: "TRestRawSignalTimeShiftProcess"
+      shiftsFile: "${PARAM:timeShifts}"
+      baselineRange: [20, 140]         # the pulses of the zero suppression of rawToSignal
+      integralRange: [150, 450]
+      pointsThreshold: 3
+      signalThreshold: 7
+      pointsOverThreshold: 7
+      channels:                        # the AGET chips (DAQ channel / 72): X strips, group 0; Y strips, 1
+        - {channelRange: [[4320, 4391]], group: 0}   # X > 0
+        - {channelRange: [[4392, 4463]], group: 0}   # X < 0
+        - {channelRange: [[4464, 4535]], group: 1}   # Y < 0
+        - {channelRange: [[4536, 4607]], group: 1}   # Y > 0
+      observables: ["BlockTimes"]
     rawAna:
       class: "TRestRawSignalAnalysisProcess"
       observables:

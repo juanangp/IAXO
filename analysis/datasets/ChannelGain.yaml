@@ -1,0 +1,40 @@
+# Relative gain of each strip of the Micromegas (TRestDataSetChannelGain) from the events of the 55Fe peak of
+# a calibration: a least squares fit of the amplitudes of the strips (rawToSignal_SignalsID and
+# rawToSignal_SignalsMaxAmplitude, kept by DataSet.yaml) in which the corrected X and Y strips of each event
+# collect the same charge. The input is the calibrated dataset of a calibration (Calibration.yaml):
+#   restManager --c ChannelGain.yaml --i Dataset_Calibration_MM_Calibrated.root
+# (output Dataset_Calibration_MM_ChannelGain.root). The gains are given to the simulation,
+# simulations/Geant4ToRaw.yaml --set channelGains=Dataset_Calibration_MM_ChannelGain.root (the charge of each
+# strip multiplied by its gain); the data are not corrected for them (only the energy by position, with
+# the gain map, GainMap.yaml). They need many events: ~0.09 of statistical error per strip with the 2486
+# events of the run 344.
+# The dead strips (DAQ 4443, X -9.75 mm; 4476, Y -3.06 mm; 4602, Y 0.94 mm: no charge, only a small induced
+# signal) are not fitted, and the events near them are not used (their charge is lost there: the strips
+# around would get a higher gain).
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  fiducial2cm: {include: "cuts.yaml:fiducial2cm"}
+
+  # The 55Fe peak, away from the dead strips (2 mm)
+  peak:
+    class: "TRestCut"
+    conditions:
+      energy: "calib_Energy > 5.2 && calib_Energy < 6.6"
+      deadY1: "abs(trackAnalysis_MaxTrack_YZ_MeanY - 0.9375) > 2"
+      deadY2: "abs(trackAnalysis_MaxTrack_YZ_MeanY + 3.0625) > 2"
+      deadX: "abs(trackAnalysis_MaxTrack_XZ_MeanX + 9.75) > 2"
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Calibration_MM_Calibrated.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind]_Calibrated.root"
+    outputFileName: "Dataset_[sample]_[kind]_ChannelGain.root"  # --o
+
+    channelGain:
+      class: "TRestDataSetChannelGain"
+      cuts: ["fiducial2cm", "peak"]  # r < 2 cm: the strips with enough events
+      excludeChannels: [4443, 4476, 4602]
+      minEntries: 100
