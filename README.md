@@ -28,7 +28,6 @@ without submodules: `geometry/`, `readouts/`, `simulations/` and `analysis/`.
 | `simulations/Calibration.yaml` | restG4: X-rays from the pipe (55Fe, `simulations/calibration/Fe55.root`, or flat). |
 | `simulations/physics.yaml` | Physics lists of the simulations. |
 | `simulations/Geant4ToRaw.yaml` | Response of the Micromegas: from the Geant4 events to raw signals, as the data. |
-| `simulations/TuneResponse.sh` | A point of the tuning of `Geant4ToRaw.yaml`: the simulated 55Fe through the chain, compared with a calibration of the data (`CompareSimData.C`). |
 | `simulations/Geant4ToRawVetoes.yaml` | Response of the vetoes: raw signals of the vetoes (`--set light=optics`: with the optical response of `VetoOptics.yaml`). |
 | `simulations/VetoOptics.yaml` | restG4Optics: optical response of the vetoes (probability that a photon reaches the light guide versus the distance to it), one per length of the scintillators (docs/Response.md), committed in `simulations/optics/VetoOptics.root`. |
 | `analysis/RawToTracks.yaml` | Micromegas: raw signals (data of FEMDAQ, feminos-daq, MultiFEMINOS or simulation) to tracks and their analysis. |
