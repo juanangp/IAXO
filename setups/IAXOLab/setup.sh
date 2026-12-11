@@ -3,3 +3,6 @@
 # Sourced by analysis/DataChain.sh and analysis/HighLevel.sh with SETUP=IAXOLab (setupDir: this folder); a
 # variable already set in the environment is kept.
 : "${VETOES:=1}"
+# The options per run (e.g. runs with another drift field), format of RUN_OPTIONS in analysis/DataChain.sh:
+# runOptions.txt in this folder, if any
+[ -f "$setupDir/runOptions.txt" ] && : "${RUN_OPTIONS:=$setupDir/runOptions.txt}"

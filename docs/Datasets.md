@@ -361,13 +361,14 @@ Micromegas, 91.67 V/cm (`setups/LSC/setup.sh`). Runs with another field are give
 ```text
 # runs     options of RawToTracks.yaml (values with units without spaces)
 156-190    --set driftField=100V/cm
-191-221    --set driftField=95V/cm
 ```
 
+The options per run of each setup are written by hand and committed in `setups/<setup>/runOptions.txt`.
+
 The settings of each setup of IAXO-D1 are in `setups/<setup>/setup.sh`, loaded by both scripts with
-`SETUP=LSC` or `SETUP=IAXOLab`: for the LSC `VETOES=0`, the file names, and the options per run of
-`setups/LSC/runOptions.txt` if it exists (a variable set in the environment is kept). In an output dir of its
-own, with its own file of pairs, never mixed with the runs of the IAXOLab:
+`SETUP=LSC` or `SETUP=IAXOLab`: for the LSC `VETOES=0`, the file names, and for both the options per run
+of `setups/<setup>/runOptions.txt` if it exists (a variable set in the environment is kept). In an output
+dir of its own, with its own file of pairs, never mixed with the runs of the IAXOLab:
 
 ```bash
 set -o pipefail

@@ -1,0 +1,5 @@
+# The options of RawToTracks.yaml per run of IAXO-D1 in the LSC (RUN_OPTIONS of analysis/DataChain.sh),
+# written by hand; a run not listed keeps the defaults of setup.sh. A line per run or range of runs, the
+# first one of the run used; values with units without spaces. driftField = (cathode - mesh) / 3 cm.
+# runs     options
+156-222    --set driftField=91.67V/cm    # 600 V - 325 V
