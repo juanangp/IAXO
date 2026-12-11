@@ -1287,7 +1287,14 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             sum->SetLineColor(kBlack);
             sum->SetLineWidth(2);
             sum->SetMaximum(10 * std::max(sum->GetMaximum(), 1e-8));
-            sum->SetMinimum(1e-7);
+            // Below the lowest filled bin: the rate of one count scales as 1 / r^2, a fixed minimum hides
+            // the single counts of the larger regions
+            double lowest = 1e9;
+            for (int bin = 1; bin <= sum->GetNbinsX(); bin++) {
+                const double content = sum->GetBinContent(bin);
+                if (content > 0) lowest = std::min(lowest, content);
+            }
+            sum->SetMinimum(lowest < 1e9 ? lowest / 3 : 1e-8);
             sum->Draw("hist");
             sum->Draw("E same");
             keep.push_back(std::move(sum));
