@@ -32,6 +32,9 @@
 parameters:
   readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   input: "femdaq"
+  femdaqDescription: "Test"            # the field of the FEMDAQ names between the tag and the type: Test
+                                       # (IAXOLab, Run00346_NominalVeto_Test_Background_001), IAXOD1_LSC
+                                       # (LSC, Run00200_OpenLoop_IAXOD1_LSC_Calibration_000)
 
 manager:
   class: "TRestManager"
@@ -47,8 +50,8 @@ manager:
     entriesSaved: 0
     cases:
       femdaq:
-        runDescription: "Test"
-        inputFormat: "Run[runNumber]_[runTag]_[experimentName]_[runType]_[subRunNumber].root"
+        runDescription: "${PARAM:femdaqDescription}"
+        inputFormat: "Run[runNumber]_[runTag]_${PARAM:femdaqDescription}_[runType]_[subRunNumber].root"
         outputFileName: "R[runNumber]_[subRunNumber]_VETO_[runTag]_[runDescription]_[runType].root"
       feminos:
         runDescription: "IAXOD1"

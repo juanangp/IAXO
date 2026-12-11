@@ -7,24 +7,37 @@
 #   restManager --c RawToTracks.yaml --i "R01353_Ar2Iso_Background_57Vetos_*.aqs" --set input=aqs
 #   restManager --c RawToTracks.yaml --i R00001_RAW_U238_chamberBodyVolume_IAXO.root --set input=simulation
 # input: the format of the input files:
-#   femdaq:     the old FEMDAQ (restDAQ), Run<run>_<tag>_<experiment>_<type>_<subrun>.root
+#   femdaq:     the old FEMDAQ (restDAQ), Run<run>_<tag>_<femdaqDescription>_<type>_<subrun>.root
 #   feminos:    feminos-daq ROOT files (from September 2024)
 #   aqs:        the MultiFEMINOS (TCM) .aqs files, R<run>_<tag>_Vm_..._Clock_...-<subrun>.aqs
 #   simulation: raw signals of ../simulations/Geant4ToRaw.yaml (the observables of the Geant4 truth are
 #               copied to the analysis tree)
 # sampling: of the electronics (40 ns in the legacy analysis and the simulations; 20 ns in the FEMDAQ runs
-#   228 and 229 of rest-for-physics-toolkit). The gas (medium, pressure, driftField): the drift velocity of
-#   timeProjection, as in ../simulations/Geant4ToRaw.yaml.
+#   228 and 229 of rest-for-physics-toolkit). The gas (medium, pressure, driftField; defaults: the runs of the
+#   IAXOLab, drift 800 V and mesh 325 V over 3 cm): the drift velocity of timeProjection, as in
+#   ../simulations/Geant4ToRaw.yaml, unless driftVelocity is given (an effective velocity, e.g. tuned with
+#   the data; the simulations then with the same one).
 # Output: R<run>_<subrun>_ANA_<tag>_<description>_<type>.root (data) or R<run>_ANA_<tag>_IAXO.root
 # (simulation), with the observables of trackAnalysis used by the datasets (datasets/DataSet.yaml).
 
 parameters:
   readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
   input: "femdaq"
+  femdaqDescription: "Test"            # the field of the FEMDAQ names between the tag and the type: Test
+                                       # (IAXOLab, Run00346_NominalVeto_Test_Background_001), IAXOD1_LSC
+                                       # (LSC, Run00200_OpenLoop_IAXOD1_LSC_Calibration_000)
   sampling: 40 ns
   medium: "Ar98_iC4H10_2"
   pressure: 1.4 bar
-  driftField: 131.67 V/cm
+  driftField: 158.33 V/cm              # (800 V - 325 V) / 3 cm
+  driftVelocity: 0                     # 0: the one of the medium at driftField
+  timeShifts: ""                       # output of a calibration processed by this file, where the time
+                                       # shifts of the AGET chips are measured (chipTimeShift_BlockTimes),
+                                       # applied to all the events: the calibration again and the
+                                       # background of its period; empty: none (simulations, or to measure)
+  channelGains: ""                     # dataset with the gain of each strip (datasets/ChannelGain.yaml),
+                                       # applied to the signals of the data; empty: none (simulations, or
+                                       # to compute them)
 
 manager:
   class: "TRestManager"
@@ -40,8 +53,8 @@ manager:
     entriesSaved: 0
     cases:
       femdaq:
-        runDescription: "Test"
-        inputFormat: "Run[runNumber]_[runTag]_[experimentName]_[runType]_[subRunNumber].root"
+        runDescription: "${PARAM:femdaqDescription}"
+        inputFormat: "Run[runNumber]_[runTag]_${PARAM:femdaqDescription}_[runType]_[subRunNumber].root"
         outputFileName: "R[runNumber]_[subRunNumber]_ANA_[runTag]_[runDescription]_[runType].root"
       feminos:
         runDescription: "IAXOD1"

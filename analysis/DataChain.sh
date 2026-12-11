@@ -38,6 +38,8 @@
 # jobs: restManager processes at a time in step 1 (8 by default; each needs ~1-2 GB of memory). The outputs
 # are about as large as the inputs (~1 GB per file of 1.1 GB: ANA ~0.8 GB, VETO ~0.2 GB).
 # Environment variables (optional):
+#   SETUP: IAXOLab or LSC, the settings of that setup of IAXO-D1 (../setups/<SETUP>/setup.sh: VETOES,
+#     RAW_TO_TRACKS_OPTIONS, RUN_OPTIONS), defaults of the variables below;
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
 #   ALL_RUNS=1: step 1 on every file of every run of the data dir, the excluded subruns and the runs not in
 #     the file of pairs included (by default only the files of the pairs not excluded);
@@ -67,6 +69,17 @@ dataDir=${1:?$usage}
 outputDir=${2:?$usage}
 pairsFile=${3:?$usage}
 jobs=${4:-8}
+config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The settings of a setup of IAXO-D1 (SETUP=IAXOLab or LSC: ../setups/<SETUP>/setup.sh), defaults of the
+# environment variables
+if [ -n "${SETUP:-}" ]; then
+    setupDir=$(realpath -m "$config/../setups/$SETUP")
+    if [ ! -f "$setupDir/setup.sh" ]; then
+        echo "No setup $SETUP ($setupDir/setup.sh)"
+        exit 1
+    fi
+    source "$setupDir/setup.sh"
+fi
 step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
 vetoes=${VETOES:-1}
@@ -81,7 +94,6 @@ fi
 kind=Combined
 [ "$vetoes" = "0" ] && kind=MM
 
-config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # The readouts of the repository (restManager runs in the folder of each run)
 readoutFile=$(cd "$config/../readouts" && pwd)/IAXO.root
 dataDir=$(realpath -m "$dataDir")

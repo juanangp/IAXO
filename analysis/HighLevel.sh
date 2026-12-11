@@ -23,9 +23,10 @@
 # Usage, with the same output dir, file of pairs and VETOES as DataChain.sh:
 #   IAXO/analysis/HighLevel.sh <output dir> <file of pairs> 2>&1 | tee highlevel.log
 # A change of the file of pairs: DataChain.sh again (STEP=datasets), then this one.
-# Environment variables (optional): DRY_RUN=1, the commands are written, not launched; VETOES=0, runs
-# without vetoes (DataChain.sh VETOES=0): the datasets Dataset_<sample>_MM_..., only the BDT of the
-# Micromegas (BDTMM), no veto cut; APPEND=1, after DataChain.sh APPEND=1: the BDTs are not trained again,
+# Environment variables (optional): SETUP, as DataChain.sh (IAXOLab or LSC); DRY_RUN=1, the commands
+# are written, not launched; VETOES=0, runs without vetoes (DataChain.sh VETOES=0): the datasets
+# Dataset_<sample>_MM_..., only the BDT of the Micromegas (BDTMM), no veto cut; APPEND=1,
+# after DataChain.sh APPEND=1: the BDTs are not trained again,
 # only the runs whose datasets DataChain.sh made since they were classified (the pairs added) are
 # classified and selected with the BDTs of the last complete launch (state in datasets/state,
 # ReadPairs.sh), then 4 and 5 as always; the summary checks the training (odd against even eventID) with
@@ -38,6 +39,16 @@ pairsFile=${2:?$usage}
 dryRun=${DRY_RUN:-0}
 
 config=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The settings of a setup of IAXO-D1 (SETUP=IAXOLab or LSC: ../setups/<SETUP>/setup.sh), defaults of the
+# environment variables
+if [ -n "${SETUP:-}" ]; then
+    setupDir=$(realpath -m "$config/../setups/$SETUP")
+    if [ ! -f "$setupDir/setup.sh" ]; then
+        echo "No setup $SETUP ($setupDir/setup.sh)"
+        exit 1
+    fi
+    source "$setupDir/setup.sh"
+fi
 outputDir=$(realpath -m "$outputDir")
 pairsFile=$(realpath -m "$pairsFile")
 logs=$outputDir/logs

@@ -279,10 +279,11 @@ scripts with `VETOES=0` (both of them) analyse the Micromegas alone, without `Ve
 datasets `Dataset_<sample>_MM.root` calibrated directly (`Dataset_<sample>_MM_Calibrated.root`,
 `_MM_LogOdds`, `_MM_LogOddsSelected`...), only the BDT of the Micromegas (`BDTMM`) and no veto cut
 (`BackgroundPlots.yaml vetoes=false`); the summary finds the `_MM_` datasets and shows the BDT of the
-Micromegas and the log odds. The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field changes from
-run to run: it enters the drift velocity, hence the observables along z (e.g.
-`trackAnalysis_MaxTrackSigmaZ`), and is given per run by a file of options (`RUN_OPTIONS`, a line per run or
-range of runs, the first one of the run used):
+Micromegas and the log odds. Their file names have one more field
+(`Run00200_OpenLoop_IAXOD1_LSC_Calibration_000.root`: `femdaqDescription=IAXOD1_LSC` of the input format).
+The gas is the same (Ar + 2 % isobutane, 1.4 bar); the drift field changes from run to run: it enters the
+drift velocity, hence the observables along z (e.g. `trackAnalysis_MaxTrackSigmaZ`), and is given per run
+by a file of options (`RUN_OPTIONS`, a line per run or range of runs, the first one of the run used):
 
 ```text
 # runs     options of RawToTracks.yaml (values with units without spaces)
@@ -290,12 +291,16 @@ range of runs, the first one of the run used):
 191-221    --set driftField=95V/cm
 ```
 
-In an output dir of its own, with its own file of pairs, never mixed with the runs of the IAXOLab:
+The settings of each setup of IAXO-D1 are in `setups/<setup>/setup.sh`, loaded by both scripts with
+`SETUP=LSC` or `SETUP=IAXOLab`: for the LSC `VETOES=0`, the file names, and the options per run of
+`setups/LSC/runOptions.txt` if it exists (a variable set in the environment is kept). In an output dir of its
+own, with its own file of pairs, never mixed with the runs of the IAXOLab:
 
 ```bash
-VETOES=0 RUN_OPTIONS=lsc/runoptions.txt IAXO/analysis/DataChain.sh <data dir> lsc lsc/pairs.txt 16 \
+set -o pipefail
+SETUP=LSC IAXO/analysis/DataChain.sh /storage/iaxo/iaxo-lsc/rawData2 lsc lsc/pairs.txt 16 \
     2>&1 | tee lsc_chain.log
-VETOES=0 IAXO/analysis/HighLevel.sh lsc lsc/pairs.txt 2>&1 | tee lsc_highlevel.log
+SETUP=LSC IAXO/analysis/HighLevel.sh lsc lsc/pairs.txt 2>&1 | tee lsc_highlevel.log
 ```
 
 A file already processed is not processed again when its options change (remove its `.done` marker).
