@@ -9,9 +9,9 @@
 #      vetoes; R<run>_<subrun>_ANA.root in the folder of its run, <output dir>/<run>), several files at a
 #      time; a file already processed is skipped (a marker <output>.done is written when its restManager
 #      ends without error), so the script can be launched again after a stop;
-#   2. for each run, in <output dir>/datasets, its sample <source>Run<run> (e.g. Ar37Run1094): its dataset
-#      (../datasets/DataSet.yaml, Dataset_<sample>_MM.root), calibrated with itself (Calibration.yaml,
-#      Dataset_<sample>_MM_Calibrated.root, EnergySpectrum_<run>_<source>.pdf); then the summary of all the
+#   2. for each run, in <output dir>/datasets, named by its number: its dataset (../datasets/DataSet.yaml,
+#      Dataset_<run>_MM.root), calibrated with itself (Calibration.yaml, Dataset_<run>_MM_Calibrated.root,
+#      EnergySpectrum_<run>_<source>.pdf); then the summary of all the
 #      runs (SourcesSummary.C: peak position and resolution against the drift field, the spectra; table in
 #      logs/summary.log, SourcesSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
@@ -182,7 +182,7 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     samples=""
     for run in $runs; do
         source=${runSource[$run]}
-        sample=${source}Run$run
+        sample=$run
         execute "$logs/dataset_$sample.log" 0 restManager --c "$analysis/datasets/DataSet.yaml" \
             --i "$outputDir/$run/R*_ANA.root" --o "Dataset_${sample}_MM.root" || { failed=1; continue; }
         if execute "$logs/calibration_$sample.log" 0 restManager --c "$config/Calibration.yaml" \

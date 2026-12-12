@@ -1,5 +1,6 @@
 // Summary of the runs of the gaseous sources of IAXO-D1, 37Ar and 83mKr (SourcesChain.sh), against the drift
-// field: for each self-calibrated dataset (Calibration.yaml, Dataset_<source>Run<run>_MM_Calibrated.root) the
+// field: for each self-calibrated dataset (Calibration.yaml, Dataset_<run>_MM_Calibrated.root; the source
+// from the energy of its peak, 2.82 keV 37Ar, 41.5 keV 83mKr) the
 // drift field and velocity of its reconstruction (the medium of ../RawToTracks.yaml, set by the options of
 // the run, e.g. runOptions.txt of the setup), the peak of its source (position in ADC and FWHM, the fit of
 // its calibration, metadata calib) and its time and events. A table, and SourcesSummary.pdf with a page per
@@ -11,7 +12,7 @@
 // Launched in the folder of the datasets (<output dir>/datasets of SourcesChain.sh), all the source datasets
 // of the folder or the samples given (separated by spaces):
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/sources/SourcesSummary.C+'
-//   restRoot -l -b -q -e '.x <IAXO>/analysis/sources/SourcesSummary.C+(".", "Ar37Run1094 Ar37Run1095")'
+//   restRoot -l -b -q -e '.x <IAXO>/analysis/sources/SourcesSummary.C+(".", "64 65 66")'
 
 #include <TCanvas.h>
 #include <TFile.h>
@@ -65,7 +66,7 @@ YAML::Node FindMetadata(TFile& file, const std::string& className) {
     return YAML::Node();
 }
 
-// The samples of the source datasets of a folder: Dataset_<source>Run<run>_MM_Calibrated.root
+// The runs of the source datasets of a folder: Dataset_<run>_MM_Calibrated.root
 std::vector<std::string> FindSamples(const std::string& directory) {
     std::vector<std::string> samples;
     const std::string suffix = "_MM_Calibrated.root";
@@ -76,10 +77,9 @@ std::vector<std::string> FindSamples(const std::string& directory) {
         const std::string name = object->GetName();
         const size_t end = name.size() - suffix.size();
         if (name.size() <= suffix.size() || name.compare(end, suffix.size(), suffix) != 0) continue;
-        for (const auto& source : kSources) {
-            const std::string prefix = "Dataset_" + source + "Run";
-            if (name.rfind(prefix, 0) == 0) samples.push_back(name.substr(8, end - 8));
-        }
+        if (name.rfind("Dataset_", 0) != 0) continue;
+        const std::string run = name.substr(8, end - 8);
+        if (!run.empty() && run.find_first_not_of("0123456789") == std::string::npos) samples.push_back(run);
     }
     return samples;
 }
@@ -94,27 +94,27 @@ void SourcesSummary(const std::string& directory = ".", const std::string& sampl
     for (std::string sample; list >> sample;) samples.push_back(sample);
     if (samples.empty()) samples = FindSamples(directory);
     if (samples.empty()) {
-        std::printf("No datasets Dataset_<source>Run<run>_MM_Calibrated.root in %s\n", directory.c_str());
+        std::printf("No datasets Dataset_<run>_MM_Calibrated.root in %s\n", directory.c_str());
         return;
     }
 
     std::vector<SourceRun> runs;
     for (const auto& sample : samples) {
         const std::string fileName = directory + "/Dataset_" + sample + "_MM_Calibrated.root";
-        const size_t runAt = sample.find("Run");
-        if (gSystem->AccessPathName(fileName.c_str()) || runAt == std::string::npos) {
-            std::printf("No %s (or not a sample <source>Run<run>): skipped\n", fileName.c_str());
+        if (gSystem->AccessPathName(fileName.c_str())) {
+            std::printf("No %s: skipped\n", fileName.c_str());
             continue;
         }
         SourceRun run;
         run.sample = sample;
-        run.source = sample.substr(0, runAt);
-        run.run = std::atoi(sample.c_str() + runAt + 3);
+        run.run = std::atoi(sample.c_str());
         {
             TFile file(fileName.c_str());
             const YAML::Node calib = TRestMetadata::ReadMetadata(&file, "calib");
             if (calib.IsMap() && calib["peaks"] && calib["peaks"].size() > 0) {
                 const YAML::Node peak = calib["peaks"][0];
+                // The source of the run from the energy of its peak (keV)
+                if (peak["energy"]) run.source = peak["energy"].as<double>() < 10 ? "Ar37" : "Kr83";
                 if (peak["position"]) run.position = peak["position"].as<double>();
                 if (peak["fwhm"]) run.fwhm = peak["fwhm"].as<double>();
                 if (peak["fitParameters"] && peak["fitParameters"]["mean"])

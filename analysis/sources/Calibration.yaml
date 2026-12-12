@@ -3,8 +3,8 @@
 # dataset of the run (../datasets/DataSet.yaml, Dataset_<sample>_MM.root) is the reference of its own
 # calibration, in the fiducial region (the sources fill the gas: a larger region than the 1 cm of the
 # nominal runs):
-#   restManager --c Calibration.yaml --i Dataset_Ar37Run1094_MM.root --set source=Ar37 \
-#       --set reference=Dataset_Ar37Run1094_MM.root
+#   restManager --c Calibration.yaml --i Dataset_64_MM.root --set source=Ar37 \
+#       --set reference=Dataset_64_MM.root
 # source: Ar37 or Kr83 (the cases below):
 #   Ar37: electron capture, the K-shell line of 2.82 keV (the L line, 0.27 keV, is below the threshold),
 #     the energy of the main track (trackAnalysis_MaxTrackEnergy) as the 55Fe;
