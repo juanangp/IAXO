@@ -425,6 +425,23 @@ restManager --c ../IAXO/analysis/datasets/BackgroundPlots.yaml --set sample=U238
     --set time=exposureTime --set vetoes=false
 ```
 
+`simulations/SimulationChain.sh` runs this chain for one simulation, selected without the vetoes (the BDT
+and the log odds of the Micromegas alone; the origin of the background is that of the simulation); for the
+cosmic rays (`VETOES=1`) also with the signals of the vetoes, not used by the selections: the background
+plots after the veto cut and the veto peaks of the events selected (`VetoWindowEvents`) show whether a veto
+cut would reject them. `simulations/RunSimulations.sh` runs all the simulated backgrounds in parallel
+(in a terminal that stays open: it lasts days): the 55Fe first, then the contaminations, the
+environmental gammas, the muons and neutrons of CRY from their restG4 files, and the neutrons of HENSA and
+the gammas of CRY simulated by restG4 before their chain (`HENSA_EVENTS`, 40000 by default: ~1270 h of the
+IAXOLab; `GAMMAS_EVENTS`, 20000). The BDT is the one of the Micromegas alone trained with the data by
+`HighLevel.sh`, its calibration the reference of the selection:
+
+```bash
+G4_DIR=simulations/g4 BDT=<data dir>/datasets/Dataset_TrainingSignal_Combined_BDTMM.root \
+BDT_REFERENCE=<data dir>/datasets/Dataset_Calibration344_Combined_BDTMM.root \
+    IAXO/simulations/RunSimulations.sh simulations-final 2>&1 | tee run_simulations.log
+```
+
 The BDT is trained once (`Dataset_Run229_MM_BDTMM.root` keeps it) and classifies every simulation; the
 datasets of the runs 229 and 228 (`Dataset_Run229_MM_Calibrated.root`, `Dataset_Run228_MM_Calibrated.root`)
 are those of [Simulation and data](SimulationAndData.md). With the log odds instead, the simulated 55Fe is
