@@ -1,0 +1,196 @@
+# Reconstruction and analysis of the alpha tracks of the LowGain runs of IAXO-D1 (Micromegas at a low gain,
+# the alphas not saturated; no energy calibration), as AlphaCAMM (its analysis/Analysis.yaml): the raw
+# signals processed as ../RawToTracks.yaml (the same processes up to rawToSignal, copied from it: change both
+# files together), then hits along the whole pulse of each strip (signalToHits by integration windows),
+# tracks, their linearization and the line analysis of the main track (origin, end, length, angle,
+# direction along the drift, energy in ADC). Launched by LowGainChain.sh, or e.g.
+#   restManager --c RawToAlphas.yaml --i Run00223_OpenLoop_IAXOD1_LowGain_001.root \
+#       --set femdaqDescription=IAXOD1
+#   restManager --c RawToAlphas.yaml --i "R00794_LowGain_Vm_240_*-000.aqs" --set input=aqs
+# Parameters: those of ../RawToTracks.yaml (the same names, so that the options of a setup and of its
+# runOptions.txt apply to both), and those of the alphas:
+#   intWindow: the integration window of the hits, a multiple of the sampling; intWindow * the drift
+#     velocity is the Z step of the hits (40 ns * ~3.5 cm/us ~ 1.4 mm), below clusterDistance;
+#   hitThreshold: ADC over the baseline of a point of a signal to give a hit (to tune with the data).
+# input aqs: the LowGain files of mclient have no tag, R<run>_LowGain_Vm_..._Clock_<clock>-<subrun>.aqs
+# (or Low_Gain: a run type with "_" is read from the name, TRestRun).
+# Output: R<run>_<subrun>_ALPHA_..._<type>.root (LowGainChain.sh names it R<run>_<subrun>_ALPHA.root).
+
+parameters:
+  readoutFile: "IAXO/readouts/IAXO.root"  # relative to the launch directory (the parent of IAXO)
+  input: "femdaq"
+  femdaqDescription: "Test"
+  sampling: 40 ns
+  medium: "Ar98_iC4H10_2"
+  pressure: 1.4 bar
+  driftField: 158.33 V/cm
+  driftVelocity: 0                     # 0: the one of the medium at driftField
+  timeShifts: ""                       # as ../RawToTracks.yaml (empty: none)
+  intWindow: 40 ns
+  hitThreshold: 50
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  run:
+    select: "${PARAM:input}"
+    class: "TRestRun"
+    name: "restRun"
+    runUser: "${ENV:USER}"
+    experimentName: "IAXO"
+    inputFileName: ""
+    entriesSaved: 0
+    cases:
+      femdaq:
+        runDescription: "${PARAM:femdaqDescription}"
+        inputFormat: "Run[runNumber]_[runTag]_${PARAM:femdaqDescription}_[runType]_[subRunNumber].root"
+        outputFileName: "R[runNumber]_[subRunNumber]_ALPHA_[runTag]_[runDescription]_[runType].root"
+      feminos:
+        runDescription: "IAXOD1"
+        outputFileName: "R[runNumber]_[subRunNumber]_ALPHA_[runTag]_[runDescription]_[runType].root"
+      aqs:                             # e.g. R00794_LowGain_Vm_240_..._Clock_0x04-000.aqs
+        inputFormat: "R[runNumber]_[runType]_Vm_[runInfo.meshVoltage]_Vd_[runInfo.driftVoltage]_Pr_\
+          [runInfo.pressure]_Gain_[runInfo.gain]_Shape_[runInfo.shaping]_Clock_[runInfo.clock]-\
+          [subRunNumber].aqs"
+        outputFileName: "R[runNumber]_[subRunNumber]_ALPHA_[runType].root"
+      simulation:
+        inheritInputRun: true
+        inputFormat: "R[runNumber]_RAW_[runTag]_[experimentName].root"
+        outputFileName: "R[runNumber]_ALPHA_[runTag]_[experimentName].root"
+
+  readoutManager:
+    class: "TRestDetectorReadoutManager"
+    readouts:
+      - inputFileName: "${PARAM:readoutFile}"
+        instanceName: "IAXO_D1_Readout"
+        decodingName: "nominal_decoding"
+
+  medium:
+    class: "TRestDetectorMedium"
+    name: "${PARAM:medium}"
+    mediumFile: "https://github.com/rest-for-physics-toolkit/rest-common-transport/releases/download/v1.0/ArIso.root"
+    pressure: "${PARAM:pressure}"
+    temperature: 293.15
+    charge:
+      wValue: 26.2 eV
+      fanoFactor: 0.2
+      driftField: "${PARAM:driftField}"
+
+  pipeline:
+    class: "TRestEventProcessManager"
+    name: "pipeline"
+    verbose: "silent"
+    eventsToProcess: 0
+    outputEventStorage: true
+
+    # The raw signals of the data (a simulation is read as it is: the selection of its channels, the strips,
+    # is the first process)
+    daqToSignal:
+      select: "${PARAM:input}"
+      cases:
+        femdaq:
+          class: "TRestRawFemDAQToSignalProcess"
+          useFeminosDaqRunInfo: true
+          setRunStartEndFromEvents: true
+        feminos:
+          class: "TRestRawFeminosRootToSignalProcess"
+          useFeminosDaqRunInfo: true
+        aqs:
+          class: "TRestRawMultiFEMINOSToSignalProcess"
+        simulation:
+          class: "TRestRawSignalChannelSelectionProcess"
+          keepChannelRange: [[4320, 4607]]
+    # The strips of the Micromegas (DAQ channels 4320 to 4607): the vetoes are analysed apart
+    # (../VetoAnalysis.yaml)
+    micromegasChannels:
+      class: "TRestRawSignalChannelSelectionProcess"
+      keepChannelRange: [[4320, 4607]]
+    # By groups of 72 channels (the AFTER chips). The real signal that excludes a channel from the estimate
+    # of the noise is searched in the bins 10-500 (signalRange): the first bin of the FEMDAQ files of the
+    # LSC is ~1650 ADC in every channel (baseline ~250), so with the whole signal no channel was used and
+    # the noise was never subtracted (Run00200: 55Fe peak of ~50 % FWHM instead of ~25 %); that bin, common
+    # to all the channels, is corrected as well.
+    commonNoiseReduction:
+      class: "TRestRawCommonNoiseReductionProcess"
+      channels:
+        - channelRange: [[4320, 4391]]
+          mode: 0
+          centerWidth: 10
+          signalRange: [10, 500]
+        - channelRange: [[4392, 4463]]
+          mode: 0
+          centerWidth: 10
+          signalRange: [10, 500]
+        - channelRange: [[4464, 4535]]
+          mode: 0
+          centerWidth: 10
+          signalRange: [10, 500]
+        - channelRange: [[4536, 4607]]
+          mode: 0
+          centerWidth: 10
+          signalRange: [10, 500]
+
+    # The time offsets of the AGET chips: the time of each chip in each event (BlockTimes, before the
+    # shifts) is stored; with timeShifts the offsets are fitted on those of the calibration (the X and the Y
+    # strips see the same charge at the same time) and the shifts, whole samples, applied to all the
+    # events. E.g. in the run 344 the chips 1 (X strips < 0) and 2 (Y strips < 0) sample one clock cycle
+    # (40 ns) before the chips 0 and 3: without the shifts the Z of the XZ and YZ tracks differ by ~1.25 mm
+    # in two quadrants (MaxTrackSigmaZ). No shifts without timeShifts (the simulations).
+    chipTimeShift:
+      class: "TRestRawSignalTimeShiftProcess"
+      shiftsFile: "${PARAM:timeShifts}"
+      baselineRange: [20, 140]         # the pulses of the zero suppression of rawToSignal
+      integralRange: [150, 450]
+      pointsThreshold: 3
+      signalThreshold: 7
+      pointsOverThreshold: 7
+      channels:                        # the AGET chips (DAQ channel / 72): X strips, group 0; Y strips, 1
+        - {channelRange: [[4320, 4391]], group: 0}   # X > 0
+        - {channelRange: [[4392, 4463]], group: 0}   # X < 0
+        - {channelRange: [[4464, 4535]], group: 1}   # Y < 0
+        - {channelRange: [[4536, 4607]], group: 1}   # Y > 0
+      observables: ["BlockTimes"]
+    rawAna:
+      class: "TRestRawSignalAnalysisProcess"
+      observables:
+        - "all"
+    rawToSignal:
+      class: "TRestRawToDetectorSignalProcess"
+      sampling: "${PARAM:sampling}"
+      triggerStarts: 0
+      gain: 1
+      zeroSuppression: true
+      baselineRange: [20, 140]
+      integralRange: [150, 450]
+      pointsThreshold: 3
+      signalThreshold: 7
+      pointsOverThreshold: 7
+      observables:
+        - "all"
+    # The hits of each strip along its whole pulse (an alpha crosses the drift: long pulses), one per
+    # integration window over hitThreshold, instead of a gauss fit per pulse (../RawToTracks.yaml)
+    signalToHits:
+      class: "TRestDetectorSignalToHitsProcess"
+      method: "intWindow"
+      intWindow: "${PARAM:intWindow}"
+      threshold: "${PARAM:hitThreshold}"
+    timeProjection:                    # drift velocity of the medium at its drift field, or driftVelocity
+      class: "TRestDetectorHitsTimeProjectionProcess"
+      driftVelocity: "${PARAM:driftVelocity}"
+    hitsToTrack:
+      class: "TRestDetectorHitsToTrackProcess"
+      clusterDistance: 3mm             # larger than the Z step of the hits and than the strip pitch
+    trackLinearization:
+      class: "TRestTrackLinearizationProcess"
+      maxNodes: 6
+      fixBoundaries: false
+    # Origin and end of the main track (the end: the extreme with more energy, the Bragg peak), its length,
+    # polar angle and direction: tckLineAna_Downwards 1 if the origin is farther from the readout than the
+    # end (e.g. an alpha from the cathode), -1 the opposite (e.g. from the mesh), 0 unknown
+    tckLineAna:
+      class: "TRestTrackLineAnalysisProcess"
+      projections: ["XZ", "YZ"]
+      lineAnaMethod: "default"
+      observables:
+        - "all"

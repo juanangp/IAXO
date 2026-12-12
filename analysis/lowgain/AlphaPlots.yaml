@@ -1,0 +1,136 @@
+# Plots of the alphas of a LowGain run of IAXO-D1 (as AlphaCAMM analysis/plots/Plots.yaml), from its dataset
+# (DataSet.yaml) Dataset_<sample>.root, saved in AlphaPlots_<sample>.pdf:
+#   restManager --c AlphaPlots.yaml --set sample=LowGain794
+# The origins and ends of all the tracks; the other plots, the alphas: the origin of the main track within
+# fiducialRadius of the centre (the readout, 120 + 120 strips of 0.5 mm rotated 45 degrees, a square of
+# 60 mm: inside the circle of 30 mm) and its energy over minEnergy (ADC, no calibration), split by their
+# direction along the drift (tckLineAna_Downwards): downwards (> 0), the origin farther from the readout
+# than the end (e.g. from the cathode); upwards (< 0), towards the cathode (e.g. from the mesh); unknown (0)
+# in neither. maxEnergy: the range of the energy (ADC) in the plots, to adapt to the gain of the run.
+
+parameters:
+  sample: "LowGain"
+  fiducialRadius: 25                   # mm
+  minEnergy: 1000                      # ADC
+  maxEnergy: 1000000                   # ADC
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  downwards:
+    class: "TRestCut"
+    conditions:
+      downwards: "tckLineAna_Downwards > 0"
+
+  upwards:
+    class: "TRestCut"
+    conditions:
+      upwards: "tckLineAna_Downwards < 0"
+
+  fiducial:
+    class: "TRestCut"
+    conditions:
+      origin: "tckLineAna_OriginX * tckLineAna_OriginX + tckLineAna_OriginY * tckLineAna_OriginY <
+        ${PARAM:fiducialRadius} * ${PARAM:fiducialRadius}"
+      energy: "tckLineAna_Energy > ${PARAM:minEnergy}"
+
+  alphaPlots:
+    class: "TRestAnalysisPlot"
+    inputFileName: "Dataset_${PARAM:sample}.root"
+    previewPlot: false
+    save: "AlphaPlots_${PARAM:sample}.pdf"
+    canvasSize: [2400, 2100]
+    canvasDivisions: [3, 3]
+    panels:
+      - textSize: 0.06
+        cuts: ["fiducial"]
+        labels:
+          - {text: "Run {run.runNumber}, {run.runTag}", position: [0.1, 0.85]}
+          - {text: "Run duration: {runLength|%.2f} hours", position: [0.1, 0.7]}
+          - text: "Alphas: {entries}, {entries / runLength|%.3g} per hour"
+            position: [0.1, 0.55]
+          - {text: "Mean angle: {mean(tckLineAna_Angle)|%.3f} rad", position: [0.1, 0.4]}
+          - text: "Cut: r < ${PARAM:fiducialRadius} mm, E > ${PARAM:minEnergy} ADC"
+            position: [0.1, 0.25]
+    plots:
+      - name: "TrackOrigin"
+        xLabel: "X [mm]"
+        yLabel: "Y [mm]"
+        option: "colz"
+        variables:
+          - {name: "tckLineAna_OriginX", range: [-45, 45], nBins: 90}
+          - {name: "tckLineAna_OriginY", range: [-45, 45], nBins: 90}
+
+      - name: "TrackEnd"
+        xLabel: "X [mm]"
+        yLabel: "Y [mm]"
+        option: "colz"
+        variables:
+          - {name: "tckLineAna_EndX", range: [-45, 45], nBins: 90}
+          - {name: "tckLineAna_EndY", range: [-45, 45], nBins: 90}
+
+      - name: "Spectra"
+        xLabel: "Amplitude (ADC)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          - name: "Downwards"
+            variables: [{name: "tckLineAna_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 100}]
+            cuts: ["fiducial", "downwards"]
+          - name: "Upwards"
+            variables: [{name: "tckLineAna_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 100}]
+            cuts: ["fiducial", "upwards"]
+            lineColor: "red"
+
+      - name: "TrackLengthEn"
+        xLabel: "Length (mm)"
+        yLabel: "Amplitude (ADC)"
+        option: "colz"
+        cuts: ["fiducial"]
+        variables:
+          - {name: "tckLineAna_Length", range: [0, 80], nBins: 80}
+          - {name: "tckLineAna_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 100}
+
+      - name: "TrackLength"
+        xLabel: "Length (mm)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          - name: "Downwards"
+            variables: [{name: "tckLineAna_Length", range: [0, 80], nBins: 80}]
+            cuts: ["fiducial", "downwards"]
+          - name: "Upwards"
+            variables: [{name: "tckLineAna_Length", range: [0, 80], nBins: 80}]
+            cuts: ["fiducial", "upwards"]
+            lineColor: "red"
+
+      - name: "TrackAngle"
+        xLabel: "Angle (rad)"
+        yLabel: "Counts"
+        cuts: ["fiducial"]
+        variables: [{name: "tckLineAna_Angle", range: [0, 3.142], nBins: 100}]
+
+      - name: "TrackAngleLength"
+        xLabel: "Angle (rad)"
+        yLabel: "Length (mm)"
+        option: "colz"
+        cuts: ["fiducial"]
+        variables:
+          - {name: "tckLineAna_Angle", range: [0, 3.142], nBins: 100}
+          - {name: "tckLineAna_Length", range: [0, 80], nBins: 80}
+
+      - name: "Rate"
+        xLabel: "Date/time"
+        yLabel: "Rate (Hz)"
+        legend: true
+        scale: "binSize"
+        timeDisplay: true
+        histos:
+          - name: "Downwards"
+            variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
+            cuts: ["fiducial", "downwards"]
+          - name: "Upwards"
+            variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
+            cuts: ["fiducial", "upwards"]
+            lineColor: "red"
