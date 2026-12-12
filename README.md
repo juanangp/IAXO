@@ -29,14 +29,19 @@ without submodules: `geometry/`, `readouts/`, `simulations/` and `analysis/`.
 | `simulations/physics.yaml` | Physics lists of the simulations. |
 | `simulations/Geant4ToRaw.yaml` | Response of the Micromegas: from the Geant4 events to raw signals, as the data. |
 | `simulations/TuneResponse.sh` | A point of the tuning of `Geant4ToRaw.yaml`: the simulated 55Fe through the chain, compared with a calibration of the data (`CompareSimData.C`). |
+| `simulations/SimulationChain.sh` | A simulation through the whole chain: raw signals (with the vetoes for cosmic rays), datasets calibrated with the simulated 55Fe, selections by the BDT of the data and by the log odds, background plots. |
+| `simulations/RunSimulations.sh` | The simulated backgrounds, the neutrons of HENSA and the gammas of CRY (restG4 first) through `SimulationChain.sh`, in parallel in the terminal. |
 | `simulations/Geant4ToRawVetoes.yaml` | Response of the vetoes: raw signals of the vetoes (`--set light=optics`: with the optical response of `VetoOptics.yaml`). |
 | `simulations/VetoOptics.yaml` | restG4Optics: optical response of the vetoes (probability that a photon reaches the light guide versus the distance to it), one per length of the scintillators (docs/Response.md), committed in `simulations/optics/VetoOptics.root`. |
 | `analysis/RawToTracks.yaml` | Micromegas: raw signals (data of FEMDAQ, feminos-daq, MultiFEMINOS or simulation) to tracks and their analysis. |
 | `analysis/VetoAnalysis.yaml` | Vetoes: amplitude and time of each veto signal. |
-| `analysis/DataChain.sh` | Data with vetoes (or without them, `VETOES=0`, e.g. the LSC; options per run, e.g. the drift field, with `RUN_OPTIONS`): RawToTracks and VetoAnalysis of the files of the runs of a file of pairs (every run of the data dir with `ALL_RUNS=1`) in the folder of its run (in parallel, resumable), then the datasets of the runs of the pairs (each background with its calibration and the subruns left out; not in the repository, e.g. `<output dir>/pairs.txt`; `APPEND=1`: only the runs of the pairs added), calibrated with their calibration, the log odds and the background of each run and of all of them (`datasets/All/BackgroundPlots_All.pdf`). |
+| `analysis/DataChain.sh` | The nominal runs (Calibration and Background; files of FEMDAQ, feminos-daq or mclient), with vetoes (or without them, `VETOES=0`, e.g. the LSC; options per run, e.g. the drift field, with `RUN_OPTIONS`): RawToTracks and VetoAnalysis of the files of the runs of a file of pairs (every run of the data dir with `ALL_RUNS=1`) in the folder of its run (in parallel, resumable), then the datasets of the runs of the pairs (each background with its calibration and the subruns left out; not in the repository, e.g. `<output dir>/pairs.txt`; `APPEND=1`: only the runs of the pairs added), calibrated with their calibration, the log odds and the background of each run and of all of them (`datasets/All/BackgroundPlots_All.pdf`). |
 | `analysis/HighLevel.sh` | After `DataChain.sh`: the BDTs (with the vetoes, and of the Micromegas alone) trained with all the runs of the file of pairs (`datasets/Training.yaml`), two folds each (`TMVA.yaml` `folds: 2`: the BDT trained with the even eventIDs scores the odd ones and the other way round), all the events of each run classified and selected, the background of all the runs, and the summary (with the check of the training: odd against even eventID); `APPEND=1`: the pairs added classified with the BDTs already trained, not trained again. |
-| `setups/IAXOLab/`, `setups/LSC/` | Settings of the data of each setup of IAXO-D1 (`setup.sh`: vetoes, file names, options per run), loaded by `DataChain.sh` and `HighLevel.sh` with `SETUP=IAXOLab` or `SETUP=LSC`. |
+| `setups/IAXOLab/`, `setups/LSC/` | Settings of the data of each setup of IAXO-D1 (`setup.sh`: vetoes, file names, options per run), loaded by the analysis chains (`DataChain.sh`, `HighLevel.sh`, `LowGainChain.sh`, `SourcesChain.sh`) with `SETUP=IAXOLab` or `SETUP=LSC`. |
 | `analysis/ReadPairs.sh` | The file of pairs (format) and its reading, sourced by `DataChain.sh` and `HighLevel.sh`. |
+| `analysis/Common.sh` | Functions of the analysis scripts: commands with logs and dry run, options per run, the run, subrun, type and format of a data file from its name (`daqFile`), the runs of a data dir. |
+| `analysis/lowgain/` | Alphas of the LowGain runs, as AlphaCAMM (`LowGainChain.sh`): `RawToAlphas.yaml` (the signal processing of `RawToTracks.yaml`, then hits along the pulses, linearized tracks and their line analysis), a dataset and the plots of the alphas of each run (`AlphaPlots.yaml`); no calibration. |
+| `analysis/sources/` | Runs of the gaseous sources 37Ar and 83mKr (`SourcesChain.sh`, a file of source runs): `RawToTracks.yaml`, each run calibrated with the peak of its source (`Calibration.yaml`: 2.82 keV, 41.5 keV), and the peak position and resolution against the drift field (`SourcesSummary.C`). |
 | `analysis/datasets/DataChainSummary.C` | Summary of the pairs of the file of pairs (`HighLevel.sh`): calibration peak and resolution, gain of each calibration file in time, the BDTs, efficiencies, background rates after the log odds and the BDTs, without and with the veto cut, in r < 1 and 2 cm and 1-7 and 1-10 keV (tables and `DataChainSummary.pdf`). |
 | `analysis/datasets/LogOddsCheck.C` | Check of the log odds against the background it leaves: per observable, the range of 99 % of the calibration (a candidate for its `range` in `LogOdds.yaml`), the background left out of it, and the mean log odds in the calibration and in that background. |
 | `analysis/datasets/TimeCorrelations.C` | Time correlations of the background: consecutive events closer than 1, 10, 100 ms against those expected at random, and the delays to the previous and next events of the candidates (log odds and veto cut). |
@@ -56,6 +61,54 @@ The readouts are `readouts/IAXO.root` (committed): `IAXO_D1_Readout`, the Microm
 the geometry of the vetoes, `IAXO/readouts/generate.sh 2>&1 | tee readouts.log` generates the file again.
 The pipelines read it relative to the launch directory (the parent of this repository); launched from
 another directory, `--set readoutFile=<path>/IAXO/readouts/IAXO.root` (as `analysis/DataChain.sh` does).
+
+## Analysis of the data
+
+The data of IAXO-D1 are analysed by three chains, each with its own configurations, run by run from the raw
+files of the DAQ: FEMDAQ (`Run<run>_<tag>_<description>_<type>_<subrun>.root`), feminos-daq
+(`R<run>_<tag>_<type>_Vm_..._Clock_<clock>.root`) or mclient (`R<run>_..._Vm_..._Clock_<clock>-<subrun>.aqs`;
+the format, run and subrun of each file are taken from its name, `daqFile` in `analysis/Common.sh`; a run
+written at the same time by mclient and feminos-daq is read from its .aqs files). Each chain has a step of
+files (in parallel, resumable: a file already processed is skipped) and a step of datasets; the options of
+a setup (`SETUP=IAXOLab` or `LSC`, `setups/<setup>/setup.sh`) and of each run (`runOptions.txt`, e.g. the
+drift field and the sampling) apply to all of them, and `DRY_RUN=1` writes the commands without launching
+them.
+
+| Chain | Runs | Analysis |
+|---|---|---|
+| `analysis/DataChain.sh`, then `analysis/HighLevel.sh` | Nominal: Calibration (55Fe) and Background, given by a file of pairs (each background with its calibration) | Tracks and vetoes, datasets calibrated with the 55Fe, log odds and BDT, background ([Datasets](docs/Datasets.md)). |
+| `analysis/lowgain/LowGainChain.sh` | LowGain (alphas at a low gain of the Micromegas), given as a list (`"794-803 1010"`, or `all`) | Alpha tracks (origin, end, length, angle, direction along the drift, energy in ADC), no calibration; a dataset and `AlphaPlots_LowGain<run>.pdf` per run. |
+| `analysis/sources/SourcesChain.sh` | 37Ar and 83mKr, given with their source by a file of source runs | Tracks, each run calibrated with its own peak (no 55Fe), peak position and resolution against the drift field (`SourcesSummary.pdf`). |
+
+The runs of each chain are those given, not taken from the type in the file names (`LowGain`, `Low_Gain`,
+`Calibration_Ar37`...), which is only checked: DataChain.sh skips the runs that are not Calibration nor
+Background. The file of source runs (written by hand, not in the repository, as the pairs) has a line per
+run or range with its source, e.g.
+
+```
+# run(s)    source
+1094-1096   Ar37
+1120        Kr83     # drift field scan, the fields in runOptions.txt
+```
+
+From the parent folder of the repository, e.g. in the LSC:
+
+```bash
+set -o pipefail
+SETUP=LSC IAXO/analysis/DataChain.sh <data dir> <output dir> <output dir>/pairs.txt 16 2>&1 | tee chain.log
+SETUP=LSC IAXO/analysis/HighLevel.sh <output dir> <output dir>/pairs.txt 2>&1 | tee highlevel.log
+SETUP=LSC IAXO/analysis/lowgain/LowGainChain.sh <data dir> <lowgain dir> all 16 2>&1 | tee lowgain.log
+SETUP=LSC IAXO/analysis/sources/SourcesChain.sh <data dir> <sources dir> <sources dir>/sources.txt 16 \
+    2>&1 | tee sources.log
+```
+
+The LowGain and source runs need their drift field (and sampling, if it is not that of the setup) in the
+`runOptions.txt` of their setup: the defaults of a setup are those of its nominal runs. The parameters of
+the alphas (`intWindow`, `hitThreshold` of `RawToAlphas.yaml`; `fiducialRadius`, `maxEnergy` of
+`AlphaPlots.yaml`) and the ranges of the source peaks (`minADC`, `ar37MaxADC`, `kr83MaxADC` of
+`sources/Calibration.yaml`) are first values, to tune with the data (`ALPHA_OPTIONS`, `PLOT_OPTIONS`,
+`CALIBRATION_OPTIONS`). `RawToAlphas.yaml` copies the signal processing of `RawToTracks.yaml` (an `include`
+takes only a whole section): a change of one is made in both.
 
 ## Documentation
 

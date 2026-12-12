@@ -1,0 +1,90 @@
+# Self-calibration of a run of a gaseous source of IAXO-D1, 37Ar or 83mKr (SourcesChain.sh), with the peaks
+# of the source itself, without the 55Fe calibration of the nominal runs (../datasets/Calibration.yaml): the
+# dataset of the run (../datasets/DataSet.yaml, Dataset_<sample>_MM.root) is the reference of its own
+# calibration, in the fiducial region (the sources fill the gas: a larger region than the 1 cm of the
+# nominal runs):
+#   restManager --c Calibration.yaml --i Dataset_Ar37Run1094_MM.root --set source=Ar37 \
+#       --set reference=Dataset_Ar37Run1094_MM.root
+# source: Ar37 or Kr83 (the cases below):
+#   Ar37: electron capture, the K-shell line of 2.82 keV (the L line, 0.27 keV, is below the threshold),
+#     the energy of the main track (trackAnalysis_MaxTrackEnergy) as the 55Fe;
+#   Kr83: 83mKr, the 32.1 and 9.4 keV transitions (154 ns apart) seen together, 41.5 keV, the total energy
+#     of the event (trackAnalysis_TotalEnergy: its electrons and X-rays may give several tracks).
+# The peak is the maximum of the spectrum in [minADC, <source>MaxADC] (minADC above the noise at the
+# threshold), fitted in ±25 % (Ar37) or ±15 % (Kr83) of it; with the point (0, 0), a line through it. The
+# results (position in ADC, FWHM in %) are in the metadata calib of the output, read by SourcesSummary.C.
+# The output Dataset_<sample>_MM_Calibrated.root and its spectrum EnergySpectrum_<run>_<source>.pdf.
+
+parameters:
+  source: "Ar37"
+  reference: "Dataset_Ar37_MM.root"
+  fiducialRadius: 20                   # mm, the position of the main track (as ../datasets/cuts.yaml)
+  minADC: 300
+  ar37MaxADC: 20000
+  kr83MaxADC: 150000
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  fiducial:
+    class: "TRestCut"
+    conditions:
+      inside: "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
+               trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY <
+               ${PARAM:fiducialRadius} * ${PARAM:fiducialRadius}"
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Ar37_MM.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind].root"
+    outputFileName: "Dataset_[sample]_[kind]_Calibrated.root"
+
+    # calib_Energy (keV)
+    calib:
+      select: "${PARAM:source}"
+      class: "TRestDataSetCalibration"
+      referenceFileName: "${PARAM:reference}"
+      cuts: ["fiducial"]
+      nBins: 1024
+      cases:
+        Ar37:
+          observable: "trackAnalysis_MaxTrackEnergy"
+          range: ["${PARAM:minADC}", "${PARAM:ar37MaxADC}"]
+          peaks:
+            - {energy: "2.82 keV", window: [0.25, 0.25]}
+        Kr83:
+          observable: "trackAnalysis_TotalEnergy"
+          range: ["${PARAM:minADC}", "${PARAM:kr83MaxADC}"]
+          peaks:
+            - {energy: "41.5 keV", window: [0.15, 0.15]}
+
+  # The calibrated spectrum, all the events and in the fiducial region: EnergySpectrum_<run>_<source>.pdf
+  energyPlots:
+    class: "TRestAnalysisPlot"
+    previewPlot: false
+    canvasSize: [800, 600]
+    canvasDivisions: [1, 1]
+    save: "EnergySpectrum_{run.runNumber}_${PARAM:source}.pdf"
+    plots:
+      - name: "Spectrum"
+        xLabel: "Energy (keV)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          select: "${PARAM:source}"
+          cases:
+            Ar37:
+              - name: "All"
+                variables: [{name: "calib_Energy", range: [0, 6], nBins: 120}]
+              - name: "Fiducial"
+                variables: [{name: "calib_Energy", range: [0, 6], nBins: 120}]
+                cuts: ["fiducial"]
+                lineColor: "kRed+1"
+            Kr83:
+              - name: "All"
+                variables: [{name: "calib_Energy", range: [0, 60], nBins: 120}]
+              - name: "Fiducial"
+                variables: [{name: "calib_Energy", range: [0, 60], nBins: 120}]
+                cuts: ["fiducial"]
+                lineColor: "kRed+1"
