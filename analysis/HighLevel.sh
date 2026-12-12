@@ -80,34 +80,8 @@ for run in "${calibrations[@]}" "${backgrounds[@]}"; do
     fi
 done
 
-# As in DataChain.sh: execute <log> <quiet> <command>..., doCommand <command>..., changeTo <folder>
-execute() {
-    local log=$1 quiet=$2
-    shift 2
-    if [ "$dryRun" = "1" ]; then
-        printf '%q ' "$@"
-        printf '2>&1 | tee %q\n' "$log"
-        return 0
-    fi
-    if [ "$quiet" = "1" ]; then
-        "$@" 2>&1 | tee "$log" >/dev/null
-    else
-        "$@" 2>&1 | tee "$log"
-    fi
-    return "${PIPESTATUS[0]}"
-}
-doCommand() {
-    if [ "$dryRun" = "1" ]; then
-        printf '%q ' "$@"
-        printf '\n'
-    else
-        "$@"
-    fi
-}
-changeTo() {
-    [ "$dryRun" = "1" ] && printf 'cd %q\n' "$1"
-    [ "$dryRun" = "1" ] || cd "$1"
-}
+# execute <log> <quiet> <command>..., doCommand <command>..., changeTo <folder>
+source "$config/Common.sh"
 
 appendRuns=${APPEND:-0}
 stateDir=$outputDir/datasets/state

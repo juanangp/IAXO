@@ -1,6 +1,8 @@
 #!/bin/bash
-# Analysis of the data of IAXO-D1 (FEMDAQ files Run<run>_<tag>_<description>_<type>_<subrun>.root, FEM 0 the
-# strips, FEM 1 the vetoes if any, type Calibration or Background), with the configurations of this
+# Analysis of the nominal runs of IAXO-D1 (type Calibration, 55Fe, or Background; files of FEMDAQ,
+# feminos-daq or mclient, names in daqFile of Common.sh, the format of each run from its names; FEM 0 the
+# strips, FEM 1 the vetoes if any; other runs, e.g. LowGain or Calibration_Ar37, skipped), with the
+# configurations of this
 # repository (docs/Datasets.md), with vetoes (the IAXOLab) or without them (VETOES=0, e.g. the LSC), in two
 # steps:
 #   1. every file of the runs of the file of pairs not excluded (with ALL_RUNS=1, every file of every run of
@@ -101,6 +103,7 @@ outputDir=$(realpath -m "$outputDir")
 pairsFile=$(realpath -m "$pairsFile")
 logs=$outputDir/logs
 source "$config/ReadPairs.sh"
+source "$config/Common.sh"
 if [ -n "$runOptionsFile" ]; then
     runOptionsFile=$(realpath -m "$runOptionsFile")
     if [ ! -f "$runOptionsFile" ]; then
@@ -109,46 +112,19 @@ if [ -n "$runOptionsFile" ]; then
     fi
 fi
 
-# The options of RawToTracks.yaml of a run in the file RUN_OPTIONS (empty if none): runOptions <run>
-runOptions() {
-    local run=$((10#$1)) range rest first last
-    [ -z "$runOptionsFile" ] && return 0
-    while read -r range rest; do
-        [ -z "$range" ] || [[ $range == \#* ]] && continue
-        if ! [[ $range =~ ^[0-9]+(-[0-9]+)?$ ]]; then
-            echo "$runOptionsFile: wrong run or range '$range'" >&2
-            continue
-        fi
-        first=$((10#${range%-*}))
-        last=$((10#${range#*-}))
-        if [ "$run" -ge "$first" ] && [ "$run" -le "$last" ]; then
-            echo "${rest%%#*}"
-            return 0
-        fi
-    done <"$runOptionsFile"
-}
-
-# The runs of the data dir with their type (Calibration or Background) from the name of their first file:
-# Run<run>_<tag>_<description>_<type>_<subrun>.root
-declare -A runType
+# The runs of the data dir (scanDataDir of Common.sh): the nominal ones, of type Calibration or Background
+scanDataDir "$dataDir"
 runs=""
-for file in "$dataDir"/Run[0-9][0-9][0-9][0-9][0-9]_*_[0-9][0-9][0-9].root; do
-    [ -f "$file" ] || continue
-    base=${file##*/}
-    run=$((10#${base:3:5}))
-    [ -n "${runType[$run]}" ] && continue
-    base=${base%_*}
-    type=${base##*_}
-    if [ "$type" != "Calibration" ] && [ "$type" != "Background" ]; then
-        echo "# The run $run is of type $type (not Calibration nor Background): skipped"
-        runType[$run]=other
+for run in $dataRuns; do
+    if [ "${runType[$run]}" != "Calibration" ] && [ "${runType[$run]}" != "Background" ]; then
+        echo "# The run $run is of type ${runType[$run]} (not Calibration nor Background): skipped"
         continue
     fi
-    runType[$run]=$type
     runs+="$run "
 done
 if [ -z "$runs" ]; then
-    echo "No files Run<run>_*_<subrun>.root in $dataDir"
+    echo "No files of a DAQ in $dataDir (Run<run>_..._<subrun>.root, R<run>_..._Clock_<clock>.root or" \
+        "R<run>_..._Clock_<clock>-<subrun>.aqs)"
     exit 1
 fi
 echo "# Runs of $dataDir: $runs"
@@ -178,63 +154,33 @@ else
     fi
 fi
 
-# A command with its output to a log (and to the screen unless quiet), or written with DRY_RUN=1:
-#   execute <log> <quiet: 0 or 1> <command> [arguments]; returns the exit status of the command
-execute() {
-    local log=$1 quiet=$2
-    shift 2
-    if [ "$dryRun" = "1" ]; then
-        printf '%q ' "$@"
-        printf '2>&1 | tee %q\n' "$log"
-        return 0
-    fi
-    if [ "$quiet" = "1" ]; then
-        "$@" 2>&1 | tee "$log" >/dev/null
-    else
-        "$@" 2>&1 | tee "$log"
-    fi
-    return "${PIPESTATUS[0]}"
-}
-
-# A command without log (written with DRY_RUN=1)
-doCommand() {
-    if [ "$dryRun" = "1" ]; then
-        printf '%q ' "$@"
-        printf '\n'
-    else
-        "$@"
-    fi
-}
-
-# Changes to a folder (written with DRY_RUN=1)
-changeTo() {
-    [ "$dryRun" = "1" ] && printf 'cd %q\n' "$1"
-    [ "$dryRun" = "1" ] || cd "$1"
-}
-
-# Step 1: a file of the DAQ through RawToTracks.yaml and VetoAnalysis.yaml (not with VETOES=0, and with
-# the options of its run in RUN_OPTIONS), in the folder of its run; the
+# Step 1: a file of a DAQ through RawToTracks.yaml and VetoAnalysis.yaml (not with VETOES=0), with the
+# input of its format and the options of its run in RUN_OPTIONS, in the folder of its run; the
 # output of each restManager only to its log (several at a time), the screen says when each one starts and
-# ends (follow one with tail -f <log>)
+# ends (follow one with tail -f <log>). The marker of a file processed (written if restManager ended without
+# error): its output with .done for FEMDAQ (Run00346_NominalVeto_Test_Background_001:
+# R00346_001_ANA_NominalVeto_Test_Background.root.done, if the output exists), <file>_ANA.done
+# (_VETO.done) for the other DAQs, whose output names take the tag and type from the run tree or the name
 processFile() {
-    local file=$1 folder=$2
-    local base=${file##*/}
-    base=${base%.root}
-    # Run00346_NominalVeto_Test_Background_001: run 00346, subrun 001, NominalVeto_Test_Background
-    local run=${base:3:5}
-    local subrun=${base##*_}
-    local middle=${base:9}
-    middle=${middle%_*}
-    local ana=$folder/R${run}_${subrun}_ANA_${middle}.root
-    local veto=$folder/R${run}_${subrun}_VETO_${middle}.root
+    local file=$1 folder=$2 base=${1##*/}
+    daqFile "$file"
+    local run=$fileRun input=$fileInput
+    base=${base%.*}
+    local ana=$folder/${base}_ANA veto=$folder/${base}_VETO
+    if [ "$input" = "femdaq" ]; then
+        local middle=${base:9}
+        middle=${middle%_*}
+        ana=$folder/R${base:3:5}_${fileSubrun}_ANA_${middle}.root
+        veto=$folder/R${base:3:5}_${fileSubrun}_VETO_${middle}.root
+    fi
     local options
     options=$(runOptions "$run")
     changeTo "$folder" || return 1
     if [ ! -f "$ana.done" ]; then
         [ "$dryRun" = "1" ] || echo "Start RawToTracks $base $options (log $logs/${base}_ANA.log)"
         if execute "$logs/${base}_ANA.log" 1 restManager --c "$config/RawToTracks.yaml" --i "$file" \
-            --set "readoutFile=$readoutFile" $RAW_TO_TRACKS_OPTIONS $options; then
-            [ "$dryRun" = "1" ] || [ ! -f "$ana" ] || touch "$ana.done"
+            --set "readoutFile=$readoutFile" --set "input=$input" $RAW_TO_TRACKS_OPTIONS $options; then
+            markDone "$ana" "$input"
         else
             echo "FAILED RawToTracks: $file (log $logs/${base}_ANA.log)"
         fi
@@ -242,13 +188,21 @@ processFile() {
     if [ "$vetoes" != "0" ] && [ ! -f "$veto.done" ]; then
         [ "$dryRun" = "1" ] || echo "Start VetoAnalysis $base (log $logs/${base}_VETO.log)"
         if execute "$logs/${base}_VETO.log" 1 restManager --c "$config/VetoAnalysis.yaml" --i "$file" \
-            --set "readoutFile=$readoutFile" $VETO_OPTIONS; then
-            [ "$dryRun" = "1" ] || [ ! -f "$veto" ] || touch "$veto.done"
+            --set "readoutFile=$readoutFile" --set "input=$input" $VETO_OPTIONS; then
+            markDone "$veto" "$input"
         else
             echo "FAILED VetoAnalysis: $file (log $logs/${base}_VETO.log)"
         fi
     fi
     [ "$dryRun" = "1" ] || echo "Done $base"
+}
+
+# The marker of a file processed: markDone <output or marker without .done> <input>; for FEMDAQ only if the
+# output exists; not with DRY_RUN=1
+markDone() {
+    [ "$dryRun" = "1" ] && return
+    [ "$2" = "femdaq" ] && [ ! -f "$1" ] && return
+    touch "$1.done"
 }
 
 if [ "$step" = "all" ] || [ "$step" = "files" ]; then
@@ -259,12 +213,10 @@ if [ "$step" = "all" ] || [ "$step" = "files" ]; then
     for run in $filesRuns; do
         folder=$outputDir/$run
         doCommand mkdir -p "$folder"
-        printf -v run5 "%05d" "$run"
-        for file in "$dataDir"/Run"${run5}"_*_[0-9][0-9][0-9].root; do
-            [ -f "$file" ] || continue
-            subrun=${file%.root}
-            subrun=${subrun##*_}
-            [ "$allRuns" != "1" ] && isExcluded "$subrun" "${excluded[$run]}" && continue
+        mapfile -t files <<<"${runFiles[$run]%$'\n'}"
+        for file in "${files[@]}"; do
+            daqFile "$file"
+            [ "$allRuns" != "1" ] && isExcluded "$fileSubrun" "${excluded[$run]}" && continue
             if [ "$dryRun" = "1" ]; then
                 processFile "$file" "$folder"
                 continue

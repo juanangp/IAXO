@@ -246,12 +246,17 @@ ranges first-last). A calibration can be on several lines (with the same exclude
 background; a background is on a single line, and needs a calibration. The type of each run (calibration
 or background) is checked against its file names. The scripts write the pairs before starting.
 
-1. `DataChain.sh`, step 1: each FEMDAQ file (`Run<run>_..._<subrun>.root`) of the runs of the pairs, without
-   their excluded subruns (with `ALL_RUNS=1`, of every run of the data dir of type Calibration or
-   Background), goes through `RawToTracks.yaml` and `VetoAnalysis.yaml`, in the folder
-   of its run (`<output dir>/<run>`), `jobs` files at a time (8 by default, 1-2 GB of memory each). A file
-   already processed (marker `<output>.done`) is skipped, so the script can be launched again after a stop
-   or when new runs are taken, without analysing a file twice.
+1. `DataChain.sh`, step 1: each file of the runs of the pairs, without their excluded subruns (with
+   `ALL_RUNS=1`, of every run of the data dir of type Calibration or Background), goes through
+   `RawToTracks.yaml` and `VetoAnalysis.yaml` with the `input` of its DAQ, in the folder of its run
+   (`<output dir>/<run>`), `jobs` files at a time (8 by default, 1-2 GB of memory each). The DAQ, run, subrun
+   and type come from the file names (`daqFile` in `analysis/Common.sh`): FEMDAQ
+   (`Run<run>_<tag>_<description>_<type>_<subrun>.root`), feminos-daq
+   (`R<run>_<tag>_<type>_Vm_..._Clock_<clock>.root`, a file per run) or mclient
+   (`R<run>_<tag>_<type>_..._Clock_<clock>-<subrun>.aqs`); the special runs (`LowGain`, or a source after
+   the type, e.g. `R01094_LSC_Calibration_Ar37_...`) are not nominal runs and are skipped. A file already
+   processed (marker `<output>.done` for FEMDAQ, `<file>_ANA.done` and `_VETO.done` otherwise) is skipped, so
+   the script can be launched again after a stop or when new runs are taken, without analysing a file twice.
 2. `DataChain.sh`, step 2, in `<output dir>/datasets`, each run of the pairs once, named after its run
    (`<sample>`: `Calibration<N>` or `Background<B>`), with its files not excluded (linked in
    `datasets/files/<sample>`):
