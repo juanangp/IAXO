@@ -2,4 +2,24 @@
 # written by hand; a run not listed keeps the defaults of setup.sh. A line per run or range of runs, the
 # first one of the run used; values with units without spaces. driftField = (cathode - mesh) / 3 cm.
 # runs     options
+# The 37Ar campaign (analysis/sources/SourcesChain.sh): mesh 325 V, the rings at 1/3 and 2/3 of the drift
+# (uniform field) except in the runs 2 and 20 (rings at 0 V: the nominal field); run 9 not taken
+0-2        --set driftField=175V/cm      # 850 V - 325 V
+3          --set driftField=25V/cm       # 400 V, transparency scan up
+4          --set driftField=41.67V/cm    # 450 V
+5          --set driftField=58.33V/cm    # 500 V
+6          --set driftField=75V/cm       # 550 V
+7          --set driftField=108.33V/cm   # 650 V
+8          --set driftField=141.67V/cm   # 750 V
+10         --set driftField=175V/cm      # 850 V
+11         --set driftField=208.33V/cm   # 950 V
+12         --set driftField=175V/cm      # 850 V, transparency scan down
+13         --set driftField=141.67V/cm   # 750 V
+14         --set driftField=108.33V/cm   # 650 V
+15         --set driftField=75V/cm       # 550 V
+16         --set driftField=58.33V/cm    # 500 V
+17         --set driftField=41.67V/cm    # 450 V
+18         --set driftField=25V/cm       # 400 V
+19-155     --set driftField=175V/cm      # 850 V: long runs, 1 h runs, 2 h, 12 h (gas flow 4 to 2 l/h before
+                                         # the run 154, 08/04/26 15:40), 155 a calibration
 156-222    --set driftField=91.67V/cm    # 600 V - 325 V
