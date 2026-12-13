@@ -7,8 +7,10 @@
 # writes it in <output dir>/datasets), all its events (no fiducial cut):
 #   restManager --c IAXO/analysis/sources/GainMap.yaml --i Dataset_64_MM.root \
 #       --set reference=Dataset_64_MM.root
-# A segment with fewer than minEntries events, a fit that did not converge or a gain further than
-# maxGainDeviation from the whole readout is rejected (warned in the log, listed in the result rejected of
+# A segment with fewer than minEntries events (in it or in the window of its peak), no significant peak (as
+# the edges of the readout, where the fit would fall on the noise at the threshold), a fit that did not
+# converge or out of its window or a gain further than maxGainDeviation from the whole readout is
+# rejected (warned in the log, listed in the result rejected of
 # the metadata gainMap, 0 in the map): its events are calibrated with the whole readout (rest-for-physics-
 # toolkit later than 3.2.0).
 # The map is applied to trackAnalysis_MaxTrackEnergy only, which is not changed: two columns are added,
@@ -32,7 +34,7 @@ parameters:
   minADC: 300                          # as Calibration.yaml
   maxADC: 20000
   peakWindow: 0.25
-  minEntries: 500                      # a segment with fewer events: the whole readout
+  minEntries: 500                      # fewer events in the segment or in the window of its peak: rejected
   maxGainDeviation: 0.3                # a segment with a gain further from the whole readout: rejected
   save: "GainMap_{run.runNumber}.pdf"  # empty: not saved
   preview: false                       # true: shown on the screen
