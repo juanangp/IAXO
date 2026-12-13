@@ -7,15 +7,19 @@
 # writes it in <output dir>/datasets), all its events (no fiducial cut):
 #   restManager --c IAXO/analysis/sources/GainMap.yaml --i Dataset_64_MM.root \
 #       --set reference=Dataset_64_MM.root
-# Output Dataset_<run>_MM_GainMap.root (gainMap_Energy, with the segment of each event, and
-# gainMap_EnergyNoSegmentation, with the whole readout, keV) and GainMap_<run>.pdf (both spectra, the hitmap);
-# shown on the screen and not saved: --set preview=true --set save=
+# The map is applied to trackAnalysis_MaxTrackEnergy only, which is not changed: two columns are added,
+# gainMap_Energy (keV, the slope of the segment of the event times MaxTrackEnergy) and
+# gainMap_EnergyNoSegmentation (keV, the slope of the whole readout); calib_Energy and the other observables
+# are not corrected, and the selection (cuts.yaml, log odds, BDT) does not use them.
+# Output Dataset_<run>_MM_GainMap.root and GainMap_<run>.pdf: both spectra, the hitmap, the energy against X
+# and against Y without (whole readout) and with the map (flat if it corrects the gain); shown on the screen
+# and not saved: --set preview=true --set save=
+# The map is stored in the output dataset: the slopes in its metadata gainMap, the spectra and fits of the
+# segments and the relative gain of each segment (TH2D relativeGain_0, rest-for-physics-toolkit later than
+# 3.2.0) in RESTDataSetStore/TRestDataSetGainMap/gainMap. Drawn, with a table: ../datasets/GainMapDraw.C,
+#   restRoot -l -b -q -e '.x IAXO/analysis/datasets/GainMapDraw.C+("Dataset_64_MM_GainMap.root")'
 # The same configuration with another dataset (--i) applies the map of the reference (e.g. a 55Fe run of the
-# same gain). The map and the fit of each segment (restRoot):
-#   TRestDataSetGainMap gainMap;
-#   gainMap.ReadFromFile("Dataset_64_MM_GainMap.root", "gainMap");
-#   gainMap.DrawGainMap();
-#   gainMap.DrawSegmentSpectrum(0, 0);
+# same gain).
 
 parameters:
   reference: "Dataset_Ar37_MM.root"
@@ -56,8 +60,8 @@ manager:
     class: "TRestAnalysisPlot"
     previewPlot: "${PARAM:preview}"
     save: "${PARAM:save}"
-    canvasSize: [1600, 700]
-    canvasDivisions: [2, 1]
+    canvasSize: [2400, 1400]
+    canvasDivisions: [3, 2]
     plots:
       - name: "Spectrum"
         xLabel: "Energy (keV)"
@@ -77,3 +81,39 @@ manager:
         variables:
           - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-30, 30], nBins: 120}
           - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-30, 30], nBins: 120}
+
+      - name: "EnergyXWhole"
+        title: "Whole readout"
+        xLabel: "X [mm]"
+        yLabel: "Energy (keV)"
+        option: "colz"
+        variables:
+          - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-30, 30], nBins: 60}
+          - {name: "gainMap_EnergyNoSegmentation", range: [0, 6], nBins: 120}
+
+      - name: "EnergyX"
+        title: "Gain map"
+        xLabel: "X [mm]"
+        yLabel: "Energy (keV)"
+        option: "colz"
+        variables:
+          - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-30, 30], nBins: 60}
+          - {name: "gainMap_Energy", range: [0, 6], nBins: 120}
+
+      - name: "EnergyYWhole"
+        title: "Whole readout"
+        xLabel: "Y [mm]"
+        yLabel: "Energy (keV)"
+        option: "colz"
+        variables:
+          - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-30, 30], nBins: 60}
+          - {name: "gainMap_EnergyNoSegmentation", range: [0, 6], nBins: 120}
+
+      - name: "EnergyY"
+        title: "Gain map"
+        xLabel: "Y [mm]"
+        yLabel: "Energy (keV)"
+        option: "colz"
+        variables:
+          - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-30, 30], nBins: 60}
+          - {name: "gainMap_Energy", range: [0, 6], nBins: 120}
