@@ -3,53 +3,61 @@
 # dataset):
 #   restManager --c IAXO/analysis/datasets/CalibrationPlots.yaml --i Dataset_344_MM_Calibrated.root
 #   restManager --c IAXO/analysis/datasets/CalibrationPlots.yaml \
-#       --i 37Ar/datasets/Dataset_64_MM_Calibrated.root --set maxEnergy=6 --set fiducialRadius=20
+#       --i 37Ar/datasets/Dataset_64_MM_Calibrated.root --set maxEnergy=6 --set maxADC=20000 \
+#       --set peakEnergy=2.82
 #   restManager --c IAXO/analysis/datasets/CalibrationPlots.yaml --i Dataset_1120_MM_Calibrated.root \
-#       --set maxEnergy=60 --set maxADC=150000 --set observable=trackAnalysis_TotalEnergy
-# The panel: run, duration, events and rates. The plots: the hitmap (position of the main track), all the
-# events and in the fiducial region (the main track within fiducialRadius of the centre: 10 mm as cuts.yaml
-# fiducial, the 55Fe; larger for the sources, which fill the gas); the calibrated spectrum (calib_Energy),
-# all and fiducial; the spectrum in ADC of the observable of the calibration (fiducial: the gain of the
-# run); the energy against the radius (uniformity of the gain); the width along the drift of the main track
-# (MaxTrackSigmaZ, fiducial: the longitudinal diffusion, against the drift field); the amplitude against
-# the time (fiducial: the evolution of the gain; the fitted peak and FWHM per time slice in
-# CalibrationEvolution.C); the rate.
+#       --set maxEnergy=60 --set maxADC=150000 --set peakEnergy=41.5 \
+#       --set observable=trackAnalysis_TotalEnergy
+# Shown on the screen and not saved: --set preview=true --set save=
+# The panel: run, duration, events and rates, the mean and FWHM of the peak (from the rms of the events in
+# the window of the peak: peakEnergy ± peakWindow, a fraction). The plots: the hitmap (position of the main
+# track); the calibrated spectrum (calib_Energy); the spectrum in ADC of the observable of the calibration
+# (the gain of the run); the amplitude against the time, all the events and the peak (box plot per time bin:
+# the median is the gain, the box the quartiles, FWHM ~ 1.75 times the box for a gaussian; the fitted peak
+# and FWHM per time slice in CalibrationEvolution.C); the width along the drift of the main track
+# (MaxTrackSigmaZ: the longitudinal diffusion, against the drift field); the rate.
 # maxEnergy (keV) and maxADC: the ranges of the spectra (55Fe by default).
 
 parameters:
-  fiducialRadius: 10                   # mm
   maxEnergy: 10                        # keV
   maxADC: 50000
   observable: "trackAnalysis_MaxTrackEnergy"  # that of the calibration (83mKr: trackAnalysis_TotalEnergy)
+  peakEnergy: 5.9                      # keV (37Ar: 2.82, 83mKr: 41.5)
+  peakWindow: 0.2                      # fraction of peakEnergy
+  save: "CalibrationPlots_{run.runNumber}.pdf"  # empty: not saved
+  preview: false                       # true: shown on the screen
 
 manager:
   class: "TRestManager"
   name: "manager"
 
-  fiducial:
+  peak:
     class: "TRestCut"
     conditions:
-      inside: "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
-               trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY <
-               ${PARAM:fiducialRadius} * ${PARAM:fiducialRadius}"
+      window: "calib_Energy > ${PARAM:peakEnergy} * (1 - ${PARAM:peakWindow}) &&
+               calib_Energy < ${PARAM:peakEnergy} * (1 + ${PARAM:peakWindow})"
 
   calibrationPlots:
     class: "TRestAnalysisPlot"
     inputFileName: "Dataset_Calibration_MM_Calibrated.root"  # --i
-    previewPlot: false
-    save: "CalibrationPlots_{run.runNumber}.pdf"
-    canvasSize: [2400, 2100]
-    canvasDivisions: [3, 3]
+    previewPlot: "${PARAM:preview}"
+    save: "${PARAM:save}"
+    canvasSize: [3200, 1400]
+    canvasDivisions: [4, 2]
     panels:
-      - textSize: 0.06
-        cuts: ["fiducial"]
+      - textSize: 0.05
+        cuts: ["peak"]
         labels:
           - {text: "Run {run.runNumber}, {run.runTag}, {run.runType}", position: [0.1, 0.85]}
-          - {text: "Run duration: {runLength|%.2f} hours", position: [0.1, 0.7]}
-          - text: "All the events: {allEntries}, {allEntries / runLength / 3600|%.3g} Hz"
-            position: [0.1, 0.55]
-          - text: "r < ${PARAM:fiducialRadius} mm: {entries}, {entries / runLength / 3600|%.3g} Hz"
-            position: [0.1, 0.4]
+          - {text: "Run duration: {runLength|%.2f} hours", position: [0.1, 0.72]}
+          - text: "Events: {allEntries}, {allEntries / runLength / 3600|%.3g} Hz"
+            position: [0.1, 0.59]
+          - text: "Peak (${PARAM:peakEnergy} keV #pm ${PARAM:peakWindow}): {entries} events"
+            position: [0.1, 0.46]
+          - text: "Peak mean: {mean(${PARAM:observable})|%.0f} ADC"
+            position: [0.1, 0.33]
+          - text: "Peak FWHM: {235.48 * sigma(${PARAM:observable}) / mean(${PARAM:observable})|%.1f} %"
+            position: [0.1, 0.2]
     plots:
       - name: "Hitmap"
         xLabel: "X [mm]"
@@ -59,70 +67,44 @@ manager:
           - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-35, 35], nBins: 140}
           - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-35, 35], nBins: 140}
 
-      - name: "HitmapFiducial"
-        xLabel: "X [mm]"
-        yLabel: "Y [mm]"
-        option: "colz"
-        cuts: ["fiducial"]
-        variables:
-          - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-35, 35], nBins: 140}
-          - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-35, 35], nBins: 140}
-
       - name: "Spectrum"
         xLabel: "Energy (keV)"
         yLabel: "Counts"
-        legend: true
-        histos:
-          - name: "All"
-            variables: [{name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}]
-          - name: "Fiducial"
-            variables: [{name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}]
-            cuts: ["fiducial"]
-            lineColor: "kRed+1"
+        variables: [{name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}]
 
       - name: "SpectrumADC"
         xLabel: "Amplitude (ADC)"
         yLabel: "Counts"
-        cuts: ["fiducial"]
         variables: [{name: "${PARAM:observable}", range: [0, "${PARAM:maxADC}"], nBins: 200}]
 
-      - name: "EnergyRadius"
-        xLabel: "Radius (mm)"
-        yLabel: "Energy (keV)"
-        option: "colz"
-        variables:
-          - name: "sqrt(trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
-                   trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY)"
-            range: [0, 35]
-            nBins: 70
-          - {name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}
-
-      - name: "SigmaZ"
-        xLabel: "MaxTrackSigmaZ (mm)"
-        yLabel: "Counts"
-        cuts: ["fiducial"]
-        variables: [{name: "trackAnalysis_MaxTrackSigmaZ", range: [0, 3], nBins: 100}]
-
-      - name: "GainTime"
+      - name: "AmplitudeTime"
         xLabel: "Date/time"
         yLabel: "Amplitude (ADC)"
         option: "colz"
         timeDisplay: true
-        cuts: ["fiducial"]
         variables:
           - {name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}
           - {name: "${PARAM:observable}", range: [0, "${PARAM:maxADC}"], nBins: 200}
 
+      - name: "GainEvolution"
+        title: "Peak: median and quartiles (FWHM ~ 1.75 box)"
+        xLabel: "Date/time"
+        yLabel: "Amplitude (ADC)"
+        option: "candlex"
+        timeDisplay: true
+        cuts: ["peak"]
+        variables:
+          - {name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 24}
+          - {name: "${PARAM:observable}", nBins: 200}
+
+      - name: "SigmaZ"
+        xLabel: "MaxTrackSigmaZ (mm)"
+        yLabel: "Counts"
+        variables: [{name: "trackAnalysis_MaxTrackSigmaZ", range: [0, 3], nBins: 100}]
+
       - name: "Rate"
         xLabel: "Date/time"
         yLabel: "Rate (Hz)"
-        legend: true
         scale: "binSize"
         timeDisplay: true
-        histos:
-          - name: "All"
-            variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
-          - name: "Fiducial"
-            variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
-            cuts: ["fiducial"]
-            lineColor: "kRed+1"
+        variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
