@@ -16,6 +16,7 @@
 // name: that of the process in the configuration (gainMap).
 
 #include <TCanvas.h>
+#include <TF1.h>
 #include <TFile.h>
 #include <TH1D.h>
 #include <TH2D.h>
@@ -24,6 +25,7 @@
 #include <TRestDataSetGainMap.h>
 #include <TRestPeakFit.h>
 #include <TStyle.h>
+#include <TVirtualPad.h>
 
 #include <algorithm>
 #include <cmath>
