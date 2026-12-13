@@ -1,0 +1,128 @@
+# Plots of a calibrated dataset of IAXO-D1 (Calibration.yaml, or ../sources/Calibration.yaml for 37Ar and
+# 83mKr), any calibration: --i the dataset, saved in CalibrationPlots_<run>.pdf (the first run of the
+# dataset):
+#   restManager --c IAXO/analysis/datasets/CalibrationPlots.yaml --i Dataset_344_MM_Calibrated.root
+#   restManager --c IAXO/analysis/datasets/CalibrationPlots.yaml \
+#       --i 37Ar/datasets/Dataset_64_MM_Calibrated.root --set maxEnergy=6 --set fiducialRadius=20
+#   restManager --c IAXO/analysis/datasets/CalibrationPlots.yaml --i Dataset_1120_MM_Calibrated.root \
+#       --set maxEnergy=60 --set maxADC=150000 --set observable=trackAnalysis_TotalEnergy
+# The panel: run, duration, events and rates. The plots: the hitmap (position of the main track), all the
+# events and in the fiducial region (the main track within fiducialRadius of the centre: 10 mm as cuts.yaml
+# fiducial, the 55Fe; larger for the sources, which fill the gas); the calibrated spectrum (calib_Energy),
+# all and fiducial; the spectrum in ADC of the observable of the calibration (fiducial: the gain of the
+# run); the energy against the radius (uniformity of the gain); the width along the drift of the main track
+# (MaxTrackSigmaZ, fiducial: the longitudinal diffusion, against the drift field); the amplitude against
+# the time (fiducial: the evolution of the gain; the fitted peak and FWHM per time slice in
+# CalibrationEvolution.C); the rate.
+# maxEnergy (keV) and maxADC: the ranges of the spectra (55Fe by default).
+
+parameters:
+  fiducialRadius: 10                   # mm
+  maxEnergy: 10                        # keV
+  maxADC: 50000
+  observable: "trackAnalysis_MaxTrackEnergy"  # that of the calibration (83mKr: trackAnalysis_TotalEnergy)
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  fiducial:
+    class: "TRestCut"
+    conditions:
+      inside: "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
+               trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY <
+               ${PARAM:fiducialRadius} * ${PARAM:fiducialRadius}"
+
+  calibrationPlots:
+    class: "TRestAnalysisPlot"
+    inputFileName: "Dataset_Calibration_MM_Calibrated.root"  # --i
+    previewPlot: false
+    save: "CalibrationPlots_{run.runNumber}.pdf"
+    canvasSize: [2400, 2100]
+    canvasDivisions: [3, 3]
+    panels:
+      - textSize: 0.06
+        cuts: ["fiducial"]
+        labels:
+          - {text: "Run {run.runNumber}, {run.runTag}, {run.runType}", position: [0.1, 0.85]}
+          - {text: "Run duration: {runLength|%.2f} hours", position: [0.1, 0.7]}
+          - text: "All the events: {allEntries}, {allEntries / runLength / 3600|%.3g} Hz"
+            position: [0.1, 0.55]
+          - text: "r < ${PARAM:fiducialRadius} mm: {entries}, {entries / runLength / 3600|%.3g} Hz"
+            position: [0.1, 0.4]
+    plots:
+      - name: "Hitmap"
+        xLabel: "X [mm]"
+        yLabel: "Y [mm]"
+        option: "colz"
+        variables:
+          - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-35, 35], nBins: 140}
+          - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-35, 35], nBins: 140}
+
+      - name: "HitmapFiducial"
+        xLabel: "X [mm]"
+        yLabel: "Y [mm]"
+        option: "colz"
+        cuts: ["fiducial"]
+        variables:
+          - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-35, 35], nBins: 140}
+          - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-35, 35], nBins: 140}
+
+      - name: "Spectrum"
+        xLabel: "Energy (keV)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          - name: "All"
+            variables: [{name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}]
+          - name: "Fiducial"
+            variables: [{name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}]
+            cuts: ["fiducial"]
+            lineColor: "kRed+1"
+
+      - name: "SpectrumADC"
+        xLabel: "Amplitude (ADC)"
+        yLabel: "Counts"
+        cuts: ["fiducial"]
+        variables: [{name: "${PARAM:observable}", range: [0, "${PARAM:maxADC}"], nBins: 200}]
+
+      - name: "EnergyRadius"
+        xLabel: "Radius (mm)"
+        yLabel: "Energy (keV)"
+        option: "colz"
+        variables:
+          - name: "sqrt(trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX +
+                   trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY)"
+            range: [0, 35]
+            nBins: 70
+          - {name: "calib_Energy", range: [0, "${PARAM:maxEnergy}"], nBins: 120}
+
+      - name: "SigmaZ"
+        xLabel: "MaxTrackSigmaZ (mm)"
+        yLabel: "Counts"
+        cuts: ["fiducial"]
+        variables: [{name: "trackAnalysis_MaxTrackSigmaZ", range: [0, 3], nBins: 100}]
+
+      - name: "GainTime"
+        xLabel: "Date/time"
+        yLabel: "Amplitude (ADC)"
+        option: "colz"
+        timeDisplay: true
+        cuts: ["fiducial"]
+        variables:
+          - {name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}
+          - {name: "${PARAM:observable}", range: [0, "${PARAM:maxADC}"], nBins: 200}
+
+      - name: "Rate"
+        xLabel: "Date/time"
+        yLabel: "Rate (Hz)"
+        legend: true
+        scale: "binSize"
+        timeDisplay: true
+        histos:
+          - name: "All"
+            variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
+          - name: "Fiducial"
+            variables: [{name: "timeSeconds + 1e-9*timeNanoSecs", nBins: 100}]
+            cuts: ["fiducial"]
+            lineColor: "kRed+1"
