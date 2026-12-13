@@ -12,9 +12,11 @@
 //   2. the FWHM of the peak (%) against the drift field;
 //   3. the calibrated spectrum of each run (all the events, normalized), a colour per run.
 // Launched in the folder of the datasets (<output dir>/datasets of SourcesChain.sh), all the source datasets
-// of the folder or the samples given (separated by spaces):
+// of the folder, the samples given (separated by spaces) or the runs of a file of source runs (that of
+// SourcesChain.sh; the runs of a range without dataset are skipped):
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/sources/SourcesSummary.C+'
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/sources/SourcesSummary.C+(".", "64 65 66")'
+//   restRoot -l -b -q -e '.x <IAXO>/analysis/sources/SourcesSummary.C+("37Ar/datasets", "37Ar/sources.txt")'
 
 #include <TCanvas.h>
 #include <TFile.h>
@@ -33,6 +35,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -87,17 +90,43 @@ std::vector<std::string> FindSamples(const std::string& directory) {
     return samples;
 }
 
+// The runs of a file of source runs (SourcesChain.sh: a run or a range first-last and its source, # a
+// comment): all the single runs, the runs of a range with a dataset in the folder
+std::vector<std::string> ReadSourcesFile(const std::string& fileName, const std::string& directory) {
+    std::vector<std::string> samples;
+    std::ifstream file(fileName);
+    for (std::string line; std::getline(file, line);) {
+        std::istringstream words(line.substr(0, line.find('#')));
+        std::string range;
+        if (!(words >> range)) continue;
+        const size_t dash = range.find('-');
+        const int first = std::atoi(range.substr(0, dash).c_str());
+        const int last = dash == std::string::npos ? first : std::atoi(range.substr(dash + 1).c_str());
+        for (int run = first; run <= last; run++) {
+            const std::string sample = std::to_string(run);
+            const std::string dataSet = directory + "/Dataset_" + sample + "_MM_Calibrated.root";
+            if (first == last || !gSystem->AccessPathName(dataSet.c_str())) samples.push_back(sample);
+        }
+    }
+    return samples;
+}
+
 }  // namespace
 
 void SourcesSummary(const std::string& directory = ".", const std::string& sampleList = "",
                     const std::string& outputFileName = "SourcesSummary.pdf") {
     gStyle->SetOptStat(0);
     std::vector<std::string> samples;
-    std::istringstream list(sampleList);
-    for (std::string sample; list >> sample;) samples.push_back(sample);
-    if (samples.empty()) samples = FindSamples(directory);
+    if (!sampleList.empty() && !gSystem->AccessPathName(sampleList.c_str())) {
+        samples = ReadSourcesFile(sampleList, directory);
+    } else {
+        std::istringstream words(sampleList);
+        for (std::string sample; words >> sample;) samples.push_back(sample);
+    }
+    if (sampleList.empty()) samples = FindSamples(directory);
     if (samples.empty()) {
-        std::printf("No datasets Dataset_<run>_MM_Calibrated.root in %s\n", directory.c_str());
+        std::printf("No datasets Dataset_<run>_MM_Calibrated.root in %s (%s)\n", directory.c_str(),
+                    sampleList.c_str());
         return;
     }
 
@@ -161,8 +190,8 @@ void SourcesSummary(const std::string& directory = ".", const std::string& sampl
                      [](const SourceRun* a, const SourceRun* b) { return a->run < b->run; });
     std::string listFileName = outputFileName.substr(0, outputFileName.rfind('.'));
     listFileName += ".txt";
-    FILE* list = std::fopen(listFileName.c_str(), "w");
-    for (FILE* stream : {stdout, list}) {
+    FILE* listFile = std::fopen(listFileName.c_str(), "w");
+    for (FILE* stream : {stdout, listFile}) {
         if (!stream) continue;
         std::fprintf(stream, "%6s %9s %10s %8s %8s %6s %6s %12s %14s %8s\n", "# Run", "Events", "Peak(ADC)",
                      "Error", "FWHM(%)", "Error", "Source", "Field(V/cm)", "Velocity(mm/us)", "Hours");
@@ -172,8 +201,8 @@ void SourcesSummary(const std::string& directory = ".", const std::string& sampl
                          run->source.c_str(), run->driftField, run->driftVelocity, run->hours);
         }
     }
-    if (list) {
-        std::fclose(list);
+    if (listFile) {
+        std::fclose(listFile);
         std::printf("List in %s\n", listFileName.c_str());
     } else {
         std::printf("Cannot write %s\n", listFileName.c_str());
