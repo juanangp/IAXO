@@ -16,8 +16,9 @@
 # and not saved: --set preview=true --set save=
 # The map is stored in the output dataset: the slopes in its metadata gainMap, the spectra and fits of the
 # segments and the relative gain of each segment (TH2D relativeGain_0, rest-for-physics-toolkit later than
-# 3.2.0) in RESTDataSetStore/TRestDataSetGainMap/gainMap. Drawn, with a table: ../datasets/GainMapDraw.C,
-#   restRoot -l -b -q -e '.x IAXO/analysis/datasets/GainMapDraw.C+("Dataset_64_MM_GainMap.root")'
+# 3.2.0) in RESTDataSetStore/TRestDataSetGainMap/gainMap. Its summary (the resolution before and after the
+# map, the relative gain and the fit of each segment, tables): ../datasets/GainMapSummary.C,
+#   restRoot -l -b -q -e '.x IAXO/analysis/datasets/GainMapSummary.C+("Dataset_64_MM_GainMap.root")'
 # The same configuration with another dataset (--i) applies the map of the reference (e.g. a 55Fe run of the
 # same gain).
 
