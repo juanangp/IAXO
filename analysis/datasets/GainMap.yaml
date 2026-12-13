@@ -28,9 +28,10 @@ manager:
       readout: ""  # the data readout of the dataset (its manager); its extent is divided in segments
       segments: [4, 4]
       range: [0, 20000]
+      minEntries: 1000  # segments with less events calibrated with the whole readout
       peaks:
         - {energy: "5.9 keV"}  # decreasing energy
-        - {energy: "2.9 keV", range: [4000, 7000]}
+        - {energy: "2.9 keV"}  # its window from the 5.9 keV peak of each segment (gains differ)
 
   # Spectra of the output dataset (no inputFileName)
   gainMapPlots:
