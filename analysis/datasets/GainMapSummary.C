@@ -120,17 +120,20 @@ void GainMapSummary(const std::string& fileName, double window = 0.25, std::stri
     const double reference = TRestPeakFit::GetPeakMean(*full, "g0");
     std::printf("Segments (whole readout: peak %.0f, %.0f events), %zu rejected:\n", reference,
                 full->GetEntries(), gainMap.fRejected.size());
-    std::printf("%3s %3s %-32s %10s %8s %8s %s\n", "x", "y", "Segment (mm)", "Peak", "Gain", "Events", "");
+    std::printf("%3s %3s %-42s %10s %8s %8s %s\n", "x", "y", "Segment (mm)", "Peak", "Gain", "Events",
+                "Rejected (calibrated with the whole readout)");
     for (int i = 0; i < gainMap.GetNumberOfSegmentsX(); i++) {
         for (int j = 0; j < gainMap.GetNumberOfSegmentsY(); j++) {
             TH1D* spectrum = gainMap.GetSegmentSpectrum(i, j);
             if (!spectrum) continue;
             const std::string title = spectrum->GetTitle();
             const double peak = TRestPeakFit::GetPeakMean(*spectrum, "g0");
-            const std::string segment = title.substr(0, title.find(';'));
-            const char* rejected = gainMap.IsRejected(i, j) ? "rejected (whole readout)" : "";
-            std::printf("%3d %3d %-32s %10.0f %8.3f %8.0f %s\n", i, j, segment.c_str(), peak,
-                        peak / reference, spectrum->GetEntries(), rejected);
+            std::string segment = title.substr(0, title.find(';'));
+            segment = segment.substr(0, segment.find(" rejected"));
+            const std::string rejection = gainMap.GetRejection(i, j);
+            std::printf("%3d %3d %-42s %10.0f %8.3f %8.0f %s\n", i, j, segment.c_str(), peak,
+                        peak / reference, spectrum->GetEntries(),
+                        rejection.empty() ? "" : ("rejected: " + rejection).c_str());
         }
     }
     std::printf("Saved %s\n", output.c_str());
