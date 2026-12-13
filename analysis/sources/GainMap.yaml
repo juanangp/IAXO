@@ -1,0 +1,79 @@
+# Gain map of IAXO-D1 with a 37Ar run (TRestDataSetGainMap): the argon fills the gas, so its events
+# illuminate the whole readout (60 x 60 mm), unlike the 55Fe of the nominal calibrations (the centre), and its
+# 2.82 keV line gives point-like events. The extent of the readout is divided in segments x segments; in
+# each one the peak of the energy of the main track (trackAnalysis_MaxTrackEnergy, as Calibration.yaml) is
+# searched in [minADC, maxADC] and fitted in ±peakWindow of it, a line through (0, 0).
+# The reference is the dataset of the run (../datasets/DataSet.yaml, Dataset_<run>_MM.root; SourcesChain.sh
+# writes it in <output dir>/datasets), all its events (no fiducial cut):
+#   restManager --c IAXO/analysis/sources/GainMap.yaml --i Dataset_64_MM.root \
+#       --set reference=Dataset_64_MM.root
+# Output Dataset_<run>_MM_GainMap.root (gainMap_Energy, with the segment of each event, and
+# gainMap_EnergyNoSegmentation, with the whole readout, keV) and GainMap_<run>.pdf (both spectra, the hitmap);
+# shown on the screen and not saved: --set preview=true --set save=
+# The same configuration with another dataset (--i) applies the map of the reference (e.g. a 55Fe run of the
+# same gain). The map and the fit of each segment (restRoot):
+#   TRestDataSetGainMap gainMap;
+#   gainMap.ReadFromFile("Dataset_64_MM_GainMap.root", "gainMap");
+#   gainMap.DrawGainMap();
+#   gainMap.DrawSegmentSpectrum(0, 0);
+
+parameters:
+  reference: "Dataset_Ar37_MM.root"
+  segments: 6                          # per axis: 10 mm
+  minADC: 300                          # as Calibration.yaml
+  maxADC: 20000
+  peakWindow: 0.25
+  save: "GainMap_{run.runNumber}.pdf"  # empty: not saved
+  preview: false                       # true: shown on the screen
+
+manager:
+  class: "TRestManager"
+  name: "manager"
+
+  dataSetProcessing:
+    class: "TRestDataSetProcessManager"
+    inputFileName: "Dataset_Ar37_MM.root"  # --i
+    inputFormat: "Dataset_[sample]_[kind].root"
+    outputFileName: "Dataset_[sample]_[kind]_GainMap.root"  # --o
+
+    gainMap:
+      class: "TRestDataSetGainMap"
+      referenceFileName: "${PARAM:reference}"
+      observable: "trackAnalysis_MaxTrackEnergy"
+      spatialObservableX: "trackAnalysis_MaxTrack_XZ_MeanX"
+      spatialObservableY: "trackAnalysis_MaxTrack_YZ_MeanY"
+      readout: ""  # the data readout of the dataset (its manager)
+      segments: ["${PARAM:segments}", "${PARAM:segments}"]
+      range: ["${PARAM:minADC}", "${PARAM:maxADC}"]
+      nBins: 200
+      window: "${PARAM:peakWindow}"
+      peakSearch: true  # the gain of the segments differs: each peak searched in its own spectrum
+      peaks:
+        - {energy: "2.82 keV"}
+
+  # Spectra and hitmap of the output dataset (no inputFileName)
+  gainMapPlots:
+    class: "TRestAnalysisPlot"
+    previewPlot: "${PARAM:preview}"
+    save: "${PARAM:save}"
+    canvasSize: [1600, 700]
+    canvasDivisions: [2, 1]
+    plots:
+      - name: "Spectrum"
+        xLabel: "Energy (keV)"
+        yLabel: "Counts"
+        legend: true
+        histos:
+          - name: "Segments"
+            variables: [{name: "gainMap_Energy", range: [0, 6], nBins: 120}]
+          - name: "No segmentation"
+            variables: [{name: "gainMap_EnergyNoSegmentation", range: [0, 6], nBins: 120}]
+            lineColor: "kRed+1"
+
+      - name: "Hitmap"
+        xLabel: "X [mm]"
+        yLabel: "Y [mm]"
+        option: "colz"
+        variables:
+          - {name: "trackAnalysis_MaxTrack_XZ_MeanX", range: [-30, 30], nBins: 120}
+          - {name: "trackAnalysis_MaxTrack_YZ_MeanY", range: [-30, 30], nBins: 120}

@@ -77,7 +77,8 @@ dataset (0 to 14 keV, bins of 0.5 keV, rate per cm2) in the fiducial regions of 
 track within 1 cm and 2 cm of the centre (3.14 and 12.57 cm2), without and with the veto cut (below), and
 gives the counts and the rate in each region in the windows of the background, 1 to 7 keV and 1 to 10 keV.
 The calibration by segments of the readout (gain map, `GainMap.yaml`) is not part of the chain: it is for
-special runs (e.g. a calibration illuminating the whole readout).
+special runs (e.g. a calibration illuminating the whole readout): `analysis/sources/GainMap.yaml` makes it
+with a 37Ar run (the 2.82 keV line, the argon in the whole drift volume).
 
 The gain of each strip (`ChannelGain.yaml`, TRestDataSetChannelGain) is fitted on the 55Fe peak of a
 calibrated calibration dataset (the amplitudes of the strips, kept by `DataSet.yaml`): the corrected X and

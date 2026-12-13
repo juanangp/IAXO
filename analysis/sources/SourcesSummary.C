@@ -3,7 +3,9 @@
 // from the energy of its peak, 2.82 keV 37Ar, 41.5 keV 83mKr) the
 // drift field and velocity of its reconstruction (the medium of ../RawToTracks.yaml, set by the options of
 // the run, e.g. runOptions.txt of the setup), the peak of its source (position in ADC and FWHM, the fit of
-// its calibration, metadata calib) and its time and events. A table, and SourcesSummary.pdf with a page per
+// its calibration, metadata calib) and its time and events. The list of the runs (by run number: events,
+// the fitted peak position with its error and the FWHM with its error, the source, the drift field and the
+// time) on the screen and in <output>.txt (SourcesSummary.txt), and SourcesSummary.pdf with a page per
 // source:
 //   1. the position of the peak (ADC) against the drift field: the charge collected (transmission of the
 //      mesh, attachment);
@@ -49,6 +51,7 @@ struct SourceRun {
     double position = NAN;       // ADC
     double positionError = NAN;
     double fwhm = NAN;  // %
+    double fwhmError = NAN;
     double hours = 0;
     long long events = 0;
     std::unique_ptr<TH1D> spectrum;
@@ -117,8 +120,14 @@ void SourcesSummary(const std::string& directory = ".", const std::string& sampl
                 if (peak["energy"]) run.source = peak["energy"].as<double>() < 10 ? "Ar37" : "Kr83";
                 if (peak["position"]) run.position = peak["position"].as<double>();
                 if (peak["fwhm"]) run.fwhm = peak["fwhm"].as<double>();
-                if (peak["fitParameters"] && peak["fitParameters"]["mean"])
-                    run.positionError = peak["fitParameters"]["mean"][1].as<double>();
+                // The errors of the fit: of the mean, and of the FWHM from those of the mean and the sigma
+                const YAML::Node fit = peak["fitParameters"];
+                if (fit && fit["mean"]) run.positionError = fit["mean"][1].as<double>();
+                if (fit && fit["mean"] && fit["sigma"]) {
+                    const double mean = fit["mean"][0].as<double>(), sigma = fit["sigma"][0].as<double>();
+                    run.fwhmError = run.fwhm * std::hypot(fit["sigma"][1].as<double>() / sigma,
+                                                          run.positionError / mean);
+                }
             }
             // The field of the medium in V/mm (the units of rest-for-physics-toolkit)
             const YAML::Node medium = FindMetadata(file, "TRestDetectorMedium");
@@ -145,12 +154,29 @@ void SourcesSummary(const std::string& directory = ".", const std::string& sampl
         return a.run < b.run;
     });
 
-    std::printf("%-6s %6s %12s %14s %8s %9s %16s %8s\n", "Source", "Run", "Field(V/cm)", "Velocity(mm/us)",
-                "Hours", "Events", "Peak (ADC)", "FWHM(%)");
-    for (const auto& run : runs) {
-        std::printf("%-6s %6d %12.1f %14.2f %8.2f %9lld %9.0f +- %4.0f %8.1f\n", run.source.c_str(), run.run,
-                    run.driftField, run.driftVelocity, run.hours, run.events, run.position, run.positionError,
-                    run.fwhm);
+    // The list of the runs, by run number: on the screen and in <output>.txt
+    std::vector<const SourceRun*> byRun;
+    for (const auto& run : runs) byRun.push_back(&run);
+    std::stable_sort(byRun.begin(), byRun.end(),
+                     [](const SourceRun* a, const SourceRun* b) { return a->run < b->run; });
+    std::string listFileName = outputFileName.substr(0, outputFileName.rfind('.'));
+    listFileName += ".txt";
+    FILE* list = std::fopen(listFileName.c_str(), "w");
+    for (FILE* stream : {stdout, list}) {
+        if (!stream) continue;
+        std::fprintf(stream, "%6s %9s %10s %8s %8s %6s %6s %12s %14s %8s\n", "# Run", "Events", "Peak(ADC)",
+                     "Error", "FWHM(%)", "Error", "Source", "Field(V/cm)", "Velocity(mm/us)", "Hours");
+        for (const auto* run : byRun) {
+            std::fprintf(stream, "%6d %9lld %10.1f %8.1f %8.2f %6.2f %6s %12.1f %14.3f %8.2f\n", run->run,
+                         run->events, run->position, run->positionError, run->fwhm, run->fwhmError,
+                         run->source.c_str(), run->driftField, run->driftVelocity, run->hours);
+        }
+    }
+    if (list) {
+        std::fclose(list);
+        std::printf("List in %s\n", listFileName.c_str());
+    } else {
+        std::printf("Cannot write %s\n", listFileName.c_str());
     }
 
     TCanvas canvas("canvas", "", 1500, 500);

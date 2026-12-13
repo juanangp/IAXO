@@ -12,8 +12,8 @@
 #   2. for each run, in <output dir>/datasets, named by its number: its dataset (../datasets/DataSet.yaml,
 #      Dataset_<run>_MM.root), calibrated with itself (Calibration.yaml, Dataset_<run>_MM_Calibrated.root,
 #      EnergySpectrum_<run>_<source>.pdf); then the summary of all the
-#      runs (SourcesSummary.C: peak position and resolution against the drift field, the spectra; table in
-#      logs/summary.log, SourcesSummary.pdf).
+#      runs (SourcesSummary.C: peak position and resolution against the drift field, the spectra; the list
+#      of the runs, events, peak and FWHM fitted, in SourcesSummary.txt, SourcesSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/sources/SourcesChain.sh <data dir> <output dir> <file of source runs> [jobs]
 #   e.g. SETUP=LSC IAXO/analysis/sources/SourcesChain.sh /data/lsc /scratch/sources \
@@ -198,5 +198,5 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
         execute "$logs/summary.log" 0 restRoot -l -b -q -e \
             ".x $config/SourcesSummary.C+(\".\", \"${samples% }\")"
     fi
-    [ "$dryRun" = "1" ] || echo "Datasets, spectra and SourcesSummary.pdf in $outputDir/datasets"
+    [ "$dryRun" = "1" ] || echo "Datasets, spectra, SourcesSummary.txt and .pdf in $outputDir/datasets"
 fi
