@@ -4,6 +4,7 @@
 //   <name>_EnergyNoSegmentation) and after the gain map (calibrated with the segment of each event,
 //   <name>_Energy), fitted on the same events (those with a position) in ±window of the energy of the peak,
 //   with the peak model and background of the map;
+// * the rejected segments (few events, bad fits: calibrated with the whole readout, 0 in the map);
 // * the relative gain of each segment (the position of the first peak over that of the whole readout: the
 //   TH2D relativeGain_0 stored in the dataset, or computed from the stored spectra if the dataset is of a
 //   rest-for-physics-toolkit without it), and the spectrum of each segment with its fit.
@@ -117,16 +118,19 @@ void GainMapSummary(const std::string& fileName, double window = 0.25, std::stri
     segmentsCanvas.Print((output + ")").c_str());
 
     const double reference = TRestPeakFit::GetPeakMean(*full, "g0");
-    std::printf("Segments (whole readout: peak %.0f, %.0f events):\n", reference, full->GetEntries());
-    std::printf("%3s %3s %-32s %10s %8s %8s\n", "x", "y", "Segment (mm)", "Peak", "Gain", "Events");
+    std::printf("Segments (whole readout: peak %.0f, %.0f events), %zu rejected:\n", reference,
+                full->GetEntries(), gainMap.fRejected.size());
+    std::printf("%3s %3s %-32s %10s %8s %8s %s\n", "x", "y", "Segment (mm)", "Peak", "Gain", "Events", "");
     for (int i = 0; i < gainMap.GetNumberOfSegmentsX(); i++) {
         for (int j = 0; j < gainMap.GetNumberOfSegmentsY(); j++) {
             TH1D* spectrum = gainMap.GetSegmentSpectrum(i, j);
             if (!spectrum) continue;
             const std::string title = spectrum->GetTitle();
             const double peak = TRestPeakFit::GetPeakMean(*spectrum, "g0");
-            std::printf("%3d %3d %-32s %10.0f %8.3f %8.0f\n", i, j, title.substr(0, title.find(';')).c_str(),
-                        peak, peak / reference, spectrum->GetEntries());
+            const std::string segment = title.substr(0, title.find(';'));
+            const char* rejected = gainMap.IsRejected(i, j) ? "rejected (whole readout)" : "";
+            std::printf("%3d %3d %-32s %10.0f %8.3f %8.0f %s\n", i, j, segment.c_str(), peak,
+                        peak / reference, spectrum->GetEntries(), rejected);
         }
     }
     std::printf("Saved %s\n", output.c_str());
