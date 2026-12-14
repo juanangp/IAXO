@@ -22,6 +22,7 @@ parameters:
   calibration: "Dataset_Calibration_MM.root"
   observable: "trackAnalysis_MaxTrackEnergy"  # gainMap_Energy: corrected by a gain map (GainMap.yaml)
   maxRange: 20000                      # of the observable (ADC; ~20 for gainMap_Energy, keV of its map)
+  inputFormat: "Dataset_[sample]_[kind].root"  # Dataset_[sample]_[kind]_GainMap.root: a GainMap.yaml output
 
 manager:
   class: "TRestManager"
@@ -32,7 +33,7 @@ manager:
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
     inputFileName: "Dataset_Calibration_MM.root"  # --i
-    inputFormat: "Dataset_[sample]_[kind].root"
+    inputFormat: "${PARAM:inputFormat}"
     outputFileName: "Dataset_[sample]_[kind]_Calibrated.root"  # --o
 
     # Calibration of the whole detector: calib_Energy. With a pattern, e.g. "D_*_Calibration.root", and

@@ -11,6 +11,7 @@
 
 parameters:
   vetoDataSet: "Dataset_Background_Veto.root"
+  inputFormat: "Dataset_[sample]_MM.root"  # Dataset_[sample]_MM_GainMap.root: corrected by a gain map
 
 manager:
   class: "TRestManager"
@@ -19,7 +20,7 @@ manager:
   dataSetProcessing:
     class: "TRestDataSetProcessManager"
     inputFileName: "Dataset_Background_MM.root"  # --i
-    inputFormat: "Dataset_[sample]_MM.root"
+    inputFormat: "${PARAM:inputFormat}"
     outputFileName: "Dataset_[sample]_Combined.root"  # --o
 
     vetoCombine:

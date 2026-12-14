@@ -286,14 +286,14 @@ makeDataSets() {
     if [ "$vetoes" = "0" ]; then
         execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
             --i "$mm" --o "Dataset_${sample}_MM_Calibrated.root" --set calibration="$calibrationDataSet" \
-            $calibrationOptions || runFailed=1
+            --set inputFormat="Dataset_[sample]_${mm#Dataset_${sample}_}" $calibrationOptions || runFailed=1
         return
     fi
     execute "$logs/dataset_${sample}_Veto.log" 0 restManager --c "$config/datasets/VetoDataSet.yaml" \
         --i "$links/R*_VETO_*.root" --o "Dataset_${sample}_Veto.root" || runFailed=1
     execute "$logs/combine_$sample.log" 0 restManager --c "$config/datasets/Combine.yaml" \
         --i "$mm" --o "Dataset_${sample}_Combined.root" --set vetoDataSet="Dataset_${sample}_Veto.root" \
-        || runFailed=1
+        --set inputFormat="Dataset_[sample]_${mm#Dataset_${sample}_}" || runFailed=1
     execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
         --i "Dataset_${sample}_Combined.root" --set calibration="$calibrationDataSet" \
         $calibrationOptions || runFailed=1
