@@ -20,6 +20,8 @@
 
 parameters:
   calibration: "Dataset_Calibration_MM.root"
+  observable: "trackAnalysis_MaxTrackEnergy"  # gainMap_Energy: corrected by a gain map (GainMap.yaml)
+  maxRange: 20000                      # of the observable (ADC; ~20 for gainMap_Energy, keV of its map)
 
 manager:
   class: "TRestManager"
@@ -40,9 +42,9 @@ manager:
       class: "TRestDataSetCalibration"
       referenceFileName: "${PARAM:calibration}"
       cuts: ["fiducial"]
-      observable: "trackAnalysis_MaxTrackEnergy"
+      observable: "${PARAM:observable}"
       nBins: 1024
-      range: [0, 20000]
+      range: [0, "${PARAM:maxRange}"]
       peaks:
         - {energy: "5.9 keV", window: [0.2, 0.05]}  # the maximum of the spectrum, its low energy side
         - {energy: "2.9 keV", window: [0.3, 0.3]}

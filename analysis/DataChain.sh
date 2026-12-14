@@ -55,6 +55,13 @@
 #       191      --set driftField=95V/cm --set sampling=20ns
 #     (values with units without spaces); a run not in the file, only RAW_TO_TRACKS_OPTIONS. A file already
 #     processed is not processed again when its options change: remove its .done marker;
+#   GAIN_MAP: a dataset processed by datasets/GainMap.yaml (or ../sources/GainMap.yaml, e.g. of a 37Ar run),
+#     whose gain map corrects the energy of every run before its calibration: the Micromegas dataset of each
+#     run through datasets/GainMap.yaml with it as reference (Dataset_<sample>_MM_GainMap.root and
+#     GainMap_<sample>.pdf; the map read, not fitted), and gainMap_Energy (keV of the map) calibrated by
+#     the 55Fe of the run instead of the energy of the main track (calib_Energy: each run keeps its own
+#     gain, the map only its inhomogeneities); GAIN_MAP_RANGE, the range of gainMap_Energy in the fits of
+#     the calibration (20 by default, keV of the map); empty (default): no gain map;
 #   APPEND=1: step 2 only on the runs of the pairs added to the file of pairs (state in datasets/state,
 #     ReadPairs.sh): a new calibration, a new background, or a background with another calibration; the
 #     runs already processed are kept. It stops if the configurations of datasets/ or the installation of
@@ -88,6 +95,8 @@ vetoes=${VETOES:-1}
 runOptionsFile=${RUN_OPTIONS:-}
 allRuns=${ALL_RUNS:-0}
 appendRuns=${APPEND:-0}
+gainMap=${GAIN_MAP:-}
+gainMapRange=${GAIN_MAP_RANGE:-20}
 # The kind of the datasets of a run: the Micromegas combined with the vetoes, or the Micromegas alone
 if [ "$vetoes" != "0" ] && [ "$vetoes" != "1" ]; then
     echo "VETOES must be 0 or 1"
@@ -104,6 +113,14 @@ pairsFile=$(realpath -m "$pairsFile")
 logs=$outputDir/logs
 source "$config/ReadPairs.sh"
 source "$config/Common.sh"
+if [ -n "$gainMap" ]; then
+    gainMap=$(realpath -m "$gainMap")
+    if [ ! -f "$gainMap" ]; then
+        echo "No gain map $gainMap (GAIN_MAP)"
+        exit 1
+    fi
+    echo "# Gain map of $gainMap"
+fi
 if [ -n "$runOptionsFile" ]; then
     runOptionsFile=$(realpath -m "$runOptionsFile")
     if [ ! -f "$runOptionsFile" ]; then
@@ -234,11 +251,11 @@ fi
 
 # The datasets of a run from its analysis outputs without the excluded subruns (links in files/<sample>): of
 # the Micromegas and of the vetoes, combined, and calibrated with its calibration; with VETOES=0, of the
-# Micromegas, calibrated
+# Micromegas, calibrated; with GAIN_MAP, the dataset of the Micromegas corrected by the gain map first
 #   makeDataSets <sample> <run> <calibration dataset of the Micromegas>
 makeDataSets() {
     local sample=$1 run=$2 calibrationDataSet=$3
-    local links=files/$sample name subrun veto
+    local links=files/$sample name subrun veto mm=Dataset_${sample}_MM.root calibrationOptions=""
     doCommand mkdir -p "$links"
     # The links of a previous launch (the excluded subruns may have changed)
     doCommand find "$links" -maxdepth 1 -type l -delete
@@ -257,18 +274,29 @@ makeDataSets() {
         [ -f "$veto" ] && doCommand ln -sfn "$veto" "$links/"
     done
     execute "$logs/dataset_${sample}_MM.log" 0 restManager --c "$config/datasets/DataSet.yaml" \
-        --i "$links/R*_ANA_*.root" --o "Dataset_${sample}_MM.root" || runFailed=1
+        --i "$links/R*_ANA_*.root" --o "$mm" || runFailed=1
+    if [ -n "$gainMap" ]; then
+        execute "$logs/gainmap_$sample.log" 0 restManager --c "$config/datasets/GainMap.yaml" --i "$mm" \
+            --o "Dataset_${sample}_MM_GainMap.root" --set reference="$gainMap" \
+            --set save="GainMap_$sample.pdf" || runFailed=1
+        mm=Dataset_${sample}_MM_GainMap.root
+        calibrationDataSet=${calibrationDataSet%.root}_GainMap.root
+        calibrationOptions="--set observable=gainMap_Energy --set maxRange=$gainMapRange"
+    fi
     if [ "$vetoes" = "0" ]; then
         execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
-            --i "Dataset_${sample}_MM.root" --set calibration="$calibrationDataSet" || runFailed=1
+            --i "$mm" --o "Dataset_${sample}_MM_Calibrated.root" --set calibration="$calibrationDataSet" \
+            $calibrationOptions || runFailed=1
         return
     fi
     execute "$logs/dataset_${sample}_Veto.log" 0 restManager --c "$config/datasets/VetoDataSet.yaml" \
         --i "$links/R*_VETO_*.root" --o "Dataset_${sample}_Veto.root" || runFailed=1
     execute "$logs/combine_$sample.log" 0 restManager --c "$config/datasets/Combine.yaml" \
-        --i "Dataset_${sample}_MM.root" --set vetoDataSet="Dataset_${sample}_Veto.root" || runFailed=1
+        --i "$mm" --o "Dataset_${sample}_Combined.root" --set vetoDataSet="Dataset_${sample}_Veto.root" \
+        || runFailed=1
     execute "$logs/calibration_$sample.log" 0 restManager --c "$config/datasets/Calibration.yaml" \
-        --i "Dataset_${sample}_Combined.root" --set calibration="$calibrationDataSet" || runFailed=1
+        --i "Dataset_${sample}_Combined.root" --set calibration="$calibrationDataSet" \
+        $calibrationOptions || runFailed=1
 }
 
 # Whether the datasets of a run are to be made: always in a complete launch; with APPEND=1, if its state
@@ -299,7 +327,7 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
     plotVetoes=true
     [ "$vetoes" = "0" ] && plotVetoes=false
     stateDir=$outputDir/datasets/state
-    signature=$(analysisSignature "$config" "$vetoes")
+    signature=$(analysisSignature "$config" "$vetoes gainMap ${gainMap:--} $gainMapRange")
     if [ "$appendRuns" = "1" ]; then
         # The runs already processed must have been processed as they would be now
         if [ ! -f "$stateDir/signature" ] || [ "$(cat "$stateDir/signature")" != "$signature" ]; then

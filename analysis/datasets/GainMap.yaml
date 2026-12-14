@@ -9,6 +9,10 @@
 # (output Dataset_Calibration_MM_GainMap.root and GainMap.pdf). The same configuration with another dataset
 # (--i) applies the map of the reference (referenceFileName, or restManager --r gainMap=<dataset>).
 
+parameters:
+  reference: "Dataset_Calibration_MM.root"  # a dataset processed by this file: its gain map applied
+  save: "GainMap.pdf"
+
 manager:
   class: "TRestManager"
   name: "manager"
@@ -21,14 +25,14 @@ manager:
 
     gainMap:
       class: "TRestDataSetGainMap"
-      referenceFileName: "Dataset_Calibration_MM.root"
+      referenceFileName: "${PARAM:reference}"
       observable: "trackAnalysis_MaxTrackEnergy"
       spatialObservableX: "trackAnalysis_MaxTrack_XZ_MeanX"
       spatialObservableY: "trackAnalysis_MaxTrack_YZ_MeanY"
       readout: ""  # the data readout of the dataset (its manager); its extent is divided in segments
       segments: [4, 4]
       range: [0, 20000]
-      minEntries: 1000  # segments with less events calibrated with the whole readout
+      minEntries: 500  # segments or peak windows with less events: calibrated with the whole readout
       peaks:
         - {energy: "5.9 keV"}  # decreasing energy
         - {energy: "2.9 keV"}  # its window from the 5.9 keV peak of each segment (gains differ)
@@ -39,7 +43,7 @@ manager:
     previewPlot: false
     canvasSize: [800, 600]
     canvasDivisions: [1, 1]
-    save: "GainMap.pdf"
+    save: "${PARAM:save}"
     plots:
       - name: "GainMap"
         xLabel: "Energy (keV)"
