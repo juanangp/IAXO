@@ -438,7 +438,7 @@ plots after the veto cut and the veto peaks of the events selected (`VetoWindowE
 cut would reject them. `simulations/RunSimulations.sh` runs all the simulated backgrounds in parallel
 (in a terminal that stays open: it lasts days): the 55Fe first, then the contaminations, the
 environmental gammas, the muons and neutrons of CRY from their restG4 files, and the neutrons of HENSA and
-the gammas of CRY simulated by restG4 before their chain (`HENSA_EVENTS`, 40000 by default: ~1270 h of the
+the gammas of CRY simulated by restG4 before their chain (`HENSA_EVENTS`, 40000 by default: ~1750 h of the
 IAXOLab; `GAMMAS_EVENTS`, 20000). The BDT is the one of the Micromegas alone trained with the data by
 `HighLevel.sh`, its calibration the reference of the selection:
 
@@ -460,10 +460,12 @@ are its background per decay, scaled by the activity of the volume in the backgr
 activity in the simulation (`Contamination.yaml --set activity="2 mBq"`, the specific activity times the
 mass of the volume), its exposure is the decays over the activity and `BackgroundPlots.yaml --set
 time=exposureTime` gives its rate directly. The exposure of the cosmic rays needs the units of the content
-of their spectra (the title of the z axis, e.g. "Counts / s / cm2"); `simulations/cosmics/SetFluxUnits.C`
-sets it in the histograms of the legacy files without one. With vetoes (cosmic rays, `Cosmics.yaml`, e.g.
-the muons of CRY), the Micromegas and the vetoes of the same restG4 file are processed apart and combined,
-calibrated and selected by the BDT of the Micromegas alone as the simulations without vetoes, and
+of their spectra (the title of the z axis, e.g. "Counts / s / cm2", through a horizontal surface as the
+spectra of CRY); `simulations/cosmics/SetFluxUnits.C` converted the legacy files of HENSA (omnidirectional
+fluxes read as horizontal: exposures 1.5 times too short before 2026-12-16). With vetoes (cosmic rays,
+`Cosmics.yaml`, e.g. the muons of CRY), the Micromegas and the vetoes of the same restG4 file are processed
+apart and combined, calibrated and selected by the BDT of the Micromegas alone as the simulations without
+vetoes, and
 `BackgroundPlots.yaml` gives the rate with the exposure of the simulation (`exposureTime`, the real time it
 represents, written by restG4 and kept by the chain) without and with the veto cut: the efficiency of the
 vetoes for the events like X-rays:

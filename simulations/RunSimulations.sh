@@ -19,10 +19,10 @@
 # the jobs waiting for it.
 # Environment variables: BDT, BDT_REFERENCE (SimulationChain.sh; without them only the log odds); G4_DIR
 # (folder of the restG4 files of 2, the launch folder by default); THREADS (32, of each chain); G4_THREADS
-# (96, of each restG4); HENSA_EVENTS (40000: ~1270 h of the IAXOLab, twice the 633.5 h of the four pairs of
-# data; 88 events in 2.8 h); HENSA_SPECTRUM (hensa_cosmics_indoor_10gev_sincos2); GAMMAS_EVENTS (20000, as
-# the neutrons of CRY: 1367 h); G4_TIME (130h); SAMPLES (the samples of 2 and 3, all by default, e.g.
-# SAMPLES="NeutronsHENSA GammasCRY"); DRY_RUN=1 prints the commands.
+# (96, of each restG4); HENSA_EVENTS (40000: ~1750 h of the IAXOLab, ~2.8 times the 633.5 h of the four
+# pairs of data; 2.2 days with 96 threads); HENSA_SPECTRUM (hensa_cosmics_indoor_10gev_sincos2);
+# GAMMAS_EVENTS (20000, as the neutrons of CRY: 1367 h); G4_TIME (130h); SAMPLES (the samples of 2 and 3,
+# all by default, e.g. SAMPLES="NeutronsHENSA GammasCRY"); DRY_RUN=1 prints the commands.
 
 set -uo pipefail
 

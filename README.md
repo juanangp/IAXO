@@ -20,7 +20,7 @@ without submodules: `geometry/`, `readouts/`, `simulations/` and `analysis/`.
 | `simulations/Contamination.yaml` | restG4: radioactive decays in a volume of the setup (materials, radon). |
 | `simulations/Cosmics.yaml` | restG4: cosmic rays, the showers of CRY (called by restG4) or the neutrons of HENSA (`simulations/cosmics/`). |
 | `simulations/CosmicRates.C` | Rate of the events of the cosmic simulations per second simulated. |
-| `simulations/cosmics/SetFluxUnits.C` | Units of the content of the spectra of HENSA (title of their z axis), for their exposure. |
+| `simulations/cosmics/SetFluxUnits.C` | The spectra of HENSA (omnidirectional) as fluxes through a horizontal surface with their units, for their exposure. |
 | `simulations/Environmental.yaml` | restG4: environmental gammas, neutrons and electrons from a sphere. |
 | `simulations/NaI.yaml` | restG4: the NaI scintillator, with the sphere of the environmental gammas or neutrons, or a pencil beam of gammas (its response), for the flux of the gammas of the laboratory. |
 | `simulations/gammas/EnvironmentalLines.C` | Gamma lines of K40 and of the chains of U238 and Th232 (`EnvironmentalLines.root`), sources of the templates of the NaI (`NaI.yaml --set spectrum=`). |
