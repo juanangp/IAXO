@@ -82,3 +82,19 @@ vetoes:
   class: "TRestCut"
   conditions:
     noVeto: "vetoCoincidentTrigger == 0 && vetoLargeTrigger == 0"
+
+# A neutron cut, applied with the veto cut (2026-12-18): an event is also rejected if the vetoes have, from 3
+# to 30 us after the trigger, two peaks within 0.5 us (vetoCoincidentDelayed of VetoDataSet.yaml): the
+# gammas of the capture of a neutron in the cadmium of the vetoes, seen by several of them at once (the
+# neutrons thermalize and are captured with a time constant of about 40 us in the simulations). The
+# simulated cosmic neutrons passing the veto cut have no prompt veto signal (they are mostly evaporation
+# neutrons of 0.1-1 MeV made in the lead by neutrons over 10 MeV, docs/Datasets.md), but most of them have
+# such a pair: the cut rejects 68 % of those of HENSA in r < 2 cm and 1-10 keV (163 to 52). Its cost on the
+# X-rays is that of the accidental pairs in the window: the calibration 344 passing the veto cut, 0.959,
+# passes both 0.864. From 3 to 60 us it would reject 75 % of those neutrons for 0.770 of the X-rays.
+# The data have no excess of delayed pairs over the accidentals in the events passing the veto cut
+# (2026-12-03): until the simulated neutrons agree with the data, it is a check, not the default cut.
+neutrons:
+  class: "TRestCut"
+  conditions:
+    noCapture: "vetoCoincidentDelayed == 0"

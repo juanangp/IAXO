@@ -182,7 +182,8 @@ them with its maximum over 5 sigmas, then its peaks over 20 ADC, one per pulse (
 - the peaks out of the window, before the trigger or delayed (e.g. neutron captures), are not used: in the
   events passing the cut there is no excess of groups of vetoes before or after the trigger (a wider window
   or a sliding window of groups of vetoes rejected a few more events at the cost of more accidentals; with
-  all the pairs, below);
+  all the pairs, below). The neutron cut (`cuts.yaml: neutrons`, 2026-12-18) adds the pairs within 0.5 us
+  from 3 to 30 us, the captures of the simulated neutrons, as a check ([Simulations](#simulations));
 - the events without veto peaks pass, also those without veto data.
 
 The veto peaks out of the window (`analysis/datasets/VetoWindows.C`, in the folder of the datasets): the
@@ -575,6 +576,26 @@ data with it (simulations of 2026-12-18, with the quenching of the gas and of th
     accidentals, and r < 2 cm agrees with the accidentals ([The veto cut](#the-veto-cut)).
   - Either the simulated flux of neutrons reaching the Micromegas or the response of the vetoes to them is
     too large.
+- Monte Carlo truth of the 240 neutrons of CRY passing the veto cut (1-10 keV, readout; restG4 file joined
+  by eventID; the visible energy with the Birks quenching of the chain, which reproduces its
+  `g4Ana_vetoes_Energy`; about 0.19 to 0.29 ADC per keVee along the scintillators, so 20 ADC is 70 to 110
+  keVee and 1400 ADC 5 to 7 MeVee):
+  - 167 (70 %) cannot be rejected by the veto cut: no two read vetoes over ~150 keVee within 0.5 us at the
+    trigger, none over ~5 MeVee. 67 of them leave less than 150 keVee in the read vetoes, and 100 a single
+    veto, 64 with 0.15 to 1 MeVee and 36 with 1 to 5 MeVee. In 27 of them, more than 150 keVee went to the
+    vetoes without readout (the eight not mounted, which stay in the geometry, and V32).
+  - The neutron reaching the gas was made in the lead in 82 of them, in the copper box in 21, in the chamber
+    in 25. In 35 it is the primary itself. 96 of them have 0.1 to 1 MeV (evaporation neutrons), and 161 of
+    the 167 come from a primary over 10 MeV (95 of 0.1 to 1 GeV): a neutron of high energy crosses the
+    vetoes without a signal and breaks a nucleus of the lead, whose neutrons reach the Micromegas. A veto cut
+    cannot see them; a moderator between the lead and the chamber would.
+  - 38 (16 %) have a prompt signal in a read veto that the veto cut would reject, lost by the peak finder
+    (`vetoPeaks` of `VetoAnalysis.yaml`: one peak per pulse, `distance: 5 us`, against the secondary peaks
+    of the muon pulses). A later pulse in the same veto, within 5 us (the gammas of a capture, a late
+    recoil), wins: e.g. the event 134485093, 1.43 MeVee of recoil protons in Top L1 N3 at -0.1 us and a
+    gamma at 4.0 us, a single peak at 5.2 us.
+  - 35 (15 %) would be rejected by the rough thresholds above but have no later peak: the attenuation along
+    the scintillator or the threshold of 20 ADC.
 - Other veto cuts, on the neutrons of HENSA passing the veto cut in r < 2 cm (163) and on the events of the
   calibration 344 (the fraction passing, 0.959 with the veto cut, lost by the accidentals):
 
@@ -583,9 +604,15 @@ data with it (simulations of 2026-12-18, with the quenching of the gas and of th
   | A peak over 300 ADC instead of 1400 | 151 | 0.890 |
   | Any peak at the trigger | 89 | 0.770 |
   | Also a pair within 0.5 us from 3 to 30 us | 52 | 0.864 |
+  | Also a pair within 0.5 us from 3 to 60 us | 41 | 0.770 |
   | Also any peak from 3 to 30 us | 36 | 0.187 |
 
-  As long as the data show no excess of delayed peaks, a cut on them only loses X-rays.
+  The pair from 3 to 30 us is the neutron cut (`cuts.yaml: neutrons`, column `vetoCoincidentDelayed` of
+  `VetoDataSet.yaml`), applied with the veto cut in the third row of `BackgroundPlots.yaml` (1-10 keV) and
+  in its spectra. It is a check, not the default: as long as the data show no excess of delayed pairs, it
+  only loses X-rays (10 %). The datasets made before 2026-12-18 have no `vetoCoincidentDelayed`: their
+  veto datasets and the following ones are made again (`STEP=datasets` of `DataChain.sh` and
+  `SimulationChain.sh`).
 
 Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
 includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.

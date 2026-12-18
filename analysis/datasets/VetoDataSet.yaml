@@ -44,7 +44,9 @@ manager:
     #     BDT of the Micromegas and passing the cut with the saturation (3500 ADC) instead (2026-12-02);
     #   - vetoPeaksDelayed3to10us, vetoPeaksDelayed10to30us, vetoPeaksDelayed30to60us: after the trigger,
     #     e.g. the capture of a neutron in the cadmium of the vetoes, delayed from the muon or the recoil of
-    #     the trigger (the signals end ~61 us after the trigger).
+    #     the trigger (the signals end ~61 us after the trigger);
+    #   - vetoCoincidentDelayed: the pairs within 0.5 us of the peaks from 3 to 30 us, the gammas of the
+    #     capture of a neutron seen by several vetoes at once (the neutron cut, cuts.yaml: neutrons).
     columns:
       vetoPeaksBefore28to10us: "Sum(vetoPeaks_PeaksTime >= -28 && vetoPeaks_PeaksTime < -10)"
       vetoPeaksBefore10to1us: "Sum(vetoPeaks_PeaksTime >= -10 && vetoPeaks_PeaksTime < -1)"
@@ -59,4 +61,9 @@ manager:
       vetoPeaksDelayed3to10us: "Sum(vetoPeaks_PeaksTime >= 3 && vetoPeaks_PeaksTime < 10)"
       vetoPeaksDelayed10to30us: "Sum(vetoPeaks_PeaksTime >= 10 && vetoPeaks_PeaksTime < 30)"
       vetoPeaksDelayed30to60us: "Sum(vetoPeaks_PeaksTime >= 30 && vetoPeaks_PeaksTime < 60)"
+      vetoCoincidentDelayed: "auto peakTimes = vetoPeaks_PeaksTime[vetoPeaks_PeaksTime >= 3 &&
+        vetoPeaks_PeaksTime < 30]; if (peakTimes.size() < 2) return 0;
+        auto pairs = ROOT::VecOps::Combinations(peakTimes, peakTimes);
+        return static_cast<int>(Sum(pairs[0] < pairs[1] &&
+          abs(Take(peakTimes, pairs[0]) - Take(peakTimes, pairs[1])) < 0.5));"
     outputFileName: "Dataset_Veto.root"  # --o
