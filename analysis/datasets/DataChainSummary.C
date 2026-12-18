@@ -74,6 +74,7 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -126,9 +127,14 @@ const char* kRadius2 =
     "trackAnalysis_MaxTrack_XZ_MeanX * trackAnalysis_MaxTrack_XZ_MeanX + "
     "trackAnalysis_MaxTrack_YZ_MeanY * trackAnalysis_MaxTrack_YZ_MeanY";
 const char* kPeak = "calib_Energy > 4 && calib_Energy < 8";
+// The energy ratio cut (cuts.yaml:energyRatio), part of every selection (selectionCuts of Selection.yaml and
+// LogOddsSelection.yaml): the calibration events failing it count as rejected
+const char* kEnergyRatio = "trackAnalysis_MaxTrackEnergyRatio < 0.04";
 // The events of odd eventID (scored by the BDT trained with the even ones) and of even eventID (by the BDT
 // trained with the odd ones), TMVA.yaml folds: 2
 const std::array<const char*, 2> kParities = {"eventID % 2 == 1", "eventID % 2 == 0"};
+// The cut of a selection in each of them (a BDT, a cut per fold; the log odds, the same)
+using FoldCuts = std::array<double, 2>;
 // The peaks of the calibration where the efficiency of the selections is measured: the 55Fe peak (where the
 // cut of the BDT is set) and the escape peak of argon (5.9 - 2.96 keV), in keV
 constexpr std::array<std::pair<double, double>, 2> kEfficiencyWindows = {{{4, 8}, {2.5, 3.5}}};
@@ -228,7 +234,7 @@ struct Pair {
     double peakADC = 0, peakEnergy = 0, fwhm = 0;
     size_t backgroundFiles = 0;  // the files of its background
     // The cut of each method on its calibration
-    double bdtCut[3] = {NAN, NAN, NAN};
+    FoldCuts bdtCut[3] = {{NAN, NAN}, {NAN, NAN}, {NAN, NAN}};  // [odd, even] of kParities
     // The result of each method, and the time of its background (s)
     bool selected[3] = {false, false, false};
     double seconds[3] = {0, 0, 0};
@@ -354,19 +360,44 @@ std::pair<double, double> FitPeak(TH1D& h, double lo, double hi) {
     return {peak.GetParameter(1), std::abs(peak.GetParameter(2))};
 }
 
-// The cut of a method: the score (of kMethods) of the 80 % of its calibration (r < 1 cm, 4-8 keV) with the
-// highest
-double Cut(const std::string& scoreFile, const std::string& score) {
+// The cut of a method, as its selection (TRestDataSetSignalSelection of Selection.yaml and
+// LogOddsSelection.yaml): the score (of kMethods) of the 80 % of its calibration (r < 1 cm, 4-8 keV) with the
+// highest, the events failing the energy ratio cut placed at the lowest score (rejected); a BDT, a cut per
+// fold of eventID ([odd, even], as kParities; folds: 2), the log odds the same for both
+FoldCuts Cut(const std::string& scoreFile, const std::string& score, bool folds) {
     TRestDataSet tmva(scoreFile);
-    auto scores = tmva.GetDataFrame()
-                      .Filter(Fiducial(kRadii[0]))
-                      .Filter(kPeak)
-                      .Define("score", score)
-                      .Take<double>("score");
-    std::vector<double> values = *scores;
-    if (values.empty()) return NAN;
-    std::sort(values.begin(), values.end());
-    return values[static_cast<size_t>(0.2 * (values.size() - 1))];
+    auto frame = tmva.GetDataFrame()
+                     .Filter(Fiducial(kRadii[0]))
+                     .Filter(kPeak)
+                     .Define("score", "(" + std::string(kEnergyRatio) + ") ? " + score +
+                                          " : -std::numeric_limits<double>::infinity()")
+                     .Define("odd", "int(" + std::string(kParities[0]) + ")");
+    auto scores = frame.Take<double>("score");
+    auto odd = frame.Take<int>("odd");
+    std::array<std::vector<double>, 2> values;
+    for (size_t i = 0; i < scores->size(); i++) values[folds && !(*odd)[i] ? 1 : 0].push_back((*scores)[i]);
+    FoldCuts cuts = {NAN, NAN};
+    for (size_t p = 0; p < (folds ? 2 : 1); p++) {
+        auto& v = values[p];
+        if (v.empty()) continue;
+        std::sort(v.begin(), v.end());
+        cuts[p] = v[std::min(static_cast<size_t>(std::floor(0.2 * v.size())), v.size() - 1)];
+    }
+    if (!folds) cuts[1] = cuts[0];
+    return cuts;
+}
+
+// A number in an expression of RDataFrame (full precision, the infinities as C++)
+std::string Number(double x) {
+    if (std::isinf(x)) return x > 0 ? "std::numeric_limits<double>::infinity()"
+                                    : "-std::numeric_limits<double>::infinity()";
+    return Form("%.17g", x);
+}
+
+// The events passing the cut of their fold (Cut) and the energy ratio cut
+std::string Passes(const FoldCuts& cuts) {
+    return "(" + std::string(kEnergyRatio) + ") && score >= ((" + kParities[0] + ") ? " + Number(cuts[0]) +
+           " : " + Number(cuts[1]) + ")";
 }
 
 // A dataset with a score (r < 1 cm): the counts in each window of kEfficiencyWindows, all and passing the
@@ -377,12 +408,12 @@ struct ScoreCounts {
     double parity[2][2][2] = {};  // at the 55Fe peak: [veto cut][odd, even][all, passed]
     std::unique_ptr<TH1D> all, passed[2];
 };
-ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, double cut,
+ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, const FoldCuts& cuts,
                         const std::string& name) {
     ScoreCounts result;
     TRestDataSet tmva(scoreFile);
     auto fiducial = tmva.GetDataFrame().Filter(Fiducial(kRadii[0])).Define("score", score);
-    auto passed = fiducial.Filter("score >= " + std::to_string(cut));
+    auto passed = fiducial.Filter(Passes(cuts));
     auto passedVeto = passed.Filter(NoVeto());
     const ROOT::RDF::TH1DModel model("h", "", kCalibrationBins, 0, kCalibrationMax);
     auto all = fiducial.Histo1D(model, "calib_Energy");
@@ -391,7 +422,7 @@ ScoreCounts CountScores(const std::string& scoreFile, const std::string& score, 
     ROOT::RDF::RResultPtr<ULong64_t> counts[2][3], parity[2][3];  // [window], [parity]; all, passed, + veto
     for (size_t p = 0; p < kParities.size(); p++) {
         auto peak = fiducial.Filter(kPeak).Filter(kParities[p]);
-        auto peakPassed = peak.Filter("score >= " + std::to_string(cut));
+        auto peakPassed = peak.Filter(Passes(cuts));
         parity[p][0] = peak.Count();
         parity[p][1] = peakPassed.Count();
         parity[p][2] = peakPassed.Filter(NoVeto()).Count();
@@ -716,11 +747,12 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
             const Method& method = kMethods[b];
             const std::string calibrationScores = backgroundFile("Calibration" + pair.name, method.name);
             if (!Exists(calibrationScores)) continue;
-            const double cut = Cut(calibrationScores, method.score);
+            const FoldCuts cut = Cut(calibrationScores, method.score, method.bdt);
             pair.bdtCut[b] = cut;
             const std::string backgroundScores = backgroundFile(backgroundSample, method.name);
             const std::string selectedFile = backgroundFile(backgroundSample, method.selected);
-            if (std::isnan(cut) || seconds <= 0 || !Exists(backgroundScores) || !Exists(selectedFile)) {
+            if (std::isnan(cut[0]) || std::isnan(cut[1]) || seconds <= 0 || !Exists(backgroundScores) ||
+                !Exists(selectedFile)) {
                 continue;
             }
             const std::string methodTag = Form("%s_%zu", tag.c_str(), b);
@@ -785,8 +817,9 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
                     c.background.empty() ? "none" : c.background.c_str(), c.backgroundFiles);
     }
 
-    std::printf("\nCalibrations (r < 1 cm); cuts at 80 %% of the calibration: BDT score; "
-                "log odds max,\nthe total log odds of the 80 %% of the calibration with the lowest\n");
+    std::printf("\nCalibrations (r < 1 cm); cuts at 80 %% of the calibration with the energy ratio cut (as "
+                "Selection.yaml):\nBDT score, odd/even eventID (a cut per fold); log odds max, the total "
+                "log odds of the 80 %%\nof the calibration with the lowest\n");
     std::printf("Gain RMS: the spread of the 55Fe peak in ADC of the files of the calibration\n");
     std::printf("%-11s %7s %8s %5s %8s %8s %7s %6s %15s %15s %12s\n", "Calibration", "Cal h", "Cal ev",
                 "Files", "Peak ADC", "Gain RMS", "E keV", "FWHM%", "Cut MM+vetoes", "Cut MM only",
@@ -803,10 +836,12 @@ void DataChainSummary(const std::string& directory = ".", const std::string& pai
         }
         const double mean = n > 0 ? sum / n : NAN;
         const double rms = n > 1 ? std::sqrt(std::max(0.0, sum2 / n - mean * mean)) / mean * 100 : NAN;
-        std::printf("%-11s %7.1f %8lld %5zu %8.0f %8s %7.2f %6.1f %15.3f %15.3f %12.2f\n", c.name.c_str(),
-                    c.calibrationHours, c.calibrationEntries, c.files.size(), c.peakADC,
-                    std::isnan(rms) ? "-" : Form("%.1f%%", rms), c.peakEnergy, c.fwhm, c.bdtCut[0],
-                    c.bdtCut[1], -c.bdtCut[2]);
+        const std::string gainRMS = std::isnan(rms) ? "-" : Form("%.1f%%", rms);
+        const std::string cutBDT = Form("%.3f/%.3f", c.bdtCut[0][0], c.bdtCut[0][1]);
+        const std::string cutBDTMM = Form("%.3f/%.3f", c.bdtCut[1][0], c.bdtCut[1][1]);
+        std::printf("%-11s %7.1f %8lld %5zu %8.0f %8s %7.2f %6.1f %15s %15s %12.2f\n", c.name.c_str(),
+                    c.calibrationHours, c.calibrationEntries, c.files.size(), c.peakADC, gainRMS.c_str(),
+                    c.peakEnergy, c.fwhm, cutBDT.c_str(), cutBDTMM.c_str(), -c.bdtCut[2][0]);
     }
 
     // Each file of the calibrations: the 55Fe peak of the main track in r < 1 cm (ADC) and its FWHM
