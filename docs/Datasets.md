@@ -203,9 +203,10 @@ pattern of the simulated cosmic neutrons that pass the veto cut (below), but as 
 would give. Some candidates have a muon-like peak a few us before the window (e.g. 7.7
 keV, r < 2 cm, 2253 ADC at -3.4 us), as a stopped muon decaying could give, but no more than the accidental
 large peaks (10 for 6.5 in the readout from -10 to -1 us, P = 0.12). The signals of the neutrons in the
-vetoes: a simulation of neutrons with the vetoes (below, with `VetoWindowEvents` on its combined dataset):
-after the veto cut they are not a background in r < 2 cm, and from 10 to 30 us they would add about 2 pairs
-in the readout, not distinguishable from the accidentals.
+vetoes come from simulations of neutrons with the vetoes (below, with `VetoWindowEvents` on their combined
+datasets). With the quenching of the vetoes (2026-12-18), many more simulated neutrons pass the veto cut,
+with delayed pairs: from 10 to 30 us, about 100 in the readout and 30 in r < 2 cm. The data do not show them
+(below).
 
 The vetoes see many accidental peaks, not related to the event (flat in time, from almost every veto; runs
 344 and 346: a large peak in 16 % of the windows of 4 us), so the veto cut also rejects X-rays: its signal
@@ -538,34 +539,56 @@ restRoot -l -b -q -e '.L ../IAXO/analysis/datasets/VetoWindows.C+' \
 The events without energy in the vetoes are not in the output of `Geant4ToRawVetoes.yaml`: in the combined
 dataset they have no veto data (`vetoCombine_matched` 0), counted apart by `VetoWindowEvents`.
 
-The neutrons of CRY (2026-12-06; `Cosmics.yaml --set cryParticles=neutrons`, files `*_cryShowers_neutrons_*`,
-sample NeutronsCRY, the same chain): 20000 events saved, an exposure of 1367 h (the flux of CRY at sea level,
-without the building), scaled to the 633.5 h of the four pairs of data (317/318, 333/334, 340/339+342,
-344/346). The X-ray-like events (log odds, 1-10 keV) and those passing the veto cut, and the data with it:
+The neutrons of CRY (`Cosmics.yaml --set cryParticles=neutrons`, files `*_cryShowers_neutrons_*`, sample
+NeutronsCRY, the same chain): 20000 events saved, an exposure of 1367 h (the flux of CRY at sea level,
+without the building). Those of HENSA (sample NeutronsHENSA): 40000 events, 1748 h of the IAXOLab
+(`SimulationChain.sh` with `TIME=1748`: the restG4 file of 2026-12-14 keeps the exposure of the spectrum
+before `SetFluxUnits.C`). Both scaled to the 633.5 h of the four pairs of data (317/318, 333/334,
+340/339+342, 344/346). The X-ray-like events (log odds, 1-10 keV) and those passing the veto cut, and the
+data with it (simulations of 2026-12-18, with the quenching of the gas and of the vetoes):
 
-| Region | Simulated (in 633.5 h) | Passing the veto cut (in 633.5 h) | Data, veto cut |
-|---|---|---|---|
-| Readout | 335 (155) | 8 (3.7 ± 1.3) | 164 |
-| r < 2 cm | 97 (45) | 0 (< 1.1 at 90 % CL) | 82 |
+| Region | CRY (in 633.5 h) | CRY, veto cut | HENSA (in 633.5 h) | HENSA, veto cut | Data, veto cut |
+|---|---|---|---|---|---|
+| Readout | 926 (429) | 240 (111) | 1858 (673) | 565 (205) | 164 |
+| r < 2 cm | 223 (103) | 60 (28) | 517 (187) | 163 (59) | 82 |
 
-- The X-ray-like events of the neutrons are mostly hadronic showers (a median of 13 veto peaks in the window
-  of the trigger, 203 of 335 with a peak over 1400 ADC): the veto cut rejects 97.6 % of them in the readout,
-  all in r < 2 cm. Without the veto cut they would give 45 events in r < 2 cm (82 in the data with it).
+- The quenching: until 2026-12-18 `TRestGeant4QuenchingProcess` of rest-for-physics-toolkit did not quench
+  the volumes inside the assembly of IAXO-D1, the gas (Lindhard) and the scintillators (Birks, 0.126
+  mm/MeV). With it, more nuclear recoils of the gas fall in 1-10 keV (26 to 43 % more X-ray-like events),
+  and the proton recoils give smaller veto peaks: a median of 3 to 4 veto peaks in the window of the trigger
+  (12 before), 25 to 29 % of the X-ray-like events with one over 1400 ADC (52 % before). The veto cut
+  rejects 68 to 74 % of them, against about 95 % without the quenching (97.6 % in the simulation of CRY of
+  2026-12-06: 8 of 335 passing in the readout, none in r < 2 cm).
+- The events passing the veto cut: half without veto peaks in the window of the trigger, the others with
+  peaks of a median of 130 to 160 ADC and not in pairs (a neutron scattering on a proton of a single veto,
+  its light quenched). They are spread over the readout (median r of 25 to 28 mm), and 83 to 87 % of them
+  have two or more delayed peaks from 3 to 60 us. The delayed peaks decrease with a time constant of about
+  40 us (thermalization and capture in the cadmium layers of the vetoes; the window of 63 us misses the
+  later captures).
 - No veto peak before -4 us: nothing correlated before the trigger, as in the data (the windows before it
   agree with the accidentals).
-- Delayed peaks: 327 of the 335 events have two or more from 3 to 60 us, decreasing with a time constant of
-  about 40 us (thermalization and capture in the cadmium layers of the vetoes; the window of 63 us misses
-  the later captures).
-- The 8 events passing the veto cut are at the border of the readout (r = 23-40 mm), with a small peak (100
-  to 250 ADC) or none in the window of the trigger and delayed groups (8 to 48 us) of 2 to 4 vetoes at once,
-  mostly below 1400 ADC (the gammas of the capture); 3 of them at about 8.5 keV: the pattern of the 9 events
-  of the background 346 with pairs from 10 to 30 us. Expected in the data from 10 to 30 us: 1.9 events with
-  a pair in the readout (4 simulated), for 19 observed and 12.0 accidentals expected (7 ± 4.4 more):
-  compatible, not distinguishable from the accidentals; none in r < 2 cm, as observed. A veto cut extended
-  to the delayed windows would lose more X-rays by the accidentals than the neutrons it would reject.
+- **Disagreement with the data, to be understood before using these simulations in a background model:**
+  - The neutrons of HENSA passing the veto cut would be more than the whole background in the readout (205
+    for 164), and 59 of the 82 events in r < 2 cm.
+  - Their delayed pairs within 0.5 us are not seen in the data. From 10 to 30 us they would give 104 in the
+    readout and 31 in r < 2 cm (those of CRY: 62 and 14). The data have 19 in the readout for 12.0
+    accidentals, and r < 2 cm agrees with the accidentals ([The veto cut](#the-veto-cut)).
+  - Either the simulated flux of neutrons reaching the Micromegas or the response of the vetoes to them is
+    too large.
+- Other veto cuts, on the neutrons of HENSA passing the veto cut in r < 2 cm (163) and on the events of the
+  calibration 344 (the fraction passing, 0.959 with the veto cut, lost by the accidentals):
 
-Not simulated: the building over the laboratory (the spectrum of HENSA in the IAXOLab, above), the
-accidental peaks of the vetoes, their gains and inefficiencies; 8 events passing the veto cut only.
+  | Veto cut | HENSA passing | Calibration 344 passing |
+  |---|---|---|
+  | A peak over 300 ADC instead of 1400 | 151 | 0.890 |
+  | Any peak at the trigger | 89 | 0.770 |
+  | Also a pair within 0.5 us from 3 to 30 us | 52 | 0.864 |
+  | Also any peak from 3 to 30 us | 36 | 0.187 |
+
+  As long as the data show no excess of delayed peaks, a cut on them only loses X-rays.
+
+Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
+includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.
 
 ## Not migrated
 
