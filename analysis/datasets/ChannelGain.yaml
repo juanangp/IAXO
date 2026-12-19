@@ -8,7 +8,7 @@
 # strip multiplied by its gain); the data are not corrected for them (only the energy by position, with
 # the gain map, GainMap.yaml). They need many events: ~0.09 of statistical error per strip with the 2486
 # events of the run 344.
-# The dead strips (DAQ 4443, X -9.75 mm; 4476, Y -3.06 mm; 4602, Y 0.94 mm: no charge, only a small induced
+# The dead strips (DAQ 4443, X -9.25 mm; 4476, Y -3.25 mm; 4602, Y 0.75 mm: no charge, only a small induced
 # signal) are not fitted, and the events near them are not used (their charge is lost there: the strips
 # around would get a higher gain).
 
@@ -23,9 +23,9 @@ manager:
     class: "TRestCut"
     conditions:
       energy: "calib_Energy > 5.2 && calib_Energy < 6.6"
-      deadY1: "abs(trackAnalysis_MaxTrack_YZ_MeanY - 0.9375) > 2"
-      deadY2: "abs(trackAnalysis_MaxTrack_YZ_MeanY + 3.0625) > 2"
-      deadX: "abs(trackAnalysis_MaxTrack_XZ_MeanX + 9.75) > 2"
+      deadY1: "abs(trackAnalysis_MaxTrack_YZ_MeanY - 0.75) > 2"
+      deadY2: "abs(trackAnalysis_MaxTrack_YZ_MeanY + 3.25) > 2"
+      deadX: "abs(trackAnalysis_MaxTrack_XZ_MeanX + 9.25) > 2"
 
   dataSetProcessing:
     class: "TRestDataSetProcessManager"

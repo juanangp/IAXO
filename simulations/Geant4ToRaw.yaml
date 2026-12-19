@@ -140,7 +140,7 @@ manager:
       seed: "${PARAM:seed}"
     hitsToSignal:                      # hits without channel (out of the 60 x 60 mm strips) removed
       class: "TRestDetectorHitsToSignalProcess"
-      deadChannels: [4443, 4476, 4602]  # strips X -9.75, Y -3.06 and Y 0.94 mm: no charge in the data (run
+      deadChannels: [4443, 4476, 4602]  # strips X -9.25, Y -3.25 and Y 0.75 mm: no charge in the data (run
                                         # 344), only a small induced signal (~75 ADC vs ~350 the neighbours)
       deadChannelTransfer: "${PARAM:deadChannelTransfer}"
       channelGains: "${PARAM:channelGains}"
