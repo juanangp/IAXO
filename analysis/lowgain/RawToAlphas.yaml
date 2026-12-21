@@ -1,7 +1,8 @@
 # Reconstruction and analysis of the alpha tracks of the LowGain runs of IAXO-D1 (Micromegas at a low gain,
 # the alphas not saturated; no energy calibration), as AlphaCAMM (its analysis/Analysis.yaml): the raw
 # signals processed as ../RawToTracks.yaml (the same processes up to rawToSignal, copied from it: change both
-# files together), then hits along the whole pulse of each strip (signalToHits by integration windows),
+# files together) with the saturated pulses rebuilt first (recoverSaturation, as AlphaCAMM), then hits along
+# the whole pulse of each strip (signalToHits by integration windows),
 # tracks, their linearization and the line analysis of the main track (origin, end, length, angle,
 # direction along the drift, energy in ADC). Launched by LowGainChain.sh, or e.g.
 #   restManager --c RawToAlphas.yaml --i Run00223_OpenLoop_IAXOD1_LowGain_001.root \
@@ -11,7 +12,9 @@
 # runOptions.txt apply to both), and those of the alphas:
 #   intWindow: the integration window of the hits, a multiple of the sampling; intWindow * the drift
 #     velocity is the Z step of the hits (40 ns * ~3.5 cm/us ~ 1.4 mm), below clusterDistance;
-#   hitThreshold: ADC over the baseline of a point of a signal to give a hit (to tune with the data);
+#   hitThreshold: ADC over the baseline of an integration window to give a hit (to tune with the data):
+#     over the tails of the pulses (about 1 us of a few hundred ADC after the large ones), which lengthen
+#     the tracks along Z;
 #   recoDriftVelocity: the velocity of the time projection of the alphas (as recoDriftVelocity of
 #     AlphaCAMM), tuned with their tracks (LowGainSummary.C: the tracks crossing the whole drift, 30 mm):
 #     each strip gives hits along its whole pulse, a false extent in Z, so it is not the drift velocity of
@@ -31,7 +34,7 @@ parameters:
   driftVelocity: 0                     # 0: the one of the medium at driftField
   timeShifts: ""                       # as ../RawToTracks.yaml (empty: none)
   intWindow: 40 ns
-  hitThreshold: 50
+  hitThreshold: 200
   recoDriftVelocity: 0                 # 0: driftVelocity
 
 manager:
@@ -111,6 +114,17 @@ manager:
     micromegasChannels:
       class: "TRestRawSignalChannelSelectionProcess"
       keepChannelRange: [[4320, 4607]]
+    # The pulses of the alphas that saturate the ADC (4095: a flat top, at least 3 consecutive bins at the
+    # maximum) rebuilt by a fit of the AGET response to their other points (as AlphaCAMM). Before the noise
+    # reduction, which shifts each bin by the common noise: the flat tops would not be flat any more.
+    recoverSaturation:
+      class: "TRestRawSignalRecoverSaturationProcess"
+      minSaturationValue: 3500
+      baselineRange: [20, 140]
+      baselineOption: "robust"
+      nPointsFlat: 5
+      pointsOverThreshold: 7
+      observables: ["SignalsSaturated", "SignalsRecovered", "AddedIntegral"]
     # By groups of 72 channels (the AFTER chips). The real signal that excludes a channel from the estimate
     # of the noise is searched in the bins 10-500 (signalRange): the first bin of the FEMDAQ files of the
     # LSC is ~1650 ADC in every channel (baseline ~250), so with the whole signal no channel was used and
