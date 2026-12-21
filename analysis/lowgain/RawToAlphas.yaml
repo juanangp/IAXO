@@ -11,7 +11,11 @@
 # runOptions.txt apply to both), and those of the alphas:
 #   intWindow: the integration window of the hits, a multiple of the sampling; intWindow * the drift
 #     velocity is the Z step of the hits (40 ns * ~3.5 cm/us ~ 1.4 mm), below clusterDistance;
-#   hitThreshold: ADC over the baseline of a point of a signal to give a hit (to tune with the data).
+#   hitThreshold: ADC over the baseline of a point of a signal to give a hit (to tune with the data);
+#   recoDriftVelocity: the velocity of the time projection of the alphas (as recoDriftVelocity of
+#     AlphaCAMM), tuned with their tracks (LowGainSummary.C: the tracks crossing the whole drift, 30 mm):
+#     each strip gives hits along its whole pulse, a false extent in Z, so it is not the drift velocity of
+#     the gas; 0 (default): driftVelocity (the one of the medium at driftField if 0).
 # input aqs: the LowGain files of mclient have no tag, R<run>_LowGain_Vm_..._Clock_<clock>-<subrun>.aqs
 # (or Low_Gain: a run type with "_" is read from the name, TRestRun).
 # Output: R<run>_<subrun>_ALPHA_..._<type>.root (LowGainChain.sh names it R<run>_<subrun>_ALPHA.root).
@@ -28,6 +32,7 @@ parameters:
   timeShifts: ""                       # as ../RawToTracks.yaml (empty: none)
   intWindow: 40 ns
   hitThreshold: 50
+  recoDriftVelocity: 0                 # 0: driftVelocity
 
 manager:
   class: "TRestManager"
@@ -175,9 +180,11 @@ manager:
       method: "intWindow"
       intWindow: "${PARAM:intWindow}"
       threshold: "${PARAM:hitThreshold}"
-    timeProjection:                    # drift velocity of the medium at its drift field, or driftVelocity
+    timeProjection:                    # recoDriftVelocity, or driftVelocity (0: the medium at driftField)
       class: "TRestDetectorHitsTimeProjectionProcess"
-      driftVelocity: "${PARAM:driftVelocity}"
+      driftVelocity:
+        select: "${PARAM:recoDriftVelocity}"
+        cases: {"0": "${PARAM:driftVelocity}", default: "${PARAM:recoDriftVelocity}"}
     hitsToTrack:
       class: "TRestDetectorHitsToTrackProcess"
       clusterDistance: 3mm             # larger than the Z step of the hits and than the strip pitch

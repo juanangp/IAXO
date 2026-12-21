@@ -31,6 +31,14 @@
 #   PLOT_OPTIONS: options of AlphaPlots.yaml, e.g. "--set maxEnergy=500000";
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
+# Reconstruction velocity of the alphas (recoDriftVelocity of RawToAlphas.yaml; by default the drift
+# velocity of the medium at driftField): the summary gives, for each run, the velocity used and the one
+# that puts the edge of the Z extent of the alphas at the drift length (30 mm). Then each run with its
+# velocity, a line per run in the file of options per run (`<run> --set recoDriftVelocity=<v>mm/us`, before
+# a range that includes the run: the first line of a run is used), its files again (their .done removed):
+#   find <output dir>/<run> -name 'R*_ALPHA.root.done' -delete
+#   SETUP=IAXOLab IAXO/analysis/lowgain/LowGainChain.sh <data dir> <output dir> "<runs>" 16 \
+#       2>&1 | tee lowgain.log
 # Needs bash 4.3 or later (wait -n).
 
 usage="Usage: LowGainChain.sh <data dir> <output dir> <runs, e.g. \"794-803 1010\" or all> [jobs]"

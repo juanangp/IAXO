@@ -9,11 +9,21 @@
 // out of it: the density of the downward alphas (per cm2 and hour) in the window and out of it (15-25 mm),
 // their ratio and the excess of the window (alphas per hour from the whole window over the density out of it)
 // test a contamination of the window, e.g. the radon progeny collected by the cathode or 210Pb.
+// The reconstruction velocity of the alphas (recoDriftVelocity of RawToAlphas.yaml, the driftVelocity of
+// the time projection stored in the dataset): the Z extent of the alphas, |OriginZ - EndZ|, ends at the
+// drift length (30 mm, chamberHeight) for the tracks crossing the whole drift (from the cathode to the mesh
+// or the reverse: the alphas of 6.0 and 7.7 MeV, longer than 30 mm at 1.4 bar; those of 5.3 MeV about it);
+// the Z extent scales with the velocity, so the velocity that puts the edge of that distribution (the
+// highest extent with half of its maximum) at 30 mm is the velocity used times 30 mm / edge, a first value
+// to check with the plot (the false extent of the pulses included, as in AlphaCAMM).
 // A table (runs: files, start, length, events, alphas of each direction with their rate and statistical
-// error, the window over out of it and its excess; all the runs together) and LowGainSummary.pdf, with
+// error, the window over out of it and its excess, the velocity used, the edge and the velocity for 30 mm;
+// all the runs together) and LowGainSummary.pdf, with
 //   1. the rate of each run, each direction;
 //   2. all the runs: the origins of each direction (the window and the fiducial circles) and the density
 //      of the alphas of each direction against the radius of their origin (a colour per run, all in black);
+//   2b. the Z extent of the alphas of each run (normalized to its maximum) with the drift length and its
+//      edge, and the velocity of each run;
 //   3. the energy spectra of each direction (rate per bin, a colour per run);
 //   4. the rate against time of each direction (a colour per run);
 //   5. a page per run: the origins of the alphas of each direction, their energy, length and angle, and the
@@ -23,6 +33,8 @@
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/lowgain/LowGainSummary.C+'
 // or the folder of the datasets and the runs (numbers separated by spaces) as arguments:
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/lowgain/LowGainSummary.C+(".", "794 795 1010")'
+// The velocity of each run for RawToAlphas.yaml: --set recoDriftVelocity=<v>mm/us (LowGainChain.sh,
+// ALPHA_OPTIONS or a file of options per run, RUN_OPTIONS), then the files of the run again.
 // The rates are per hour, over the time of the runs (the sum of the lengths of their files).
 // A contamination of the window that would explain the central excess of the background of the IAXOLab
 // (about 73 events of 1-10 keV in r < 2 cm in 1012.6 h, log odds; docs/Datasets.md), from the simulations
@@ -68,6 +80,10 @@ constexpr double kFiducialRadius = 25;  // mm
 constexpr double kMinEnergy = 1000;     // ADC
 // The window of the cathode (geometry/dimensions.xml: cathodeTeflonDiskHoleRadius), a bin edge of the radius
 constexpr double kWindowRadius = 15;  // mm
+// The drift length (geometry/dimensions.xml: chamberHeight) and the histogram of the Z extent of the alphas
+constexpr double kDriftLength = 30;  // mm
+constexpr int kExtentBins = 90;   // 1 mm
+constexpr double kExtentMax = 90;  // mm
 // The window contamination that would explain the central excess of the background: alphas per hour
 // emitted into the gas (header)
 constexpr double kPb210Alphas = 0.32;
@@ -153,6 +169,40 @@ WindowAlphas WindowOf(const TH1D& radius, double hours) {
     return window;
 }
 
+// The edge of the Z extent of the alphas: the highest extent with half of the maximum (over 5 mm, the short
+// tracks out), 0 if empty
+double ExtentEdge(const TH1D& extent) {
+    double maximum = 0;
+    for (int b = 1; b <= extent.GetNbinsX(); b++) {
+        if (extent.GetBinCenter(b) > 5) maximum = std::max(maximum, extent.GetBinContent(b));
+    }
+    if (maximum <= 0) return 0;
+    for (int b = extent.GetNbinsX(); b >= 1; b--) {
+        if (extent.GetBinContent(b) >= maximum / 2) return extent.GetBinLowEdge(b) + extent.GetBinWidth(b);
+    }
+    return 0;
+}
+
+// The drift velocity (mm/us) of the time projection in the processing of a run of the dataset (written
+// by TRestDetectorHitsTimeProjectionProcess, the one used), 0 if none
+double UsedVelocity(const TRestDataSet& dataSet, size_t runIndex) {
+    const YAML::Node processing = dataSet.GetProcessing(runIndex);
+    for (const auto& manager : processing) {
+        if (!manager.second.IsMap()) continue;
+        for (const auto& process : manager.second) {
+            const YAML::Node& node = process.second;
+            if (!node.IsMap() || !node["class"] || !node["driftVelocity"]) continue;
+            if (node["class"].as<std::string>() != "TRestDetectorHitsTimeProjectionProcess") continue;
+            try {
+                return node["driftVelocity"].as<double>();
+            } catch (const YAML::Exception&) {
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
+
 // The alphas of a direction in a run
 struct Direction {
     long long counts = 0;
@@ -169,6 +219,12 @@ struct Run {
     long long events = 0, alphas = 0;
     std::array<Direction, 2> directions;
     std::unique_ptr<TH2D> lengthEnergy;  // all the alphas
+    std::unique_ptr<TH1D> extent;        // |OriginZ - EndZ| of the alphas with a direction
+    double velocity = 0;                 // mm/us, used (that of the first file; mixed if they differ)
+    bool mixedVelocities = false;
+    double edge = 0;                     // mm, ExtentEdge
+    // The velocity that puts the edge at the drift length, 0 if unknown
+    double TunedVelocity() const { return velocity > 0 && edge > 0 ? velocity * kDriftLength / edge : 0; }
 };
 
 // The runs of the folder: the numbers <N> of Dataset_LowGain<N>.root, in order
@@ -207,6 +263,11 @@ Run ReadRun(const std::string& fileName, int number) {
         }
     }
     run.seconds = dataSet.GetTotalTime();
+    for (size_t i = 0; i < runs.size(); i++) {
+        const double velocity = UsedVelocity(dataSet, i);
+        if (i == 0) run.velocity = velocity;
+        if (std::abs(velocity - run.velocity) > 1e-6 * std::abs(run.velocity)) run.mixedVelocities = true;
+    }
     const double hours = run.seconds / 3600;
     // The bins in time: about kTimeBins in the run, at least an hour each
     const double binSeconds = std::max(3600., (run.end - run.start) / kTimeBins);
@@ -221,11 +282,14 @@ Run ReadRun(const std::string& fileName, int number) {
                       .Define("angle", "double(tckLineAna_Angle)")
                       .Define("x", "double(tckLineAna_OriginX)")
                       .Define("y", "double(tckLineAna_OriginY)")
-                      .Define("r", "sqrt(x * x + y * y)");
+                      .Define("r", "sqrt(x * x + y * y)")
+                      .Define("extent", "std::abs(double(tckLineAna_OriginZ) - double(tckLineAna_EndZ))");
     auto nAlphas = alphas.Count();
     auto lengthEnergy = alphas.Histo2D({"lengthEnergy", "", kLengthBins, 0, kLengthMax, kEnergyBins, 0,
                                         kEnergyMax},
                                        "length", "energy");
+    auto extent = alphas.Filter("tckLineAna_Downwards != 0")
+                      .Histo1D({"extent", "", kExtentBins, 0, kExtentMax}, "extent");
     std::array<ROOT::RDF::RResultPtr<ULong64_t>, 2> counts;
     std::array<ROOT::RDF::RResultPtr<TH1D>, 2> energy, length, angle, time, radius;
     std::array<ROOT::RDF::RResultPtr<TH2D>, 2> origin;
@@ -245,6 +309,8 @@ Run ReadRun(const std::string& fileName, int number) {
     run.alphas = static_cast<long long>(*nAlphas);
     const std::string name = "run" + std::to_string(number);
     run.lengthEnergy = Detach(*lengthEnergy, name + "_lengthEnergy");
+    run.extent = Detach(*extent, name + "_extent");
+    run.edge = ExtentEdge(*run.extent);
     for (size_t d = 0; d < kDirections.size(); d++) {
         auto& direction = run.directions[d];
         const std::string tag = name + "_" + kDirections[d].second;
@@ -379,6 +445,17 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
                 "kept by the reconstruction and the cuts.\n",
                 kPb210Alphas, kRadonProgenyAlphas);
 
+    // Table of the reconstruction velocity
+    std::printf("\nReconstruction velocity (driftVelocity of the time projection, * if the files of the run\n"
+                "differ: that of the first one); edge of the Z extent of the alphas and the velocity that\n"
+                "puts it at the drift length (%.0f mm), for recoDriftVelocity of RawToAlphas.yaml:\n\n",
+                kDriftLength);
+    std::printf("%5s  %14s %14s %18s\n", "Run", "Used (mm/us)", "Edge (mm)", "For 30 mm (mm/us)");
+    for (const auto& run : runs) {
+        std::printf("%5d  %13.2f%1s %14.1f %18.2f\n", run.number, run.velocity,
+                    run.mixedVelocities ? "*" : "", run.edge, run.TunedVelocity());
+    }
+
     TCanvas canvas("canvas", "", 1600, 1000);
     const std::string pdf = outputFileName;
     canvas.Print((pdf + "[").c_str());
@@ -471,6 +548,71 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
             keep.push_back(std::move(legend));
             for (auto& h : densities) keep.push_back(std::move(h));
         }
+        canvas.Print(pdf.c_str());
+    }
+
+    // 2b. The Z extent of the alphas of each run (normalized to its maximum) and the velocity of each run
+    {
+        canvas.Clear();
+        canvas.Divide(2, 1);
+        canvas.cd(1);
+        gPad->SetGrid();
+        auto legend = std::make_unique<TLegend>(0.5, 0.6, 0.88, 0.88);
+        legend->SetTextSize(0.03);
+        std::vector<std::unique_ptr<TH1D>> extents;
+        for (size_t i = 0; i < runs.size(); i++) {
+            auto h = Detach(*runs[i].extent, Form("extentNorm%zu", i));
+            if (h->GetMaximum() > 0) h->Scale(1 / h->GetMaximum());
+            h->SetTitle("Z extent of the alphas, |OriginZ - EndZ|");
+            h->SetMinimum(0);
+            h->SetMaximum(1.2);
+            DrawHistogram(*h, "Z extent (mm)", "Alphas (maximum 1)", Color(i), i == 0 ? "hist" : "hist same");
+            legend->AddEntry(h.get(), Form("Run %d: edge %.1f mm, %.2f mm/us", runs[i].number, runs[i].edge,
+                                           runs[i].velocity),
+                             "l");
+            extents.push_back(std::move(h));
+        }
+        auto drift = std::make_unique<TLine>(kDriftLength, 0, kDriftLength, 1.2);
+        drift->SetLineStyle(2);
+        drift->SetLineWidth(2);
+        drift->Draw();
+        legend->Draw();
+        keep.push_back(std::move(drift));
+        keep.push_back(std::move(legend));
+        for (auto& h : extents) keep.push_back(std::move(h));
+
+        canvas.cd(2);
+        gPad->SetGrid();
+        std::array<std::unique_ptr<TGraphErrors>, 2> graphs = {std::make_unique<TGraphErrors>(),
+                                                               std::make_unique<TGraphErrors>()};
+        double maximum = 0;
+        for (size_t i = 0; i < runs.size(); i++) {
+            graphs[0]->SetPoint(i, i + 1, runs[i].velocity);
+            graphs[1]->SetPoint(i, i + 1, runs[i].TunedVelocity());
+            maximum = std::max({maximum, runs[i].velocity, runs[i].TunedVelocity()});
+        }
+        auto frame = std::make_unique<TH1D>("velocityFrame", ";Run;Velocity (mm/us)",
+                                            static_cast<int>(runs.size()), 0.5, runs.size() + 0.5);
+        frame->SetDirectory(nullptr);
+        for (size_t i = 0; i < runs.size(); i++) {
+            frame->GetXaxis()->SetBinLabel(i + 1, std::to_string(runs[i].number).c_str());
+        }
+        frame->SetMinimum(0);
+        frame->SetMaximum(maximum > 0 ? 1.2 * maximum : 1);
+        frame->Draw("axis");
+        PadTitle("Reconstruction velocity", keep);
+        auto velocityLegend = std::make_unique<TLegend>(0.6, 0.8, 0.88, 0.88);
+        const std::array<const char*, 2> names = {"Used", "Edge at 30 mm"};
+        for (size_t k = 0; k < graphs.size(); k++) {
+            graphs[k]->SetMarkerStyle(20 + k);
+            graphs[k]->SetMarkerColor(k == 0 ? kBlue + 1 : kRed + 1);
+            graphs[k]->Draw("P");
+            velocityLegend->AddEntry(graphs[k].get(), names[k], "p");
+        }
+        velocityLegend->Draw();
+        keep.push_back(std::move(velocityLegend));
+        keep.push_back(std::move(frame));
+        for (auto& g : graphs) keep.push_back(std::move(g));
         canvas.Print(pdf.c_str());
     }
 
