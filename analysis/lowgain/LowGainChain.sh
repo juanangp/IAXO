@@ -9,7 +9,9 @@
 #      again after a stop;
 #   2. for each run, in <output dir>/datasets: its dataset (DataSet.yaml, Dataset_LowGain<run>.root) and its
 #      plots (AlphaPlots.yaml, AlphaPlots_LowGain<run>.pdf: origins, spectra, lengths, angles and rates of
-#      the alphas of each direction along the drift).
+#      the alphas of each direction along the drift); then the summary of the runs (LowGainSummary.C:
+#      rates, the alphas from the cathode in its window and out of it; the table in logs/summary.log,
+#      datasets/LowGainSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/lowgain/LowGainChain.sh <data dir> <output dir> <runs> [jobs]
 #   e.g. SETUP=LSC IAXO/analysis/lowgain/LowGainChain.sh /data/lsc /scratch/lowgain "794-803 1010" 16 \
@@ -136,5 +138,8 @@ if [ "$step" = "all" ] || [ "$step" = "datasets" ]; then
             --set sample="$sample" $PLOT_OPTIONS || failed=1
     done
     [ "$failed" = "0" ] || echo "FAILED datasets or plots of some runs (logs in $logs)"
-    [ "$dryRun" = "1" ] || echo "Datasets and AlphaPlots_LowGain<run>.pdf in $outputDir/datasets"
+    # Summary of the runs: table and LowGainSummary.pdf (LowGainSummary.C)
+    execute "$logs/summary.log" 0 restRoot -l -b -q -e ".x $config/LowGainSummary.C+(\".\", \"${runs% }\")"
+    [ "$dryRun" = "1" ] || echo "Datasets, AlphaPlots_LowGain<run>.pdf and LowGainSummary.pdf in" \
+        "$outputDir/datasets"
 fi
