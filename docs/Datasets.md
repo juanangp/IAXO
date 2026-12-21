@@ -665,6 +665,79 @@ readout), 2 to 3 % of the background of the data in r < 2 cm (6 % in the readout
 argon is not one of its main components (out of r < 2 cm the data have 11 times as many events: 160 for
 14.0). Without a topological selection it would be: 520 events in the readout, more than the data.
 
+The contamination of the window of the cathode (samples Pb210Window and Po218Window, 2026-12-21), the
+hypothesis of the central excess of the data (in r < 2 cm, 73 +- 14 events of 1-10 keV over the density out
+of it, log odds and veto cut): the aluminium of the aluminised mylar window (`cathodeWindowAluminiumVolume`,
+40 nm on the gas side, r < 15 mm, 7.07 cm2, all of it above the readout), at a reference activity of 1 mBq
+(the rates scale with it), 200000 events with energy in the gas each:
+
+- Pb210Window: 210Pb with 210Bi and 210Po in equilibrium (96967 decays, an exposure of 9.70e7 s);
+- Po218Window: the 222Rn progeny collected by the cathode, from 218Po to 210Pb (`stopIsotope`: 214Pb,
+  214Bi, 214Po; 79448 decays, an exposure of 7.94e7 s).
+
+```bash
+restG4 IAXO/simulations/Contamination.yaml --set isotope=Pb210 --set volume=cathodeWindowAluminiumVolume \
+    --set activity="1 mBq" -e 200000 -t 32 -o Run00001_Pb210_cathodeWindowAluminiumVolume_IAXO.root \
+    2>&1 | tee g4_pb210_window.log
+IAXO/simulations/SimulationChain.sh simulations Pb210Window \
+    Run00001_Pb210_cathodeWindowAluminiumVolume_IAXO.root 2>&1 | tee chain_pb210window.log
+restG4 IAXO/simulations/Contamination.yaml --set isotope=Po218 --set volume=cathodeWindowAluminiumVolume \
+    --set stopIsotope=Pb210 --set activity="1 mBq" -e 200000 -t 32 \
+    -o Run00001_Po218_cathodeWindowAluminiumVolume_IAXO.root 2>&1 | tee g4_po218_window.log
+IAXO/simulations/SimulationChain.sh simulations Po218Window \
+    Run00001_Po218_cathodeWindowAluminiumVolume_IAXO.root 2>&1 | tee chain_po218window.log
+```
+
+In 1-10 keV, per mBq, scaled to the 1012.6 h of the data (almost all in r < 2 cm: the events come from the
+window):
+
+| Region | 210Pb, log odds | 210Pb, BDT | Rn progeny, log odds | Rn progeny, BDT | Data (log odds, veto cut) |
+|---|---|---|---|---|---|
+| Readout | 404.7 | 414.6 | 74.6 | 78.9 | 319 |
+| r < 2 cm | 402.5 | 411.7 | 74.0 | 77.5 | 159 (excess 73 +- 14) |
+| r < 1 cm | 179.4 | 186.5 | 34.0 | 36.3 | 55 (excess 33.6 +- 7.6) |
+
+The activity of the window from its alphas: the LowGain runs of the IAXOLab 237, 238, 239 and 271 (330.9 h,
+2026-09-24 to 2026-10-16; `analysis/lowgain/LowGainChain.sh` with `recoDriftVelocity=23mm/us`, the noisy
+events cut by the X/Y energy balance of the main track) against the alphas of the simulations from the
+Geant4 truth (`analysis/lowgain/WindowContamination.C`, on titan with the datasets of the LowGain runs copied
+to `lowgain/`):
+
+```bash
+restRoot -l -b -q -e '.x IAXO/analysis/lowgain/WindowContamination.C+("lowgain", "237 238 239 271",
+    "simulations-centred")' 2>&1 | tee window_contamination.log
+```
+
+- The alphas: the downward alphas with the origin in the window (r < 15 mm) and out of it (15-25 mm, the
+  copper of the cathode), the excess of the window over the density out of it. Over 1 MeV (in the data
+  160000 ADC: the alphas of 210Po from the window, 4.8 MeV in the gas, at about 800000 ADC) and with a
+  length in the readout plane (Lxy, independent of the drift velocity) of at least 5 mm. The data: 129 in
+  the window, 24 out of it, an excess of 0.349 +- 0.035 alphas per hour. The simulations emit into the gas
+  1.79 alphas per hour and mBq (210Pb: 210Po, 5.3 MeV, half of the decays) and 3.56 (222Rn progeny: 218Po,
+  6.0 MeV, and 214Po, 7.7 MeV); with the cuts 1.76 and 3.51 in the window.
+- Excluded: the short tracks of the data below 1 MeV (about 0.7 MeV, Lxy < 5 mm, the false Z extent of the
+  pulses, about 11 mm), 2.5 times denser in the window than out of it: not alphas of these simulations (the
+  bulged mylar or tracks badly reconstructed). Over 1 MeV the tracks with Lxy < 5 mm have no excess.
+- The composition: a Poisson likelihood fit of the Lxy of the alphas in the window and out of it (a free
+  background per bin): the alphas of 210Po stop in the gas (Lxy up to about 30 mm), those of 214Po cross the
+  drift (up to about 45 mm).
+
+| Fit | 210Pb (mBq) | 222Rn progeny (mBq) | -2 Delta ln L | Excess r < 1 cm | Excess r < 2 cm |
+|---|---|---|---|---|---|
+| Both | 0.123 +- 0.026 | 0.032 +- 0.012 | 0 | 23 +- 4.3 | 52 +- 9.7 |
+| Only 210Pb | 0.173 +- 0.019 | - | 7.9 | 31 +- 3.5 | 69 +- 7.8 |
+| Only 222Rn progeny | - | 0.088 +- 0.010 | 21.1 | 3.0 +- 0.4 | 6.5 +- 0.8 |
+| Data | | | | 33.6 +- 7.6 | 73 +- 14 |
+
+The excess of the background predicted with the log odds (1012.6 h). The radon progeny alone is excluded;
+with both, the contamination of the window gives 70 to 95 % of the central excess of the data (within
+1.3 sigma), almost all from 210Pb (constant, 22 years; the radon progeny follows the radon of the gas, and
+the background is of another period). Not included: the efficiency of the reconstruction of the alphas (the
+cut of the noise, the direction), so the activities and the background predicted from them are lower
+limits. The Lxy of the data is about 5 mm shorter than the truth (the start of the track, of a low
+ionization, below the threshold of the hits): the preference for the mixture (7.9) comes from the tail of
+30-50 mm and depends on it, not the limit of 210Pb alone.
+
 Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
 includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.
 
