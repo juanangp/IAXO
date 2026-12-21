@@ -12,9 +12,12 @@ manager:
     class: "TRestDataSet"
     filePattern: "R*_ALPHA*.root"  # --i
     # The line analysis of the main track, and the observables of the event to find the noisy events and the
-    # saturated pulses (number of signals, mean baseline sigma, amplitudes; pulses rebuilt)
+    # saturated pulses (number of signals, mean baseline sigma, amplitudes; pulses rebuilt; X/Y energy
+    # balance)
     observables: ["tckLineAna_*", "rawAna_NSignals", "rawAna_NGoodSignals", "rawAna_BaselineSigmaAvg",
                   "rawAna_MaxPeakAmplitude", "rawAna_AmplitudeAvg", "rawAna_PointsOverThrAvg",
                   "rawAna_WidthAvg", "recoverSaturation_SignalsSaturated",
-                  "recoverSaturation_SignalsRecovered", "recoverSaturation_AddedIntegral"]
+                  "recoverSaturation_SignalsRecovered", "recoverSaturation_AddedIntegral",
+                  "trackAnalysis_EnergyBalance_XZ_YZ", "trackAnalysis_NTracks_XZ", "trackAnalysis_NTracks_YZ",
+                  "trackAnalysis_MaxTrackEnergyRatio"]
     outputFileName: "Dataset.root"  # --o

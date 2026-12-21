@@ -1,7 +1,9 @@
 // Summary of the LowGain runs of IAXO-D1 (LowGainChain.sh), as DataChainSummary.C of AlphaCAMM with the
 // geometry of IAXO-D1: for each run (Dataset_LowGain<N>.root of DataSet.yaml), the alphas, the tracks of the
 // line analysis with the cuts of AlphaPlots.yaml (origin in r < 25 mm, inside the readout, a square of 60 mm;
-// energy over 1000 ADC), split by their direction along the drift axis (tckLineAna_Downwards):
+// energy over 1000 ADC; X/Y energy balance of the main track, trackAnalysis_EnergyBalance_XZ_YZ, within 0.5:
+// the noisy events, the strips of a chip oscillating, rejected; no cut if the dataset has not the column),
+// split by their direction along the drift axis (tckLineAna_Downwards):
 //   - downwards (> 0): the origin farther from the readout than the end, e.g. an alpha from the cathode;
 //   - upwards (< 0): towards the cathode, e.g. from the mesh;
 // the tracks with an unknown direction (0) in neither. The cathode facing the gas is the aluminised mylar
@@ -27,7 +29,8 @@
 //   2. all the runs: the origins of each direction (the window and the fiducial circles) and the density
 //      of the alphas of each direction against the radius of their origin (a colour per run, all in black);
 //   2b. the Z extent of the alphas of each run (normalized to its maximum) with the drift length and its
-//      edge, and the velocity of each run;
+//      edge, the velocity of each run, and the X/Y energy balance of the tracks of the fiducial region
+//      over minEnergy (all the runs; the cut, to tune it);
 //   3. the energy spectra of each direction (rate per bin, a colour per run);
 //   4. the rate against time of each direction (a colour per run);
 //   5. a page per run: the origins of the alphas of each direction, their energy, length and angle, and the
@@ -80,6 +83,10 @@ namespace {
 // The alphas (AlphaPlots.yaml: fiducial)
 constexpr double kFiducialRadius = 25;  // mm
 constexpr double kMinEnergy = 1000;     // ADC
+// The noisy events: |EnergyBalance_XZ_YZ| of the main track over this (maxEnergyBalance of AlphaPlots.yaml)
+constexpr double kMaxEnergyBalance = 0.5;
+const std::string kEnergyBalance = "trackAnalysis_EnergyBalance_XZ_YZ";
+constexpr int kBalanceBins = 40;
 // The window of the cathode (geometry/dimensions.xml: cathodeTeflonDiskHoleRadius), a bin edge of the radius
 constexpr double kWindowRadius = 15;  // mm
 // The drift length (geometry/dimensions.xml: chamberHeight) and the histogram of the Z extent of the alphas
@@ -111,11 +118,15 @@ const std::vector<int> kColors = {kRed + 1, kBlue + 1, kGreen + 2, kMagenta + 1,
 
 int Color(size_t i) { return kColors[i % kColors.size()]; }
 
-std::string Alphas() {
+// The tracks of the fiducial region over the minimum energy (the alphas, before the cut of the noise)
+std::string Fiducial() {
     return "tckLineAna_OriginX * tckLineAna_OriginX + tckLineAna_OriginY * tckLineAna_OriginY < " +
            std::to_string(kFiducialRadius * kFiducialRadius) + " && tckLineAna_Energy > " +
            std::to_string(kMinEnergy);
 }
+
+// The cut of the noisy events
+std::string NotNoisy() { return "std::abs(" + kEnergyBalance + ") < " + std::to_string(kMaxEnergyBalance); }
 
 std::string Date(double unixSeconds) {
     const std::time_t t = static_cast<std::time_t>(unixSeconds);
@@ -224,6 +235,9 @@ struct Run {
     std::array<Direction, 2> directions;
     std::unique_ptr<TH2D> lengthEnergy;  // all the alphas
     std::unique_ptr<TH1D> extent;        // |OriginZ - EndZ| of the alphas with a direction
+    std::unique_ptr<TH1D> balance;       // X/Y energy balance of the fiducial tracks (empty without it)
+    bool hasBalance = false;             // the dataset has the energy balance
+    long long noisy = 0;                 // fiducial tracks rejected by the energy balance
     double velocity = 0;                 // mm/us, used (that of the first file; mixed if they differ)
     bool mixedVelocities = false;
     double edge = 0;                     // mm, ExtentEdge
@@ -279,7 +293,17 @@ Run ReadRun(const std::string& fileName, int number) {
 
     auto frame = dataSet.GetDataFrame();
     auto all = frame.Count();
-    auto alphas = frame.Filter(Alphas())
+    run.hasBalance = frame.HasColumn(kEnergyBalance);
+    auto fiducial = frame.Filter(Fiducial());
+    auto nFiducial = fiducial.Count();
+    ROOT::RDF::RResultPtr<TH1D> balance;
+    if (run.hasBalance) {
+        balance = fiducial.Define("balance", "double(" + kEnergyBalance + ")")
+                      .Histo1D({"balance", "", kBalanceBins, -1, 1}, "balance");
+    }
+    ROOT::RDF::RNode selected =
+        run.hasBalance ? ROOT::RDF::RNode(fiducial.Filter(NotNoisy())) : ROOT::RDF::RNode(fiducial);
+    auto alphas = selected
                       .Define("time", "double(timeSeconds)")
                       .Define("energy", "double(tckLineAna_Energy)")
                       .Define("length", "double(tckLineAna_Length)")
@@ -311,9 +335,17 @@ Run ReadRun(const std::string& fileName, int number) {
     }
     run.events = static_cast<long long>(*all);
     run.alphas = static_cast<long long>(*nAlphas);
+    run.noisy = static_cast<long long>(*nFiducial) - run.alphas;
     const std::string name = "run" + std::to_string(number);
     run.lengthEnergy = Detach(*lengthEnergy, name + "_lengthEnergy");
     run.extent = Detach(*extent, name + "_extent");
+    if (run.hasBalance) {
+        run.balance = Detach(*balance, name + "_balance");
+    } else {
+        run.balance = std::make_unique<TH1D>((name + "_balance").c_str(), "", kBalanceBins, -1, 1);
+        run.balance->SetDirectory(nullptr);
+        std::printf("%s: no %s, no cut of the noisy events\n", fileName.c_str(), kEnergyBalance.c_str());
+    }
     run.edge = ExtentEdge(*run.extent);
     for (size_t d = 0; d < kDirections.size(); d++) {
         auto& direction = run.directions[d];
@@ -426,16 +458,19 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
                 "origin farther from the readout than the end (e.g. from the cathode), upwards: towards the\n"
                 "cathode. Rates per hour with their statistical error. Window: the downward alphas in\n"
                 "r < %.0f mm (the mylar window of the cathode) over those in %.0f-%.0f mm (its copper), per\n"
-                "cm2, and the excess of the window (alphas per hour).\n\n",
-                kFiducialRadius, kMinEnergy, kWindowRadius, kWindowRadius, kFiducialRadius);
-    std::printf("%5s  %-14s %-8s %5s  %-16s %7s %9s %7s  %-24s %-24s %-24s\n", "Run", "Tag", "Type", "Files",
-                "Start (UTC)", "Hours", "Events", "Alphas", "Downwards (N, rate/h)", "Upwards (N, rate/h)",
-                "Window (ratio, excess/h)");
+                "cm2, and the excess of the window (alphas per hour). Noisy: the tracks of the fiducial\n"
+                "region rejected by |X/Y energy balance| > %.2f.\n\n",
+                kFiducialRadius, kMinEnergy, kWindowRadius, kWindowRadius, kFiducialRadius,
+                kMaxEnergyBalance);
+    std::printf("%5s  %-14s %-8s %5s  %-16s %7s %9s %6s %7s  %-24s %-24s %-24s\n", "Run", "Tag", "Type",
+                "Files", "Start (UTC)", "Hours", "Events", "Noisy", "Alphas", "Downwards (N, rate/h)",
+                "Upwards (N, rate/h)", "Window (ratio, excess/h)");
     for (const auto& run : runs) {
         const WindowAlphas window = WindowOf(*run.directions[0].radius, run.seconds / 3600);
-        std::printf("%5d  %-14s %-8s %5zu  %-16s %7.2f %9lld %7lld  %-24s %-24s %-24s\n", run.number,
+        std::printf("%5d  %-14s %-8s %5zu  %-16s %7.2f %9lld %6s %7lld  %-24s %-24s %-24s\n", run.number,
                     run.tag.c_str(), run.type.c_str(), run.files, Date(run.start).c_str(), run.seconds / 3600,
-                    run.events, run.alphas, Cell(run.directions[0]).c_str(), Cell(run.directions[1]).c_str(),
+                    run.events, run.hasBalance ? std::to_string(run.noisy).c_str() : "-", run.alphas,
+                    Cell(run.directions[0]).c_str(), Cell(run.directions[1]).c_str(),
                     WindowCell(window).c_str());
     }
     const WindowAlphas total = WindowOf(*totalRadius[0], totalHours);
@@ -580,10 +615,11 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
         canvas.Print(pdf.c_str());
     }
 
-    // 2b. The Z extent of the alphas of each run (normalized to its maximum) and the velocity of each run
+    // 2b. The Z extent of the alphas of each run (normalized to its maximum), the velocity of each run and
+    // the X/Y energy balance of the fiducial tracks
     {
         canvas.Clear();
-        canvas.Divide(2, 1);
+        canvas.Divide(3, 1);
         canvas.cd(1);
         gPad->SetGrid();
         auto legend = std::make_unique<TLegend>(0.5, 0.6, 0.88, 0.88);
@@ -642,6 +678,27 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
         keep.push_back(std::move(velocityLegend));
         keep.push_back(std::move(frame));
         for (auto& g : graphs) keep.push_back(std::move(g));
+
+        // The X/Y energy balance of the tracks of the fiducial region over minEnergy, all the runs, and the
+        // cut of the noisy events
+        canvas.cd(3);
+        gPad->SetGrid();
+        auto balance = Detach(*runs[0].balance, "balanceAll");
+        balance->Reset();
+        for (const auto& run : runs) balance->Add(run.balance.get());
+        balance->SetTitle(Form("X/Y energy balance of the main track, all the runs (cut |balance| < %.2f)",
+                               kMaxEnergyBalance));
+        balance->SetMinimum(0);
+        DrawHistogram(*balance, "(E_{X} - E_{Y}) / (E_{X} + E_{Y})", "Tracks", kBlack, "hist");
+        for (const double edge : {-kMaxEnergyBalance, kMaxEnergyBalance}) {
+            auto cut = std::make_unique<TLine>(edge, 0, edge, 1.05 * balance->GetMaximum());
+            cut->SetLineStyle(2);
+            cut->SetLineColor(kRed + 1);
+            cut->SetLineWidth(2);
+            cut->Draw();
+            keep.push_back(std::move(cut));
+        }
+        keep.push_back(std::move(balance));
         canvas.Print(pdf.c_str());
     }
 

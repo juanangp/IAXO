@@ -1,17 +1,21 @@
 # Plots of the alphas of a LowGain run of IAXO-D1 (as AlphaCAMM analysis/plots/Plots.yaml), from its dataset
 # (DataSet.yaml) Dataset_<sample>.root, saved in AlphaPlots_<sample>.pdf:
 #   restManager --c AlphaPlots.yaml --set sample=LowGain794
-# The origins and ends of all the tracks; the other plots, the alphas: the origin of the main track within
-# fiducialRadius of the centre (the readout, 120 + 120 strips of 0.5 mm rotated 45 degrees, a square of
-# 60 mm: inside the circle of 30 mm) and its energy over minEnergy (ADC, no calibration), split by their
-# direction along the drift (tckLineAna_Downwards): downwards (> 0), the origin farther from the readout
-# than the end (e.g. from the cathode); upwards (< 0), towards the cathode (e.g. from the mesh); unknown (0)
-# in neither. maxEnergy: the range of the energy (ADC) in the plots, to adapt to the gain of the run.
+# All the plots, the alphas: the origin of the main track within fiducialRadius of the centre (the readout,
+# 120 + 120 strips of 0.5 mm rotated 45 degrees, a square of 60 mm: inside the circle of 30 mm), its energy
+# over minEnergy (ADC, no calibration) and its X/Y energy balance (trackAnalysis_EnergyBalance_XZ_YZ of
+# RawToAlphas.yaml) within maxEnergyBalance (the noisy events, the strips of a chip oscillating, give more
+# charge to the X or to the Y strips; a first value, to tune with its distribution in LowGainSummary.C),
+# split by their direction along the drift (tckLineAna_Downwards): downwards (> 0), the origin farther from
+# the readout than the end (e.g. from the cathode); upwards (< 0), towards the cathode (e.g. from the mesh);
+# unknown (0) in neither. maxEnergy: the range of the energy (ADC) in the plots, to adapt to the gain of
+# the run.
 
 parameters:
   sample: "LowGain"
   fiducialRadius: 25                   # mm
   minEnergy: 1000                      # ADC
+  maxEnergyBalance: 0.5                # |E_X - E_Y| / (E_X + E_Y) of the main track
   maxEnergy: 1000000                   # ADC
 
 manager:
@@ -34,6 +38,7 @@ manager:
       origin: "tckLineAna_OriginX * tckLineAna_OriginX + tckLineAna_OriginY * tckLineAna_OriginY <
         ${PARAM:fiducialRadius} * ${PARAM:fiducialRadius}"
       energy: "tckLineAna_Energy > ${PARAM:minEnergy}"
+      balance: "abs(trackAnalysis_EnergyBalance_XZ_YZ) < ${PARAM:maxEnergyBalance}"
 
   alphaPlots:
     class: "TRestAnalysisPlot"
@@ -51,13 +56,15 @@ manager:
           - text: "Alphas: {entries}, {entries / runLength|%.3g} per hour"
             position: [0.1, 0.55]
           - {text: "Mean angle: {mean(tckLineAna_Angle)|%.3f} rad", position: [0.1, 0.4]}
-          - text: "Cut: r < ${PARAM:fiducialRadius} mm, E > ${PARAM:minEnergy} ADC"
+          - text: "Cut: r < ${PARAM:fiducialRadius} mm, E > ${PARAM:minEnergy} ADC, |balance| <
+              ${PARAM:maxEnergyBalance}"
             position: [0.1, 0.25]
     plots:
       - name: "TrackOrigin"
         xLabel: "X [mm]"
         yLabel: "Y [mm]"
         option: "colz"
+        cuts: ["fiducial"]
         variables:
           - {name: "tckLineAna_OriginX", range: [-45, 45], nBins: 90}
           - {name: "tckLineAna_OriginY", range: [-45, 45], nBins: 90}
@@ -66,6 +73,7 @@ manager:
         xLabel: "X [mm]"
         yLabel: "Y [mm]"
         option: "colz"
+        cuts: ["fiducial"]
         variables:
           - {name: "tckLineAna_EndX", range: [-45, 45], nBins: 90}
           - {name: "tckLineAna_EndY", range: [-45, 45], nBins: 90}

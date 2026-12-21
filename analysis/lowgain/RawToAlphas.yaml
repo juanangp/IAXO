@@ -202,6 +202,15 @@ manager:
     hitsToTrack:
       class: "TRestDetectorHitsToTrackProcess"
       clusterDistance: 3mm             # larger than the Z step of the hits and than the strip pitch
+    # The X/Y energy balance of the main track, (E_X - E_Y) / (E_X + E_Y), as ../RawToTracks.yaml: an alpha
+    # gives a similar charge to the X and the Y strips, a noisy event (the strips of a chip oscillating)
+    # does not (AlphaPlots.yaml: maxEnergyBalance); no event rejected here
+    trackAnalysis:
+      class: "TRestTrackAnalysisProcess"
+      cutsEnabled: false
+      projections: ["XZ", "YZ"]
+      gaussFit: false
+      observables: ["EnergyBalance_XZ_YZ", "NTracks_XZ", "NTracks_YZ", "MaxTrackEnergyRatio"]
     trackLinearization:
       class: "TRestTrackLinearizationProcess"
       maxNodes: 6
