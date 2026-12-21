@@ -28,17 +28,18 @@
 #   RAW_TO_TRACKS_OPTIONS: options of RawToAlphas.yaml for every run (as for ../DataChain.sh);
 #   ALPHA_OPTIONS: options of RawToAlphas.yaml for every run after those, e.g. "--set hitThreshold=80";
 #   RUN_OPTIONS: a file of options per run (after the others; format in ../DataChain.sh);
+#   VELOCITIES: a file of options per run after all the others, the reconstruction velocity of the alphas
+#     of each run written by the summary (<output dir>/datasets/RecoDriftVelocity.txt, below);
+#   REDO=1: the files already processed again (their .done ignored; after a stop, launch without it);
 #   PLOT_OPTIONS: options of AlphaPlots.yaml, e.g. "--set maxEnergy=500000";
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
 # Reconstruction velocity of the alphas (recoDriftVelocity of RawToAlphas.yaml; by default the drift
 # velocity of the medium at driftField): the summary gives, for each run, the velocity used and the one
-# that puts the edge of the Z extent of the alphas at the drift length (30 mm). Then each run with its
-# velocity, a line per run in the file of options per run (`<run> --set recoDriftVelocity=<v>mm/us`, before
-# a range that includes the run: the first line of a run is used), its files again (their .done removed):
-#   find <output dir>/<run> -name 'R*_ALPHA.root.done' -delete
-#   SETUP=IAXOLab IAXO/analysis/lowgain/LowGainChain.sh <data dir> <output dir> "<runs>" 16 \
-#       2>&1 | tee lowgain.log
+# that puts the edge of the Z extent of the alphas at the drift length (30 mm), written to
+# <output dir>/datasets/RecoDriftVelocity.txt; a second pass with them (the edges then at 30 mm):
+#   SETUP=IAXOLab REDO=1 VELOCITIES=<output dir>/datasets/RecoDriftVelocity.txt \
+#       IAXO/analysis/lowgain/LowGainChain.sh <data dir> <output dir> <runs> 16 2>&1 | tee lowgain2.log
 # Needs bash 4.3 or later (wait -n).
 
 usage="Usage: LowGainChain.sh <data dir> <output dir> <runs, e.g. \"794-803 1010\" or all> [jobs]"
@@ -59,6 +60,8 @@ fi
 step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
 runOptionsFile=${RUN_OPTIONS:-}
+velocitiesFile=${VELOCITIES:-}
+redo=${REDO:-0}
 source "$analysis/Common.sh"
 
 readoutFile=$(cd "$analysis/../readouts" && pwd)/IAXO.root
@@ -69,6 +72,13 @@ if [ -n "$runOptionsFile" ]; then
     runOptionsFile=$(realpath -m "$runOptionsFile")
     if [ ! -f "$runOptionsFile" ]; then
         echo "No file of options per run $runOptionsFile (RUN_OPTIONS)"
+        exit 1
+    fi
+fi
+if [ -n "$velocitiesFile" ]; then
+    velocitiesFile=$(realpath -m "$velocitiesFile")
+    if [ ! -f "$velocitiesFile" ]; then
+        echo "No file of velocities per run $velocitiesFile (VELOCITIES)"
         exit 1
     fi
 fi
@@ -98,8 +108,11 @@ processFile() {
     printf -v run5 "%05d" "$fileRun"
     output=$folder/R${run5}_${fileSubrun}_ALPHA.root
     options=$(runOptions "$fileRun")
+    # The velocity of the run, after the other options (runOptions with the file of VELOCITIES)
+    [ -z "$velocitiesFile" ] || options+=" $(runOptionsFile=$velocitiesFile runOptions "$fileRun")"
     changeTo "$folder" || return 1
-    if [ ! -f "$output.done" ]; then
+    if [ "$redo" = "1" ] || [ ! -f "$output.done" ]; then
+        [ "$dryRun" = "1" ] || rm -f "$output.done"
         [ "$dryRun" = "1" ] || echo "Start RawToAlphas $base $options (log $logs/${base}_ALPHA.log)"
         if execute "$logs/${base}_ALPHA.log" 1 restManager --c "$config/RawToAlphas.yaml" --i "$file" \
             --o "$output" --set "readoutFile=$readoutFile" --set "input=$fileInput" $RAW_TO_TRACKS_OPTIONS \

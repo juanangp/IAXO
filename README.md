@@ -107,7 +107,7 @@ The LowGain and source runs need their drift field (and sampling, if it is not t
 `runOptions.txt` of their setup: the defaults of a setup are those of its nominal runs. The parameters of
 the alphas (`intWindow`, `hitThreshold` of `RawToAlphas.yaml`; `fiducialRadius`, `maxEnergy` of
 `AlphaPlots.yaml`; `recoDriftVelocity` of `RawToAlphas.yaml`, per run, from the Z extent of the alphas in
-`LowGainSummary.C`) and the ranges of the source peaks (`minADC`, `ar37MaxADC`, `kr83MaxADC` of
+`LowGainSummary.C`, a second pass with `VELOCITIES`) and the ranges of the source peaks (`minADC`, `ar37MaxADC`, `kr83MaxADC` of
 `sources/Calibration.yaml`) are first values, to tune with the data (`ALPHA_OPTIONS`, `PLOT_OPTIONS`,
 `CALIBRATION_OPTIONS`). `RawToAlphas.yaml` copies the signal processing of `RawToTracks.yaml` (an `include`
 takes only a whole section): a change of one is made in both.

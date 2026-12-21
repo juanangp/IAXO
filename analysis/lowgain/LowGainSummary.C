@@ -15,7 +15,11 @@
 // or the reverse: the alphas of 6.0 and 7.7 MeV, longer than 30 mm at 1.4 bar; those of 5.3 MeV about it);
 // the Z extent scales with the velocity, so the velocity that puts the edge of that distribution (the
 // highest extent with half of its maximum) at 30 mm is the velocity used times 30 mm / edge, a first value
-// to check with the plot (the false extent of the pulses included, as in AlphaCAMM).
+// to check with the plot (the false extent of the pulses included, as in AlphaCAMM). These velocities are
+// written to RecoDriftVelocity.txt in the folder of the datasets, a file of options per run
+// (`<run> --set recoDriftVelocity=<v>mm/us`, the runs with at least kMinExtentAlphas alphas with a
+// direction), the VELOCITIES of LowGainChain.sh for the next pass; with the velocity right, the edge is at
+// 30 mm and the file gives the same velocities again.
 // A table (runs: files, start, length, events, alphas of each direction with their rate and statistical
 // error, the window over out of it and its excess, the velocity used, the edge and the velocity for 30 mm;
 // all the runs together) and LowGainSummary.pdf, with
@@ -33,8 +37,6 @@
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/lowgain/LowGainSummary.C+'
 // or the folder of the datasets and the runs (numbers separated by spaces) as arguments:
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/lowgain/LowGainSummary.C+(".", "794 795 1010")'
-// The velocity of each run for RawToAlphas.yaml: --set recoDriftVelocity=<v>mm/us (LowGainChain.sh,
-// ALPHA_OPTIONS or a file of options per run, RUN_OPTIONS), then the files of the run again.
 // The rates are per hour, over the time of the runs (the sum of the lengths of their files).
 // A contamination of the window that would explain the central excess of the background of the IAXOLab
 // (about 73 events of 1-10 keV in r < 2 cm in 1012.6 h, log odds; docs/Datasets.md), from the simulations
@@ -84,6 +86,8 @@ constexpr double kWindowRadius = 15;  // mm
 constexpr double kDriftLength = 30;  // mm
 constexpr int kExtentBins = 90;   // 1 mm
 constexpr double kExtentMax = 90;  // mm
+// The alphas with a direction needed to tune the velocity of a run
+constexpr double kMinExtentAlphas = 100;
 // The window contamination that would explain the central excess of the background: alphas per hour
 // emitted into the gas (header)
 constexpr double kPb210Alphas = 0.32;
@@ -450,10 +454,35 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
                 "differ: that of the first one); edge of the Z extent of the alphas and the velocity that\n"
                 "puts it at the drift length (%.0f mm), for recoDriftVelocity of RawToAlphas.yaml:\n\n",
                 kDriftLength);
-    std::printf("%5s  %14s %14s %18s\n", "Run", "Used (mm/us)", "Edge (mm)", "For 30 mm (mm/us)");
+    std::printf("%5s  %14s %14s %18s %8s\n", "Run", "Used (mm/us)", "Edge (mm)", "For 30 mm (mm/us)",
+                "Alphas");
     for (const auto& run : runs) {
-        std::printf("%5d  %13.2f%1s %14.1f %18.2f\n", run.number, run.velocity,
-                    run.mixedVelocities ? "*" : "", run.edge, run.TunedVelocity());
+        std::printf("%5d  %13.2f%1s %14.1f %18.2f %8.0f\n", run.number, run.velocity,
+                    run.mixedVelocities ? "*" : "", run.edge, run.TunedVelocity(), run.extent->GetEntries());
+    }
+    // The velocities for the next pass (VELOCITIES of LowGainChain.sh)
+    const std::string velocitiesFile = directory + "/RecoDriftVelocity.txt";
+    if (FILE* file = std::fopen(velocitiesFile.c_str(), "w")) {
+        std::fprintf(file,
+                     "# Reconstruction velocity of the alphas of each run (LowGainSummary.C): the velocity\n"
+                     "# used times %.0f mm over the edge of the Z extent of the alphas; options per run of\n"
+                     "# RawToAlphas.yaml (VELOCITIES of LowGainChain.sh)\n",
+                     kDriftLength);
+        for (const auto& run : runs) {
+            const double alphas = run.extent->GetEntries();
+            if (run.TunedVelocity() > 0 && alphas >= kMinExtentAlphas) {
+                std::fprintf(file, "%-6d --set recoDriftVelocity=%.2fmm/us", run.number, run.TunedVelocity());
+                std::fprintf(file, "   # edge %.1f mm at %.2f mm/us, %.0f alphas\n", run.edge, run.velocity,
+                             alphas);
+            } else {
+                std::fprintf(file, "# %d: not tuned (velocity used %.2f mm/us, edge %.1f mm, %.0f alphas)\n",
+                             run.number, run.velocity, run.edge, alphas);
+            }
+        }
+        std::fclose(file);
+        std::printf("\nVelocities for the next pass in %s\n", velocitiesFile.c_str());
+    } else {
+        std::printf("\nCannot write %s\n", velocitiesFile.c_str());
     }
 
     TCanvas canvas("canvas", "", 1600, 1000);
