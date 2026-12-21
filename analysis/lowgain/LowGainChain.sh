@@ -10,7 +10,7 @@
 #   2. for each run, in <output dir>/datasets: its dataset (DataSet.yaml, Dataset_LowGain<run>.root) and its
 #      plots (AlphaPlots.yaml, AlphaPlots_LowGain<run>.pdf: origins, spectra, lengths, angles and rates of
 #      the alphas of each direction along the drift); then the summary of the runs (LowGainSummary.C:
-#      rates, the alphas from the cathode in its window and out of it; the table in logs/summary.log,
+#      rates, origins, spectra, Z extent, rate in time; the table in logs/summary.log,
 #      datasets/LowGainSummary.pdf).
 # Usage, from any folder (rest-for-physics-toolkit set up, e.g. source <install>/thisREST.sh):
 #   IAXO/analysis/lowgain/LowGainChain.sh <data dir> <output dir> <runs> [jobs]
@@ -26,20 +26,13 @@
 #     parameters, e.g. the drift field and the sampling of each run in runOptions.txt);
 #   STEP: all (default), files (step 1 only) or datasets (step 2 only);
 #   RAW_TO_TRACKS_OPTIONS: options of RawToAlphas.yaml for every run (as for ../DataChain.sh);
-#   ALPHA_OPTIONS: options of RawToAlphas.yaml for every run after those, e.g. "--set hitThreshold=80";
+#   ALPHA_OPTIONS: options of RawToAlphas.yaml for every run after those, e.g. "--set hitThreshold=80" or
+#     the reconstruction velocity of the alphas, "--set recoDriftVelocity=23mm/us" (RawToAlphas.yaml);
 #   RUN_OPTIONS: a file of options per run (after the others; format in ../DataChain.sh);
-#   VELOCITIES: a file of options per run after all the others, the reconstruction velocity of the alphas
-#     of each run written by the summary (<output dir>/datasets/RecoDriftVelocity.txt, below);
 #   REDO=1: the files already processed again (their .done ignored; after a stop, launch without it);
 #   PLOT_OPTIONS: options of AlphaPlots.yaml, e.g. "--set maxEnergy=500000";
 #   DRY_RUN=1: the commands are written (with the folder where each one runs), not launched; nothing is
 #     created, and the files already processed (.done) are skipped as in a real launch.
-# Reconstruction velocity of the alphas (recoDriftVelocity of RawToAlphas.yaml; by default the drift
-# velocity of the medium at driftField): the summary gives, for each run, the velocity used and the one
-# that puts the edge of the Z extent of the alphas at the drift length (30 mm), written to
-# <output dir>/datasets/RecoDriftVelocity.txt; a second pass with them (the edges then at 30 mm):
-#   SETUP=IAXOLab REDO=1 VELOCITIES=<output dir>/datasets/RecoDriftVelocity.txt \
-#       IAXO/analysis/lowgain/LowGainChain.sh <data dir> <output dir> <runs> 16 2>&1 | tee lowgain2.log
 # Needs bash 4.3 or later (wait -n).
 
 usage="Usage: LowGainChain.sh <data dir> <output dir> <runs, e.g. \"794-803 1010\" or all> [jobs]"
@@ -60,7 +53,6 @@ fi
 step=${STEP:-all}
 dryRun=${DRY_RUN:-0}
 runOptionsFile=${RUN_OPTIONS:-}
-velocitiesFile=${VELOCITIES:-}
 redo=${REDO:-0}
 source "$analysis/Common.sh"
 
@@ -72,13 +64,6 @@ if [ -n "$runOptionsFile" ]; then
     runOptionsFile=$(realpath -m "$runOptionsFile")
     if [ ! -f "$runOptionsFile" ]; then
         echo "No file of options per run $runOptionsFile (RUN_OPTIONS)"
-        exit 1
-    fi
-fi
-if [ -n "$velocitiesFile" ]; then
-    velocitiesFile=$(realpath -m "$velocitiesFile")
-    if [ ! -f "$velocitiesFile" ]; then
-        echo "No file of velocities per run $velocitiesFile (VELOCITIES)"
         exit 1
     fi
 fi
@@ -108,8 +93,6 @@ processFile() {
     printf -v run5 "%05d" "$fileRun"
     output=$folder/R${run5}_${fileSubrun}_ALPHA.root
     options=$(runOptions "$fileRun")
-    # The velocity of the run, after the other options (runOptions with the file of VELOCITIES)
-    [ -z "$velocitiesFile" ] || options+=" $(runOptionsFile=$velocitiesFile runOptions "$fileRun")"
     changeTo "$folder" || return 1
     if [ "$redo" = "1" ] || [ ! -f "$output.done" ]; then
         [ "$dryRun" = "1" ] || rm -f "$output.done"

@@ -16,9 +16,10 @@
 #     over the tails of the pulses (about 1 us of a few hundred ADC after the large ones), which lengthen
 #     the tracks along Z;
 #   recoDriftVelocity: the velocity of the time projection of the alphas (as recoDriftVelocity of
-#     AlphaCAMM), tuned with their tracks (LowGainSummary.C: the tracks crossing the whole drift, 30 mm):
-#     each strip gives hits along its whole pulse, a false extent in Z, so it is not the drift velocity of
-#     the gas; 0 (default): driftVelocity (the one of the medium at driftField if 0).
+#     AlphaCAMM), tuned with their tracks (the Z extent of those crossing the whole drift, 30 mm, in the
+#     plot of LowGainSummary.C; 23 mm/us for the IAXOLab runs 237-239, 185 V/cm, 2026-12-21): each strip
+#     gives hits along its whole pulse, a false extent in Z, so it is not the drift velocity of the gas;
+#     0 (default): driftVelocity (the one of the medium at driftField if 0).
 # input aqs: the LowGain files of mclient have no tag, R<run>_LowGain_Vm_..._Clock_<clock>-<subrun>.aqs
 # (or Low_Gain: a run type with "_" is read from the name, TRestRun).
 # Output: R<run>_<subrun>_ALPHA_..._<type>.root (LowGainChain.sh names it R<run>_<subrun>_ALPHA.root).

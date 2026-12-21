@@ -6,31 +6,18 @@
 // split by their direction along the drift axis (tckLineAna_Downwards):
 //   - downwards (> 0): the origin farther from the readout than the end, e.g. an alpha from the cathode;
 //   - upwards (< 0): towards the cathode, e.g. from the mesh;
-// the tracks with an unknown direction (0) in neither. The cathode facing the gas is the aluminised mylar
-// window in r < 15 mm (cathodeTeflonDiskHoleRadius, geometry/dimensions.xml) and the copper of its support
-// out of it: the density of the downward alphas (per cm2 and hour) in the window and out of it (15-25 mm),
-// their ratio and the excess of the window (alphas per hour from the whole window over the density out of it)
-// test a contamination of the window, e.g. the radon progeny collected by the cathode or 210Pb.
-// The reconstruction velocity of the alphas (recoDriftVelocity of RawToAlphas.yaml, the driftVelocity of
-// the time projection stored in the dataset): the Z extent of the alphas, |OriginZ - EndZ|, ends at the
-// drift length (30 mm, chamberHeight) for the tracks crossing the whole drift (from the cathode to the mesh
-// or the reverse: the alphas of 6.0 and 7.7 MeV, longer than 30 mm at 1.4 bar; those of 5.3 MeV about it);
-// the Z extent scales with the velocity, so the velocity that puts the edge of that distribution (the
-// highest extent with half of its maximum) at 30 mm is the velocity used times 30 mm / edge, a first value
-// to check with the plot (the false extent of the pulses included, as in AlphaCAMM). These velocities are
-// written to RecoDriftVelocity.txt in the folder of the datasets, a file of options per run
-// (`<run> --set recoDriftVelocity=<v>mm/us`, the runs with at least kMinExtentAlphas alphas with a
-// direction), the VELOCITIES of LowGainChain.sh for the next pass; with the velocity right, the edge is at
-// 30 mm and the file gives the same velocities again.
-// A table (runs: files, start, length, events, alphas of each direction with their rate and statistical
-// error, the window over out of it and its excess, the velocity used, the edge and the velocity for 30 mm;
-// all the runs together) and LowGainSummary.pdf, with
+// the tracks with an unknown direction (0) in neither. The window of the cathode (r < 15 mm,
+// cathodeTeflonDiskHoleRadius of geometry/dimensions.xml) is drawn as a reference; its contamination is
+// studied by WindowContamination.C.
+// A table (runs: files, start, length, events, the noisy tracks, the alphas of each direction with their
+// rate and statistical error, the reconstruction velocity: the driftVelocity of the time projection stored
+// in the dataset, recoDriftVelocity of RawToAlphas.yaml; all the runs together) and LowGainSummary.pdf, with
 //   1. the rate of each run, each direction;
 //   2. all the runs: the origins of each direction (the window and the fiducial circles) and the density
 //      of the alphas of each direction against the radius of their origin (a colour per run, all in black);
-//   2b. the Z extent of the alphas of each run (normalized to its maximum) with the drift length and its
-//      edge, the velocity of each run, and the X/Y energy balance of the tracks of the fiducial region
-//      over minEnergy (all the runs; the cut, to tune it);
+//   2b. the Z extent of the alphas of each run, |OriginZ - EndZ| (normalized to its maximum, with the drift
+//      length), and the X/Y energy balance of the tracks of the fiducial region over minEnergy (all the
+//      runs; the cut, to tune it);
 //   3. the energy spectra of each direction (rate per bin, a colour per run);
 //   4. the rate against time of each direction (a colour per run);
 //   5. a page per run: the origins of the alphas of each direction, their energy, length and angle, and the
@@ -41,13 +28,6 @@
 // or the folder of the datasets and the runs (numbers separated by spaces) as arguments:
 //   restRoot -l -b -q -e '.x <IAXO>/analysis/lowgain/LowGainSummary.C+(".", "794 795 1010")'
 // The rates are per hour, over the time of the runs (the sum of the lengths of their files).
-// A contamination of the window that would explain the central excess of the background of the IAXOLab
-// (about 73 events of 1-10 keV in r < 2 cm in 1012.6 h, log odds; docs/Datasets.md), from the simulations
-// Pb210Window and Po218Window: its alphas emitted into the gas (half of the decays), to compare with the
-// excess of the window (the reconstruction and the cuts keep part of them):
-//   - 210Pb (with 210Bi and 210Po), 0.18 mBq: 0.32 alphas per hour (210Po, 5.3 MeV), constant (22 years);
-//   - 222Rn progeny (218Po until 210Pb), 1.0 mBq: 3.6 alphas per hour (218Po 6.0 MeV, 214Po 7.7 MeV), as
-//     long as the radon in the gas stays the same.
 
 #include <ROOT/RDataFrame.hxx>
 #include <TAxis.h>
@@ -87,18 +67,12 @@ constexpr double kMinEnergy = 1000;     // ADC
 constexpr double kMaxEnergyBalance = 0.5;
 const std::string kEnergyBalance = "trackAnalysis_EnergyBalance_XZ_YZ";
 constexpr int kBalanceBins = 40;
-// The window of the cathode (geometry/dimensions.xml: cathodeTeflonDiskHoleRadius), a bin edge of the radius
+// The window of the cathode (geometry/dimensions.xml: cathodeTeflonDiskHoleRadius), drawn as a reference
 constexpr double kWindowRadius = 15;  // mm
 // The drift length (geometry/dimensions.xml: chamberHeight) and the histogram of the Z extent of the alphas
 constexpr double kDriftLength = 30;  // mm
 constexpr int kExtentBins = 90;   // 1 mm
 constexpr double kExtentMax = 90;  // mm
-// The alphas with a direction needed to tune the velocity of a run
-constexpr double kMinExtentAlphas = 100;
-// The window contamination that would explain the central excess of the background: alphas per hour
-// emitted into the gas (header)
-constexpr double kPb210Alphas = 0.32;
-constexpr double kRadonProgenyAlphas = 3.6;
 // The directions: the cut on tckLineAna_Downwards and the name
 const std::array<std::pair<const char*, const char*>, 2> kDirections = {
     {{"tckLineAna_Downwards > 0", "Downwards"}, {"tckLineAna_Downwards < 0", "Upwards"}}};
@@ -160,44 +134,6 @@ std::unique_ptr<TH1D> Density(const TH1D& radius, double hours, const std::strin
     return density;
 }
 
-// The downward alphas in the window and out of it (up to the fiducial radius), per cm2 and hour
-struct WindowAlphas {
-    double in = 0, out = 0, areaIn = 0, areaOut = 0, hours = 0;
-    double DensityIn() const { return hours > 0 ? in / areaIn / hours : 0; }
-    double DensityOut() const { return hours > 0 ? out / areaOut / hours : 0; }
-    double ErrorIn() const { return hours > 0 ? std::sqrt(in) / areaIn / hours : 0; }
-    double ErrorOut() const { return hours > 0 ? std::sqrt(out) / areaOut / hours : 0; }
-    double Ratio() const { return DensityOut() > 0 ? DensityIn() / DensityOut() : 0; }
-    // The excess of the whole window over the density out of it: alphas per hour
-    double Excess() const { return (DensityIn() - DensityOut()) * areaIn; }
-    double ExcessError() const { return std::hypot(ErrorIn(), ErrorOut()) * areaIn; }
-};
-
-WindowAlphas WindowOf(const TH1D& radius, double hours) {
-    WindowAlphas window;
-    window.hours = hours;
-    for (int b = 1; b <= radius.GetNbinsX(); b++) {
-        const bool inside = radius.GetBinLowEdge(b) + radius.GetBinWidth(b) <= kWindowRadius + 1e-9;
-        (inside ? window.in : window.out) += radius.GetBinContent(b);
-        (inside ? window.areaIn : window.areaOut) += RingArea(radius, b);
-    }
-    return window;
-}
-
-// The edge of the Z extent of the alphas: the highest extent with half of the maximum (over 5 mm, the short
-// tracks out), 0 if empty
-double ExtentEdge(const TH1D& extent) {
-    double maximum = 0;
-    for (int b = 1; b <= extent.GetNbinsX(); b++) {
-        if (extent.GetBinCenter(b) > 5) maximum = std::max(maximum, extent.GetBinContent(b));
-    }
-    if (maximum <= 0) return 0;
-    for (int b = extent.GetNbinsX(); b >= 1; b--) {
-        if (extent.GetBinContent(b) >= maximum / 2) return extent.GetBinLowEdge(b) + extent.GetBinWidth(b);
-    }
-    return 0;
-}
-
 // The drift velocity (mm/us) of the time projection in the processing of a run of the dataset (written
 // by TRestDetectorHitsTimeProjectionProcess, the one used), 0 if none
 double UsedVelocity(const TRestDataSet& dataSet, size_t runIndex) {
@@ -240,9 +176,6 @@ struct Run {
     long long noisy = 0;                 // fiducial tracks rejected by the energy balance
     double velocity = 0;                 // mm/us, used (that of the first file; mixed if they differ)
     bool mixedVelocities = false;
-    double edge = 0;                     // mm, ExtentEdge
-    // The velocity that puts the edge at the drift length, 0 if unknown
-    double TunedVelocity() const { return velocity > 0 && edge > 0 ? velocity * kDriftLength / edge : 0; }
 };
 
 // The runs of the folder: the numbers <N> of Dataset_LowGain<N>.root, in order
@@ -346,7 +279,6 @@ Run ReadRun(const std::string& fileName, int number) {
         run.balance->SetDirectory(nullptr);
         std::printf("%s: no %s, no cut of the noisy events\n", fileName.c_str(), kEnergyBalance.c_str());
     }
-    run.edge = ExtentEdge(*run.extent);
     for (size_t d = 0; d < kDirections.size(); d++) {
         auto& direction = run.directions[d];
         const std::string tag = name + "_" + kDirections[d].second;
@@ -367,11 +299,6 @@ Run ReadRun(const std::string& fileName, int number) {
 
 // A cell of the table: the counts and the rate per hour with its statistical error
 std::string Cell(const Direction& d) { return Form("%lld  %.3g +- %.2g", d.counts, d.rate, d.error); }
-
-// The cells of the window: the ratio of the densities and the excess (alphas per hour)
-std::string WindowCell(const WindowAlphas& w) {
-    return Form("%.2f  %+.3g +- %.2g", w.Ratio(), w.Excess(), w.ExcessError());
-}
 
 // The title of the current pad (a frame drawn with "axis" has none), kept in keep
 void PadTitle(const std::string& text, std::vector<std::unique_ptr<TObject>>& keep) {
@@ -456,68 +383,33 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
     // Table
     std::printf("\nAlphas: origin in r < %.0f mm, energy > %.0f ADC (AlphaPlots.yaml); downwards: the\n"
                 "origin farther from the readout than the end (e.g. from the cathode), upwards: towards the\n"
-                "cathode. Rates per hour with their statistical error. Window: the downward alphas in\n"
-                "r < %.0f mm (the mylar window of the cathode) over those in %.0f-%.0f mm (its copper), per\n"
-                "cm2, and the excess of the window (alphas per hour). Noisy: the tracks of the fiducial\n"
-                "region rejected by |X/Y energy balance| > %.2f.\n\n",
-                kFiducialRadius, kMinEnergy, kWindowRadius, kWindowRadius, kFiducialRadius,
-                kMaxEnergyBalance);
-    std::printf("%5s  %-14s %-8s %5s  %-16s %7s %9s %6s %7s  %-24s %-24s %-24s\n", "Run", "Tag", "Type",
+                "cathode. Rates per hour with their statistical error. Noisy: the tracks of the fiducial\n"
+                "region rejected by |X/Y energy balance| > %.2f. Velocity: the reconstruction velocity\n"
+                "(driftVelocity of the time projection; * if the files of the run differ: the first\n"
+                "one).\n\n",
+                kFiducialRadius, kMinEnergy, kMaxEnergyBalance);
+    std::printf("%5s  %-14s %-8s %5s  %-16s %7s %9s %6s %7s  %-24s %-24s %14s\n", "Run", "Tag", "Type",
                 "Files", "Start (UTC)", "Hours", "Events", "Noisy", "Alphas", "Downwards (N, rate/h)",
-                "Upwards (N, rate/h)", "Window (ratio, excess/h)");
+                "Upwards (N, rate/h)", "Velocity mm/us");
+    long long totalNoisy = 0, totalAlphas = 0;
+    std::array<long long, 2> totalCounts = {0, 0};
     for (const auto& run : runs) {
-        const WindowAlphas window = WindowOf(*run.directions[0].radius, run.seconds / 3600);
-        std::printf("%5d  %-14s %-8s %5zu  %-16s %7.2f %9lld %6s %7lld  %-24s %-24s %-24s\n", run.number,
+        std::printf("%5d  %-14s %-8s %5zu  %-16s %7.2f %9lld %6s %7lld  %-24s %-24s %13.2f%1s\n", run.number,
                     run.tag.c_str(), run.type.c_str(), run.files, Date(run.start).c_str(), run.seconds / 3600,
                     run.events, run.hasBalance ? std::to_string(run.noisy).c_str() : "-", run.alphas,
-                    Cell(run.directions[0]).c_str(), Cell(run.directions[1]).c_str(),
-                    WindowCell(window).c_str());
+                    Cell(run.directions[0]).c_str(), Cell(run.directions[1]).c_str(), run.velocity,
+                    run.mixedVelocities ? "*" : "");
+        totalNoisy += run.noisy;
+        totalAlphas += run.alphas;
+        for (size_t d = 0; d < kDirections.size(); d++) totalCounts[d] += run.directions[d].counts;
     }
-    const WindowAlphas total = WindowOf(*totalRadius[0], totalHours);
-    std::printf("\nAll the runs, %.2f h: downward alphas in the window %.4f +- %.4f per cm2 and hour,\n"
-                "out of it %.4f +- %.4f; ratio %.2f, excess of the window %.3g +- %.2g alphas per hour\n"
-                "(%.2f cm2).\n",
-                totalHours, total.DensityIn(), total.ErrorIn(), total.DensityOut(), total.ErrorOut(),
-                total.Ratio(), total.Excess(), total.ExcessError(), total.areaIn);
-    std::printf("A window contamination explaining the central excess of the background would emit into the\n"
-                "gas %.2g alphas per hour (210Pb, 0.18 mBq) or %.2g (222Rn progeny, 1.0 mBq), part of them\n"
-                "kept by the reconstruction and the cuts.\n",
-                kPb210Alphas, kRadonProgenyAlphas);
-
-    // Table of the reconstruction velocity
-    std::printf("\nReconstruction velocity (driftVelocity of the time projection, * if the files of the run\n"
-                "differ: that of the first one); edge of the Z extent of the alphas and the velocity that\n"
-                "puts it at the drift length (%.0f mm), for recoDriftVelocity of RawToAlphas.yaml:\n\n",
-                kDriftLength);
-    std::printf("%5s  %14s %14s %18s %8s\n", "Run", "Used (mm/us)", "Edge (mm)", "For 30 mm (mm/us)",
-                "Alphas");
-    for (const auto& run : runs) {
-        std::printf("%5d  %13.2f%1s %14.1f %18.2f %8.0f\n", run.number, run.velocity,
-                    run.mixedVelocities ? "*" : "", run.edge, run.TunedVelocity(), run.extent->GetEntries());
-    }
-    // The velocities for the next pass (VELOCITIES of LowGainChain.sh)
-    const std::string velocitiesFile = directory + "/RecoDriftVelocity.txt";
-    if (FILE* file = std::fopen(velocitiesFile.c_str(), "w")) {
-        std::fprintf(file,
-                     "# Reconstruction velocity of the alphas of each run (LowGainSummary.C): the velocity\n"
-                     "# used times %.0f mm over the edge of the Z extent of the alphas; options per run of\n"
-                     "# RawToAlphas.yaml (VELOCITIES of LowGainChain.sh)\n",
-                     kDriftLength);
-        for (const auto& run : runs) {
-            const double alphas = run.extent->GetEntries();
-            if (run.TunedVelocity() > 0 && alphas >= kMinExtentAlphas) {
-                std::fprintf(file, "%-6d --set recoDriftVelocity=%.2fmm/us", run.number, run.TunedVelocity());
-                std::fprintf(file, "   # edge %.1f mm at %.2f mm/us, %.0f alphas\n", run.edge, run.velocity,
-                             alphas);
-            } else {
-                std::fprintf(file, "# %d: not tuned (velocity used %.2f mm/us, edge %.1f mm, %.0f alphas)\n",
-                             run.number, run.velocity, run.edge, alphas);
-            }
-        }
-        std::fclose(file);
-        std::printf("\nVelocities for the next pass in %s\n", velocitiesFile.c_str());
-    } else {
-        std::printf("\nCannot write %s\n", velocitiesFile.c_str());
+    std::printf("\nAll the runs, %.2f h: %lld alphas, %lld noisy tracks rejected\n", totalHours, totalAlphas,
+                totalNoisy);
+    for (size_t d = 0; d < kDirections.size(); d++) {
+        const double rate = totalHours > 0 ? totalCounts[d] / totalHours : 0;
+        const double error = totalHours > 0 ? std::sqrt(static_cast<double>(totalCounts[d])) / totalHours : 0;
+        std::printf("  %-10s %lld, %.3g +- %.2g per hour\n", kDirections[d].second, totalCounts[d], rate,
+                    error);
     }
 
     TCanvas canvas("canvas", "", 1600, 1000);
@@ -615,11 +507,11 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
         canvas.Print(pdf.c_str());
     }
 
-    // 2b. The Z extent of the alphas of each run (normalized to its maximum), the velocity of each run and
-    // the X/Y energy balance of the fiducial tracks
+    // 2b. The Z extent of the alphas of each run (normalized to its maximum) and the X/Y energy balance of
+    // the fiducial tracks
     {
         canvas.Clear();
-        canvas.Divide(3, 1);
+        canvas.Divide(2, 1);
         canvas.cd(1);
         gPad->SetGrid();
         auto legend = std::make_unique<TLegend>(0.5, 0.6, 0.88, 0.88);
@@ -632,9 +524,7 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
             h->SetMinimum(0);
             h->SetMaximum(1.2);
             DrawHistogram(*h, "Z extent (mm)", "Alphas (maximum 1)", Color(i), i == 0 ? "hist" : "hist same");
-            legend->AddEntry(h.get(), Form("Run %d: edge %.1f mm, %.2f mm/us", runs[i].number, runs[i].edge,
-                                           runs[i].velocity),
-                             "l");
+            legend->AddEntry(h.get(), Form("Run %d: %.2f mm/us", runs[i].number, runs[i].velocity), "l");
             extents.push_back(std::move(h));
         }
         auto drift = std::make_unique<TLine>(kDriftLength, 0, kDriftLength, 1.2);
@@ -646,42 +536,9 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
         keep.push_back(std::move(legend));
         for (auto& h : extents) keep.push_back(std::move(h));
 
-        canvas.cd(2);
-        gPad->SetGrid();
-        std::array<std::unique_ptr<TGraphErrors>, 2> graphs = {std::make_unique<TGraphErrors>(),
-                                                               std::make_unique<TGraphErrors>()};
-        double maximum = 0;
-        for (size_t i = 0; i < runs.size(); i++) {
-            graphs[0]->SetPoint(i, i + 1, runs[i].velocity);
-            graphs[1]->SetPoint(i, i + 1, runs[i].TunedVelocity());
-            maximum = std::max({maximum, runs[i].velocity, runs[i].TunedVelocity()});
-        }
-        auto frame = std::make_unique<TH1D>("velocityFrame", ";Run;Velocity (mm/us)",
-                                            static_cast<int>(runs.size()), 0.5, runs.size() + 0.5);
-        frame->SetDirectory(nullptr);
-        for (size_t i = 0; i < runs.size(); i++) {
-            frame->GetXaxis()->SetBinLabel(i + 1, std::to_string(runs[i].number).c_str());
-        }
-        frame->SetMinimum(0);
-        frame->SetMaximum(maximum > 0 ? 1.2 * maximum : 1);
-        frame->Draw("axis");
-        PadTitle("Reconstruction velocity", keep);
-        auto velocityLegend = std::make_unique<TLegend>(0.6, 0.8, 0.88, 0.88);
-        const std::array<const char*, 2> names = {"Used", "Edge at 30 mm"};
-        for (size_t k = 0; k < graphs.size(); k++) {
-            graphs[k]->SetMarkerStyle(20 + k);
-            graphs[k]->SetMarkerColor(k == 0 ? kBlue + 1 : kRed + 1);
-            graphs[k]->Draw("P");
-            velocityLegend->AddEntry(graphs[k].get(), names[k], "p");
-        }
-        velocityLegend->Draw();
-        keep.push_back(std::move(velocityLegend));
-        keep.push_back(std::move(frame));
-        for (auto& g : graphs) keep.push_back(std::move(g));
-
         // The X/Y energy balance of the tracks of the fiducial region over minEnergy, all the runs, and the
         // cut of the noisy events
-        canvas.cd(3);
+        canvas.cd(2);
         gPad->SetGrid();
         auto balance = Detach(*runs[0].balance, "balanceAll");
         balance->Reset();
@@ -798,13 +655,12 @@ void LowGainSummary(const std::string& directory = ".", const std::string& runLi
     // 5. A page per run
     for (size_t i = 0; i < runs.size(); i++) {
         auto& run = runs[i];
-        const WindowAlphas window = WindowOf(*run.directions[0].radius, run.seconds / 3600);
         canvas.Clear();
         auto title = std::make_unique<TLatex>(
             0.01, 0.975,
-            Form("Run %d  %s  %s  %zu files  %s  %.2f h  %lld events  %lld alphas  window/out %.2f",
-                 run.number, run.tag.c_str(), run.type.c_str(), run.files, Date(run.start).c_str(),
-                 run.seconds / 3600, run.events, run.alphas, window.Ratio()));
+            Form("Run %d  %s  %s  %zu files  %s  %.2f h  %lld events  %lld alphas  %.2f mm/us", run.number,
+                 run.tag.c_str(), run.type.c_str(), run.files, Date(run.start).c_str(), run.seconds / 3600,
+                 run.events, run.alphas, run.velocity));
         title->SetNDC();
         title->SetTextSize(0.022);
         title->Draw();
