@@ -544,14 +544,18 @@ The neutrons of CRY (`Cosmics.yaml --set cryParticles=neutrons`, files `*_crySho
 NeutronsCRY, the same chain): 20000 events saved, an exposure of 1367 h (the flux of CRY at sea level,
 without the building). Those of HENSA (sample NeutronsHENSA): 40000 events, 1748 h of the IAXOLab
 (`SimulationChain.sh` with `TIME=1748`: the restG4 file of 2026-12-14 keeps the exposure of the spectrum
-before `SetFluxUnits.C`). Both scaled to the 633.5 h of the four pairs of data (317/318, 333/334,
-340/339+342, 344/346). The X-ray-like events (log odds, 1-10 keV) and those passing the veto cut, and the
-data with it (simulations of 2026-12-18, with the quenching of the gas and of the vetoes):
+before `SetFluxUnits.C`). Both scaled to the 1012.6 h of background of the data (317/318, 333/334,
+340/339+342, 344/346, 348/349, 350/351, 352/353, 354/355). The X-ray-like events (log odds, 1-10 keV) and
+those passing the veto cut, and the data with it (simulations of 2026-12-20, with the quenching of the gas
+and of the vetoes and the centred strips of rest-for-physics-toolkit 3.3.0; data reprocessed with them):
 
-| Region | CRY (in 633.5 h) | CRY, veto cut | HENSA (in 633.5 h) | HENSA, veto cut | Data, veto cut |
+| Region | CRY (in 1012.6 h) | CRY, veto cut | HENSA (in 1012.6 h) | HENSA, veto cut | Data, veto cut |
 |---|---|---|---|---|---|
-| Readout | 926 (429) | 240 (111) | 1858 (673) | 565 (205) | 164 |
-| r < 2 cm | 223 (103) | 60 (28) | 517 (187) | 163 (59) | 82 |
+| Readout | 934 (692) | 258 (191) | 1805 (1046) | 566 (328) | 319 |
+| r < 2 cm | 234 (173) | 64 (47) | 527 (305) | 160 (93) | 159 |
+
+The centred strips change the simulated counts by a few percent (2026-12-18: HENSA, veto cut, 565 in the
+readout and 163 in r < 2 cm; CRY 240 and 60). The details below are of the simulations of 2026-12-18.
 
 - The quenching: until 2026-12-18 `TRestGeant4QuenchingProcess` of rest-for-physics-toolkit did not quench
   the volumes inside the assembly of IAXO-D1, the gas (Lindhard) and the scintillators (Birks, 0.126
@@ -569,11 +573,15 @@ data with it (simulations of 2026-12-18, with the quenching of the gas and of th
 - No veto peak before -4 us: nothing correlated before the trigger, as in the data (the windows before it
   agree with the accidentals).
 - **Disagreement with the data, to be understood before using these simulations in a background model:**
-  - The neutrons of HENSA passing the veto cut would be more than the whole background in the readout (205
-    for 164), and 59 of the 82 events in r < 2 cm.
-  - Their delayed pairs within 0.5 us are not seen in the data. From 10 to 30 us they would give 104 in the
-    readout and 31 in r < 2 cm (those of CRY: 62 and 14). The data have 19 in the readout for 12.0
-    accidentals, and r < 2 cm agrees with the accidentals ([The veto cut](#the-veto-cut)).
+  - The neutrons of HENSA passing the veto cut would be more than the whole background in the readout (328
+    for 319), and 93 of the 159 events in r < 2 cm.
+  - The data are more central: half of their events in the readout are in r < 2 cm, against 28 % of those
+    of HENSA and 25 % of those of CRY. Out of r < 2 cm the neutrons of HENSA alone exceed the data (235 for
+    160).
+  - Their delayed pairs within 0.5 us are not seen in the data. In the 633.5 h of the pairs 317/318 to
+    344/346, from 10 to 30 us they would give 104 in the readout and 31 in r < 2 cm (those of CRY: 62 and
+    14). The data have 19 in the readout for 12.0 accidentals, and r < 2 cm agrees with the accidentals
+    ([The veto cut](#the-veto-cut)).
   - Either the simulated flux of neutrons reaching the Micromegas or the response of the vetoes to them is
     too large.
 - Monte Carlo truth of the 240 neutrons of CRY passing the veto cut (1-10 keV, readout; restG4 file joined
@@ -613,6 +621,49 @@ data with it (simulations of 2026-12-18, with the quenching of the gas and of th
   only loses X-rays (10 %). The datasets made before 2026-12-18 have no `vetoCoincidentDelayed`: their
   veto datasets and the following ones are made again (`STEP=datasets` of `DataChain.sh` and
   `SimulationChain.sh`).
+
+The 39Ar of the gas (samples Ar39 and Ar39NotAbove, 2026-12-21): the beta decay (Q = 565 keV) of the
+39Ar of the atmospheric argon, 0.955 +- 0.008 Bq/kg of argon (measured at the LSC; 1.01 +- 0.08 Bq/kg the
+classical value; made by the cosmic rays in the atmosphere, the activation of the gas at the surface adds
+about 1 %), in the whole gas of the chamber as the legacy background model (234.9 cm3; 2.2766 kg/m3, a mass
+fraction of argon of 0.9711). With the gas split, the prism above the readout the active volume
+(`Geant4ToRaw.yaml`), in two samples added as rates: the gas above the readout (`gasVolumeAboveReadout`,
+107.3 cm3, 0.227 mBq, 100000 decays, an exposure of 4.41e8 s) and the rest of the gas
+(`gasVolumeNotAboveReadout`, 127.6 cm3, 0.269 mBq; only the decays with energy in the prism are saved,
+100033 of 331542, an exposure of 1.23e9 s: all the decays over the activity), through `SimulationChain.sh`
+without vetoes (with `BDT` and `BDT_REFERENCE` for the BDT):
+
+```bash
+restG4 IAXO/simulations/Contamination.yaml --set isotope=Ar39 --set volume=gasVolumeAboveReadout \
+    --set activity="0.227 mBq" -e 100000 -t 32 -o Run00001_Ar39_gasVolumeAboveReadout_IAXO.root \
+    2>&1 | tee ar39_g4.log
+IAXO/simulations/SimulationChain.sh simulations Ar39 Run00001_Ar39_gasVolumeAboveReadout_IAXO.root \
+    2>&1 | tee chain_ar39.log
+restG4 IAXO/simulations/Contamination.yaml --set isotope=Ar39 --set volume=gasVolumeNotAboveReadout \
+    --set activity="0.269 mBq" -e 100000 -t 32 -o Run00001_Ar39_gasVolumeNotAboveReadout_IAXO.root \
+    2>&1 | tee ar39notabove_g4.log
+IAXO/simulations/SimulationChain.sh simulations Ar39NotAbove \
+    Run00001_Ar39_gasVolumeNotAboveReadout_IAXO.root 2>&1 | tee chain_ar39notabove.log
+```
+
+Most of the events in 1 to 10 keV are tracks of the electrons crossing the gas (in the gas above the
+readout, half of the decays: 47593 of the 89509 events of the dataset); the selections keep 3.7 % (log odds)
+and 4.3 % (BDT) of them, 1.7 % of the decays: the fraction of the beta spectrum of 39Ar between 1 and 10 keV
+(with the shape of a unique first forbidden decay), electrons stopped in the gas, like X-rays, which no
+selection rejects. Their spectrum rises up to 4 keV and is flat above. Those of the rest of the gas are
+tracks cut by the edge of the prism: all at r > 25 mm, 22 % more events in the readout, none in r < 2 cm.
+In 1-10 keV, scaled to the 1012.6 h of the data (the gas above the readout + the rest of the gas):
+
+| Region | 39Ar, log odds | 39Ar, BDT | 39Ar, not selected | Data, log odds and veto cut |
+|---|---|---|---|---|
+| Readout | 14.4 + 3.2 = 17.6 | 17.0 + 3.4 = 20.4 | 520 | 319 |
+| r < 2 cm | 3.6 + 0.01 = 3.6 | 4.6 + 0.01 = 4.6 | 130 | 159 |
+| r < 1 cm | 0.95 + 0.003 = 0.95 | 1.17 + 0.003 = 1.17 | 32 | 55 |
+
+About 1e-8 c/keV/cm2/s in r < 2 cm (8.8e-9 with the log odds, 1.1e-8 with the BDT; 1.5e-8 and 1.7e-8 in the
+readout), 2 to 3 % of the background of the data in r < 2 cm (6 % in the readout): the 39Ar of atmospheric
+argon is not one of its main components (out of r < 2 cm the data have 11 times as many events: 160 for
+14.0). Without a topological selection it would be: 520 events in the readout, more than the data.
 
 Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
 includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.
