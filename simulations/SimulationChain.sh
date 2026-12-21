@@ -129,8 +129,12 @@ if [ -n "$time" ]; then
     done
 fi
 if [ "$vetoes" = 1 ]; then
+    # Compiled in a folder of this sample: a library built elsewhere keeps the macro path relative to the
+    # folder it was built from, and chains running in parallel do not build the same library
+    buildDir=$outputDir/aclic/$name
+    mkdir -p "$buildDir"
     for sample in "${samples[@]}"; do
-        restRoot -l -b -q -e ".L $datasets/VetoWindows.C+" \
+        restRoot -l -b -q -e "gSystem->SetBuildDir(\"$buildDir\", true)" -e ".L $datasets/VetoWindows.C+" \
             -e "VetoWindowEvents(\"Dataset_$sample.root\", -40, 63, -1, false)" \
             2>&1 | tee "$logs/vetowindows_$sample.log"
     done
