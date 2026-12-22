@@ -57,6 +57,10 @@ parameters:
                                        # charge of each strip (hitsToSignal); empty: all the same. Not by
                                        # default: in the run 344 (2486 events) the fitted gains are mostly
                                        # statistical noise (error ~0.09 vs rms 0.10 X / 0.17 Y)
+  maxHits: 0                           # electrons drifted per event (hitsDrift), 0: every electron; n > 0:
+                                       # macro-electrons with the charge of several above n (faster; with
+                                       # 2000 the events above 52.4 keV, ~1 % of the muons of CRY, out of
+                                       # the region of interest)
   storeAll: true                      # every event of the chain, for the event display; false: only the raw
                                        # signals (smaller files, faster to read by RawToTracks.yaml)
   seed: 0                              # 0: random numbers different in each execution; another value (e.g.
@@ -128,7 +132,7 @@ manager:
     hitsDrift:                         # electrons on the readout plane at their arrival time
       class: "TRestDetectorHitsDriftProcess"
       fluctuations: "fano"
-      maxHits: 2000
+      maxHits: "${PARAM:maxHits}"
       transSpread: "${PARAM:transSpread}"
       longSpread: "${PARAM:longSpread}"
       seed: "${PARAM:seed}"
