@@ -688,55 +688,74 @@ IAXO/simulations/SimulationChain.sh simulations Po218Window \
     Run00001_Po218_cathodeWindowAluminiumVolume_IAXO.root 2>&1 | tee chain_po218window.log
 ```
 
-In 1-10 keV, per mBq, scaled to the 1012.6 h of the data (almost all in r < 2 cm: the events come from the
-window):
+In 1-10 keV, per mBq, scaled to the 1012.6 h of the data, in regions of the main track within 25 mm (no edge
+effects; almost all the events within 15 mm of the window):
 
 | Region | 210Pb, log odds | 210Pb, BDT | Rn progeny, log odds | Rn progeny, BDT | Data (log odds, veto cut) |
 |---|---|---|---|---|---|
-| Readout | 404.7 | 414.6 | 74.6 | 78.9 | 319 |
-| r < 2 cm | 402.5 | 411.7 | 74.0 | 77.5 | 159 (excess 73 +- 14) |
-| r < 1 cm | 179.4 | 186.5 | 34.0 | 36.3 | 55 (excess 33.6 +- 7.6) |
+| r < 10 mm (3.14 cm2) | 179.4 | 186.5 | 34.0 | 36.3 | 55 (17.5 +- 2.4 per cm2) |
+| 10-25 mm (16.49 cm2) | 223.9 | 226.3 | 40.4 | 41.9 | 159 (9.64 +- 0.76 per cm2) |
+| Readout (36 cm2) | 404.7 | 414.6 | 74.6 | 78.9 | 319 |
 
 The activity of the window from its alphas: the LowGain runs of the IAXOLab 237, 238, 239 and 271 (330.9 h,
 2026-09-24 to 2026-10-16; `analysis/lowgain/LowGainChain.sh` with `recoDriftVelocity=23mm/us`, the noisy
 events cut by the X/Y energy balance of the main track) against the alphas of the simulations from the
-Geant4 truth (`analysis/lowgain/WindowContamination.C`, on titan with the datasets of the LowGain runs copied
-to `lowgain/`):
+Geant4 truth, and the background in the regions against the data
+(`analysis/lowgain/WindowContamination.C`, on titan with the datasets of the LowGain runs copied to
+`lowgain/` and the background datasets selected by the log odds, `datasets/All` of `DataChain.sh`, to
+`background/`; the regions as radii in mm):
 
 ```bash
 restRoot -l -b -q -e '.x IAXO/analysis/lowgain/WindowContamination.C+("lowgain", "237 238 239 271",
-    "simulations-centred")' 2>&1 | tee window_contamination.log
+    "simulations-centred", "background", "0 10 25")' 2>&1 | tee window_contamination.log
 ```
 
 - The alphas: the downward alphas with the origin in the window (r < 15 mm) and out of it (15-25 mm, the
-  copper of the cathode), the excess of the window over the density out of it. Over 1 MeV (in the data
-  160000 ADC: the alphas of 210Po from the window, 4.8 MeV in the gas, at about 800000 ADC) and with a
-  length in the readout plane (Lxy, independent of the drift velocity) of at least 5 mm. The data: 129 in
-  the window, 24 out of it, an excess of 0.349 +- 0.035 alphas per hour. The simulations emit into the gas
-  1.79 alphas per hour and mBq (210Pb: 210Po, 5.3 MeV, half of the decays) and 3.56 (222Rn progeny: 218Po,
-  6.0 MeV, and 214Po, 7.7 MeV); with the cuts 1.76 and 3.51 in the window.
+  Teflon and copper of the cathode), the excess of the window over the density out of it. Over 1 MeV (in
+  the data 160000 ADC: the alphas of 210Po from the window, 4.8 MeV in the gas, at about 800000 ADC) and
+  with a length in the readout plane (Lxy, independent of the drift velocity) of at least 5 mm. The data:
+  129 in the window, 24 out of it, an excess of 0.349 +- 0.035 alphas per hour. The simulations emit into
+  the gas 1.79 alphas per hour and mBq (210Pb: 210Po, 5.3 MeV, half of the decays) and 3.56 (222Rn
+  progeny: 218Po, 6.0 MeV, and 214Po, 7.7 MeV); with the cuts 1.76 and 3.51 in the window.
 - Excluded: the short tracks of the data below 1 MeV (about 0.7 MeV, Lxy < 5 mm, the false Z extent of the
   pulses, about 11 mm), 2.5 times denser in the window than out of it: not alphas of these simulations (the
   bulged mylar or tracks badly reconstructed). Over 1 MeV the tracks with Lxy < 5 mm have no excess.
 - The composition: a Poisson likelihood fit of the Lxy of the alphas in the window and out of it (a free
   background per bin): the alphas of 210Po stop in the gas (Lxy up to about 30 mm), those of 214Po cross the
   drift (up to about 45 mm).
+- The cathode out of the window (not simulated), as 210Pb on its surface: the 24 alphas out of the window
+  (0.0058 per hour and cm2, those of the gas included) times the background per alpha of the window (0.227
+  events of 1-10 keV per alpha of 210Pb, log odds), in 15-25 mm (the electrons drift straight to the
+  readout).
 
-| Fit | 210Pb (mBq) | 222Rn progeny (mBq) | -2 Delta ln L | Excess r < 1 cm | Excess r < 2 cm |
-|---|---|---|---|---|---|
-| Both | 0.123 +- 0.026 | 0.032 +- 0.012 | 0 | 23 +- 4.3 | 52 +- 9.7 |
-| Only 210Pb | 0.173 +- 0.019 | - | 7.9 | 31 +- 3.5 | 69 +- 7.8 |
-| Only 222Rn progeny | - | 0.088 +- 0.010 | 21.1 | 3.0 +- 0.4 | 6.5 +- 0.8 |
-| Data | | | | 33.6 +- 7.6 | 73 +- 14 |
+The activities, the background of the window predicted in 1012.6 h (log odds) and the rest of the data per
+cm2 (data - window - cathode), in the regions (mm):
 
-The excess of the background predicted with the log odds (1012.6 h). The radon progeny alone is excluded;
-with both, the contamination of the window gives 70 to 95 % of the central excess of the data (within
-1.3 sigma), almost all from 210Pb (constant, 22 years; the radon progeny follows the radon of the gas, and
-the background is of another period). Not included: the efficiency of the reconstruction of the alphas (the
-cut of the noise, the direction), so the activities and the background predicted from them are lower
-limits. The Lxy of the data is about 5 mm shorter than the truth (the start of the track, of a low
-ionization, below the threshold of the hits): the preference for the mixture (7.9) comes from the tail of
-30-50 mm and depends on it, not the limit of 210Pb alone.
+| Fit | 210Pb (mBq) | Rn (mBq) | -2 Delta ln L | Window, < 10 | Window, 10-25 | Rest, < 10 | Rest, 10-25 |
+|---|---|---|---|---|---|---|---|
+| Both | 0.123 +- 0.026 | 0.032 +- 0.012 | 0 | 23.2 +- 4.3 | 28.9 +- 5.4 | 10.1 +- 2.7 | 6.88 +- 0.86 |
+| Only 210Pb | 0.173 +- 0.019 | - | 7.9 | 31 +- 3.5 | 38.7 +- 4.3 | 7.63 +- 2.6 | 6.28 +- 0.83 |
+| Only 222Rn progeny | - | 0.088 +- 0.010 | 21.1 | 3.0 +- 0.4 | 3.6 +- 0.4 | 16.6 +- 2.4 | 8.41 +- 0.79 |
+| No window | | | | | | 17.5 +- 2.4 | 8.63 +- 0.79 |
+
+The cathode out of the window gives 16.7 +- 3.4 events in 10-25 mm. The activity of 210Pb alone that leaves
+the rest flat (the same density in both regions, from the background alone): 0.204 +- 0.057 mBq, with a
+rest of 5.9 +- 1.3 per cm2, as that of the alphas (0.173 +- 0.019); the radon progeny would need 1.06 +-
+0.3 mBq, 12 times that of its alphas.
+
+The radon progeny alone is excluded, by the alphas and by the background. With the window of the alphas the
+rest is flat (1.1 sigma with both, 0.5 sigma with 210Pb alone): the window explains the central excess of the
+background, almost all of it from 210Pb (constant, 22 years; the radon progeny follows the radon of the gas,
+and the background is of another period). The cathode (window and the rest of it) gives about a third of the
+background within 25 mm (69 to 87 of 214 events); the flat rest, about 6 to 7 per cm2 (60 to 68 %, 39Ar
+included: about 3 %), is not identified. Not included: the efficiency of the reconstruction of the alphas (the
+cut of the noise, the direction), so the activities and the background predicted from them are lower limits,
+and a bulk contamination of the Teflon and copper (its betas reach the gas, not its alphas). The Lxy of the
+data is about 5 mm shorter than the truth (the start of the track, of a low ionization, below the threshold of
+the hits): the preference for the mixture (7.9) comes from the tail of 30-50 mm and depends on it, not the
+limit of 210Pb alone. The data have a peak at 8 keV (copper fluorescence; 7.5-8.5 keV: 18 events in r < 10 mm,
+38 in 10-25 mm, 70 in the readout), denser in the centre, that the simulations of the window do not give
+(about 3 in r < 10 mm; the fluorescence is simulated, the de-excitation ignores the cuts).
 
 Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
 includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.
