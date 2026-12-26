@@ -546,16 +546,18 @@ without the building). Those of HENSA (sample NeutronsHENSA): 40000 events, 1748
 (`SimulationChain.sh` with `TIME=1748`: the restG4 file of 2026-12-14 keeps the exposure of the spectrum
 before `SetFluxUnits.C`). Both scaled to the 1012.6 h of background of the data (317/318, 333/334,
 340/339+342, 344/346, 348/349, 350/351, 352/353, 354/355). The X-ray-like events (log odds, 1-10 keV) and
-those passing the veto cut, and the data with it (simulations of 2026-12-20, with the quenching of the gas
-and of the vetoes and the centred strips of rest-for-physics-toolkit 3.3.0; data reprocessed with them):
+those passing the veto cut, and the data with it (simulations of 2026-12-26, with the quenching of the gas
+and of the vetoes, the centred strips of rest-for-physics-toolkit 3.3.0 and the response retuned to the
+run 344 on 2026-12-26, [Response](Response.md); data reprocessed with them):
 
 | Region | CRY (in 1012.6 h) | CRY, veto cut | HENSA (in 1012.6 h) | HENSA, veto cut | Data, veto cut |
 |---|---|---|---|---|---|
-| Readout | 934 (692) | 258 (191) | 1805 (1046) | 566 (328) | 319 |
-| r < 2 cm | 234 (173) | 64 (47) | 527 (305) | 160 (93) | 159 |
+| Readout | 936 (693) | 266 (197) | 1889 (1094) | 583 (338) | 319 |
+| r < 2 cm | 226 (167) | 68 (50) | 534 (309) | 162 (94) | 159 |
 
-The centred strips change the simulated counts by a few percent (2026-12-18: HENSA, veto cut, 565 in the
-readout and 163 in r < 2 cm; CRY 240 and 60). The details below are of the simulations of 2026-12-18.
+The centred strips and the retuned response change the simulated counts by a few percent (2026-12-18:
+HENSA, veto cut, 565 in the readout and 163 in r < 2 cm, CRY 240 and 60; 2026-12-20, before the retune:
+HENSA 566 and 160, CRY 258 and 64). The details below are of the simulations of 2026-12-18.
 
 - The quenching: until 2026-12-18 `TRestGeant4QuenchingProcess` of rest-for-physics-toolkit did not quench
   the volumes inside the assembly of IAXO-D1, the gas (Lindhard) and the scintillators (Birks, 0.126
@@ -573,10 +575,10 @@ readout and 163 in r < 2 cm; CRY 240 and 60). The details below are of the simul
 - No veto peak before -4 us: nothing correlated before the trigger, as in the data (the windows before it
   agree with the accidentals).
 - **Disagreement with the data, to be understood before using these simulations in a background model:**
-  - The neutrons of HENSA passing the veto cut would be more than the whole background in the readout (328
-    for 319), and 93 of the 159 events in r < 2 cm.
+  - The neutrons of HENSA passing the veto cut would be more than the whole background in the readout (338
+    for 319), and 94 of the 159 events in r < 2 cm.
   - The data are more central: half of their events in the readout are in r < 2 cm, against 28 % of those
-    of HENSA and 25 % of those of CRY. Out of r < 2 cm the neutrons of HENSA alone exceed the data (235 for
+    of HENSA and 26 % of those of CRY. Out of r < 2 cm the neutrons of HENSA alone exceed the data (244 for
     160).
   - Their delayed pairs within 0.5 us are not seen in the data. In the 633.5 h of the pairs 317/318 to
     344/346, from 10 to 30 us they would give 104 in the readout and 31 in r < 2 cm (those of CRY: 62 and
@@ -647,23 +649,25 @@ IAXO/simulations/SimulationChain.sh simulations Ar39NotAbove \
 ```
 
 Most of the events in 1 to 10 keV are tracks of the electrons crossing the gas (in the gas above the
-readout, half of the decays: 47593 of the 89509 events of the dataset); the selections keep 3.7 % (log odds)
-and 4.3 % (BDT) of them, 1.7 % of the decays: the fraction of the beta spectrum of 39Ar between 1 and 10 keV
+readout, half of the decays: 48167 of the 90542 events of the dataset); the selections keep 3.7 % (log odds)
+and 4.3 % (BDT) of them, 1.8 % of the decays: the fraction of the beta spectrum of 39Ar between 1 and 10 keV
 (with the shape of a unique first forbidden decay), electrons stopped in the gas, like X-rays, which no
 selection rejects. Their spectrum rises up to 4 keV and is flat above. Those of the rest of the gas are
 tracks cut by the edge of the prism: all at r > 25 mm, 22 % more events in the readout, none in r < 2 cm.
-In 1-10 keV, scaled to the 1012.6 h of the data (the gas above the readout + the rest of the gas):
+In 1-10 keV, scaled to the 1012.6 h of the data (the gas above the readout + the rest of the gas; the
+restG4 files were made at 0.240 and 0.285 mBq, the classical 1.01 Bq/kg, and are scaled to the activities
+above; the response retuned on 2026-12-26):
 
 | Region | 39Ar, log odds | 39Ar, BDT | 39Ar, not selected | Data, log odds and veto cut |
 |---|---|---|---|---|
-| Readout | 14.4 + 3.2 = 17.6 | 17.0 + 3.4 = 20.4 | 520 | 319 |
-| r < 2 cm | 3.6 + 0.01 = 3.6 | 4.6 + 0.01 = 4.6 | 130 | 159 |
-| r < 1 cm | 0.95 + 0.003 = 0.95 | 1.17 + 0.003 = 1.17 | 32 | 55 |
+| Readout | 14.8 + 3.3 = 18.0 | 17.2 + 3.4 = 20.5 | 524 | 319 |
+| r < 2 cm | 3.4 + 0.01 = 3.4 | 4.3 + 0.02 = 4.3 | 130 | 159 |
+| r < 1 cm | 0.87 + 0.003 = 0.87 | 1.10 + 0.003 = 1.10 | 30 | 55 |
 
-About 1e-8 c/keV/cm2/s in r < 2 cm (8.8e-9 with the log odds, 1.1e-8 with the BDT; 1.5e-8 and 1.7e-8 in the
+About 1e-8 c/keV/cm2/s in r < 2 cm (8.3e-9 with the log odds, 1.0e-8 with the BDT; 1.5e-8 and 1.7e-8 in the
 readout), 2 to 3 % of the background of the data in r < 2 cm (6 % in the readout): the 39Ar of atmospheric
 argon is not one of its main components (out of r < 2 cm the data have 11 times as many events: 160 for
-14.0). Without a topological selection it would be: 520 events in the readout, more than the data.
+14.6). Without a topological selection it would be: 524 events in the readout, more than the data.
 
 The contamination of the window of the cathode (samples Pb210Window and Po218Window, 2026-12-21), the
 hypothesis of the central excess of the data (in r < 2 cm, 73 +- 14 events of 1-10 keV over the density out
@@ -689,13 +693,14 @@ IAXO/simulations/SimulationChain.sh simulations Po218Window \
 ```
 
 In 1-10 keV, per mBq, scaled to the 1012.6 h of the data, in regions of the main track within 25 mm (no edge
-effects; almost all the events within 15 mm of the window):
+effects; almost all the events within 15 mm of the window; the response retuned on 2026-12-26, which
+selects 3 to 9 % more of them with the log odds than before, 179.4, 223.9 and 404.7 for 210Pb):
 
 | Region | 210Pb, log odds | 210Pb, BDT | Rn progeny, log odds | Rn progeny, BDT | Data (log odds, veto cut) |
 |---|---|---|---|---|---|
-| r < 10 mm (3.14 cm2) | 179.4 | 186.5 | 34.0 | 36.3 | 55 (17.5 +- 2.4 per cm2) |
-| 10-25 mm (16.49 cm2) | 223.9 | 226.3 | 40.4 | 41.9 | 159 (9.64 +- 0.76 per cm2) |
-| Readout (36 cm2) | 404.7 | 414.6 | 74.6 | 78.9 | 319 |
+| r < 10 mm (3.14 cm2) | 196.8 | 188.8 | 36.9 | 35.5 | 55 (17.5 +- 2.4 per cm2) |
+| 10-25 mm (16.49 cm2) | 238.7 | 224.5 | 41.3 | 37.9 | 159 (9.64 +- 0.76 per cm2) |
+| Readout (36 cm2) | 436.9 | 415.2 | 78.6 | 73.8 | 319 |
 
 The activity of the window from its alphas: the LowGain runs of the IAXOLab 237, 238, 239 and 271 (330.9 h,
 2026-09-24 to 2026-10-16; `analysis/lowgain/LowGainChain.sh` with `recoDriftVelocity=23mm/us`, the noisy
@@ -707,7 +712,7 @@ Geant4 truth, and the background in the regions against the data
 
 ```bash
 restRoot -l -b -q -e '.x IAXO/analysis/lowgain/WindowContamination.C+("lowgain", "237 238 239 271",
-    "simulations-centred", "background", "0 10 25")' 2>&1 | tee window_contamination.log
+    "simulations-retuned", "background", "0 10 25")' 2>&1 | tee window_contamination.log
 ```
 
 - The alphas: the downward alphas with the origin in the window (r < 15 mm) and out of it (15-25 mm, the
@@ -724,30 +729,30 @@ restRoot -l -b -q -e '.x IAXO/analysis/lowgain/WindowContamination.C+("lowgain",
   background per bin): the alphas of 210Po stop in the gas (Lxy up to about 30 mm), those of 214Po cross the
   drift (up to about 45 mm).
 - The cathode out of the window (not simulated), as 210Pb on its surface: the 24 alphas out of the window
-  (0.0058 per hour and cm2, those of the gas included) times the background per alpha of the window (0.227
+  (0.0058 per hour and cm2, those of the gas included) times the background per alpha of the window (0.245
   events of 1-10 keV per alpha of 210Pb, log odds), in 15-25 mm (the electrons drift straight to the
   readout).
 
 The activities, the background of the window predicted in 1012.6 h (log odds) and the rest of the data per
-cm2 (data - window - cathode), in the regions (mm):
+cm2 (data - window - cathode), in the regions (mm; the response retuned on 2026-12-26, the alphas unchanged):
 
 | Fit | 210Pb (mBq) | Rn (mBq) | -2 Delta ln L | Window, < 10 | Window, 10-25 | Rest, < 10 | Rest, 10-25 |
 |---|---|---|---|---|---|---|---|
-| Both | 0.123 +- 0.026 | 0.032 +- 0.012 | 0 | 23.2 +- 4.3 | 28.9 +- 5.4 | 10.1 +- 2.7 | 6.88 +- 0.86 |
-| Only 210Pb | 0.173 +- 0.019 | - | 7.9 | 31 +- 3.5 | 38.7 +- 4.3 | 7.63 +- 2.6 | 6.28 +- 0.83 |
-| Only 222Rn progeny | - | 0.088 +- 0.010 | 21.1 | 3.0 +- 0.4 | 3.6 +- 0.4 | 16.6 +- 2.4 | 8.41 +- 0.79 |
-| No window | | | | | | 17.5 +- 2.4 | 8.63 +- 0.79 |
+| Both | 0.123 +- 0.026 | 0.032 +- 0.012 | 0 | 25.4 +- 4.8 | 30.7 +- 5.8 | 9.42 +- 2.8 | 6.69 +- 0.87 |
+| Only 210Pb | 0.173 +- 0.019 | - | 7.9 | 34 +- 3.8 | 41.3 +- 4.6 | 6.67 +- 2.7 | 6.05 +- 0.84 |
+| Only 222Rn progeny | - | 0.088 +- 0.010 | 21.1 | 3.3 +- 0.4 | 3.6 +- 0.4 | 16.5 +- 2.4 | 8.33 +- 0.80 |
+| No window | | | | | | 17.5 +- 2.4 | 8.55 +- 0.80 |
 
-The cathode out of the window gives 16.7 +- 3.4 events in 10-25 mm. The activity of 210Pb alone that leaves
-the rest flat (the same density in both regions, from the background alone): 0.204 +- 0.057 mBq, with a
-rest of 5.9 +- 1.3 per cm2, as that of the alphas (0.173 +- 0.019); the radon progeny would need 1.06 +-
-0.3 mBq, 12 times that of its alphas.
+The cathode out of the window gives 18.0 +- 3.7 events in 10-25 mm. The activity of 210Pb alone that leaves
+the rest flat (the same density in both regions, from the background alone): 0.186 +- 0.052 mBq, with a
+rest of 5.9 +- 1.3 per cm2, as that of the alphas (0.173 +- 0.019); the radon progeny would need 0.97 +-
+0.27 mBq, 11 times that of its alphas.
 
 The radon progeny alone is excluded, by the alphas and by the background. With the window of the alphas the
-rest is flat (1.1 sigma with both, 0.5 sigma with 210Pb alone): the window explains the central excess of the
+rest is flat (0.9 sigma with both, 0.2 sigma with 210Pb alone): the window explains the central excess of the
 background, almost all of it from 210Pb (constant, 22 years; the radon progeny follows the radon of the gas,
 and the background is of another period). The cathode (window and the rest of it) gives about a third of the
-background within 25 mm (69 to 87 of 214 events); the flat rest, about 6 to 7 per cm2 (60 to 68 %, 39Ar
+background within 25 mm (74 to 93 of 214 events); the flat rest, about 6 to 7 per cm2 (56 to 65 %, 39Ar
 included: about 3 %), is not identified. Not included: the efficiency of the reconstruction of the alphas (the
 cut of the noise, the direction), so the activities and the background predicted from them are lower limits,
 and a bulk contamination of the Teflon and copper (its betas reach the gas, not its alphas). The Lxy of the
@@ -756,6 +761,30 @@ the hits): the preference for the mixture (7.9) comes from the tail of 30-50 mm 
 limit of 210Pb alone. The data have a peak at 8 keV (copper fluorescence; 7.5-8.5 keV: 18 events in r < 10 mm,
 38 in 10-25 mm, 70 in the readout), denser in the centre, that the simulations of the window do not give
 (about 3 in r < 10 mm; the fluorescence is simulated, the de-excitation ignores the cuts).
+
+The contaminations and the environmental gammas (2026-12-26: restG4 of rest-for-physics-toolkit 3.4.1 with
+Geant4 11.5, the step limit of every charged particle, the response retuned): the U238 of the chamber body
+at 1 mBq (803895 decays), the K40 of the pipe at 2 mBq (4.2e7 decays) and the gammas of the laboratory at
+Position3 (`Environmental.yaml --set spectrum=Position3 --set flux=2.99`, 4e8 gammas, an exposure of 1.70e7
+s). In 1-10 keV, scaled to the 1012.6 h of the data:
+
+| Region | U238 body, log odds | U238 body, BDT | K40 pipe, log odds | Gammas, log odds | Gammas, BDT | Data, log odds and veto cut |
+|---|---|---|---|---|---|---|
+| r < 1 cm | 0.009 | 0.009 | 0.0002 | 9.8 | 11.6 | 55 |
+| r < 2 cm | 0.03 | 0.03 | 0.0007 | 29.8 | 34.9 | 159 |
+| Readout | 0.12 | 0.14 | 0.002 | 103 | 115 | 319 |
+
+The environmental gammas are a third of the background of the data in the readout and a fifth in r < 2 cm,
+almost flat (3.1 per cm2 in r < 10 mm, 2.3 in 10-25 mm with the log odds): a third to a half of the flat rest
+of the cathode above (6 to 7 per cm2). Their uncertainty is at least 12 %: the biasing replays each gamma
+reaching a cube, and of the 29038 events saved those sharing the energy of their primary in the last stage
+(the same gamma, not interacting between the cubes) give about 73 independent histories. With 2e7 gammas
+(about 10 histories, a single gamma of 2.1 MeV gave 296 of 1000 events) three simulations gave 0.6 to 1.4e-3
+events in the gas per second (rest-for-physics-toolkit 3.0.0 to 3.4.1, Geant4 11.0.3 and 11.5), against 1.7e-3
+with 4e8: a small simulation misses the rare gammas of many events and underestimates the background. The
+contaminations of the chamber body and the pipe are negligible at these activities. The muons of CRY (1948
+s): 5 X-ray-like events in the readout, all rejected by the veto cut (too short a simulation to bound what
+passes it).
 
 Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
 includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.

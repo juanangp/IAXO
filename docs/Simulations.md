@@ -94,8 +94,15 @@ s / cm2), the resolution, the correction of the calibration, the canvas `<positi
 position with its total flux, e.g. Position3, the top of the shielding of IAXO-D1:
 
 ```
-restG4 IAXO/simulations/Environmental.yaml -n 20000000 --set spectrum=Position3 --set flux=2.99
+restG4 IAXO/simulations/Environmental.yaml -n 400000000 -e 1000000 -t 32 --set spectrum=Position3 \
+    --set flux=2.99
 ```
+
+The biasing in stages (`Environmental.yaml`) replays each gamma reaching a cube, so the events are not
+independent: 4e8 gammas (55 min with 32 threads, 29038 events) give about 70 independent histories, an
+uncertainty of at least 12 % on a background (2e7 gammas, about 10: 0.6 to 1.4e-3 events in the gas per
+second in three simulations, against 1.7e-3 with 4e8). `-e` above the events expected, so that the last
+stage is not stopped at `nRequestedEntries`.
 
 First results (2026-11-30): total 2.6-3.2 gammas / s / cm2 in the laboratory (3.0 at Position3), 1.9
 outside; the total does not depend on the model of the continuum, its split between the lines and the

@@ -23,15 +23,20 @@
 #   the inverse of the fraction of the replays reaching the next cube, 1/20 per 5 cm of lead, so that each
 #   stage has about as many events); the output events have the weight 1e-5 and represent nEvents x 1e5
 #   gammas of the sphere (TRestGeant4Metadata::GetEquivalentNumberOfEvents). It needs the number of gammas,
-#   -n (not -e); about 10 events in the gas per 1e6 gammas:
-#     restG4 Environmental.yaml -n 20000000                        (2e7 gammas, 2e12 equivalent)
+#   -n, and -e above the events expected (else the last stage stops at nRequestedEntries); about 70 events
+#   in the gas per 1e6 gammas at Position3. The replays of a gamma crossing the cubes without interacting
+#   reach the chamber with the same energy: the events are not independent (with 2e7 gammas, a single gamma
+#   of 2.1 MeV gave 296 of 1000 events, about 10 independent histories; with 4e8, about 70 of 29038 events,
+#   12 %; docs/Datasets.md), so a background needs ~4e8 gammas (55 min with 32 threads; more threads are
+#   slower, the events are written in order):
+#     restG4 Environmental.yaml -n 400000000 -e 1000000 -t 32      (4e8 gammas, 4e13 equivalent)
 #   biasing=false: without biasing (the neutrons and the electrons never have it).
 # spectrum (gammas): formula (default), the formula EnvironmentalGammas (250 keV to 10 MeV), or a position
 #   of the measurements of the NaI in the IAXOLab (Position3, the top of the shielding of IAXO-D1;
 #   NextToShielding, Position1, Position4, High, Outside...), the spectrum fitted there (the lines of K40,
 #   U238 and Th232 and the continuum, gammas/EnvironmentalGammasFit.root, written by
 #   gammas/FitEnvironmentalGammas.C), with its total flux (the table of the fit; 2.99 at Position3):
-#     restG4 Environmental.yaml -n 20000000 --set spectrum=Position3 --set flux=2.99
+#     restG4 Environmental.yaml -n 400000000 -e 1000000 -t 32 --set spectrum=Position3 --set flux=2.99
 # flux: the omnidirectional flux of the particles in the laboratory (counts / s / cm2, in the energy range
 #   of their formula), to normalize to a time: the exposure, the real time the simulation represents, is
 #   the equivalent number of particles (with the biasing) over flux x pi r^2, the cross section of the
