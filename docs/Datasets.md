@@ -760,7 +760,8 @@ data is about 5 mm shorter than the truth (the start of the track, of a low ioni
 the hits): the preference for the mixture (7.9) comes from the tail of 30-50 mm and depends on it, not the
 limit of 210Pb alone. The data have a peak at 8 keV (copper fluorescence; 7.5-8.5 keV: 18 events in r < 10 mm,
 38 in 10-25 mm, 70 in the readout), denser in the centre, that the simulations of the window do not give
-(about 3 in r < 10 mm; the fluorescence is simulated, the de-excitation ignores the cuts).
+(about 3 in r < 10 mm; the fluorescence is simulated, the de-excitation ignores the cuts); the environmental
+gammas give 30 to 40 % of it (below).
 
 The contaminations and the environmental gammas (2026-12-26: restG4 of rest-for-physics-toolkit 3.4.1 with
 Geant4 11.5, the step limit of every charged particle, the response retuned): the U238 of the chamber body
@@ -774,15 +775,27 @@ s). In 1-10 keV, scaled to the 1012.6 h of the data:
 | r < 2 cm | 0.03 | 0.03 | 0.0007 | 29.8 | 34.9 | 159 |
 | Readout | 0.12 | 0.14 | 0.002 | 103 | 115 | 319 |
 
-The environmental gammas are a third of the background of the data in the readout and a fifth in r < 2 cm,
-almost flat (3.1 per cm2 in r < 10 mm, 2.3 in 10-25 mm with the log odds): a third to a half of the flat rest
-of the cathode above (6 to 7 per cm2). Their uncertainty is at least 12 %: the biasing replays each gamma
-reaching a cube, and of the 29038 events saved those sharing the energy of their primary in the last stage
-(the same gamma, not interacting between the cubes) give about 73 independent histories. With 2e7 gammas
-(about 10 histories, a single gamma of 2.1 MeV gave 296 of 1000 events) three simulations gave 0.6 to 1.4e-3
-events in the gas per second (rest-for-physics-toolkit 3.0.0 to 3.4.1, Geant4 11.0.3 and 11.5), against 1.7e-3
-with 4e8: a small simulation misses the rare gammas of many events and underestimates the background. The
-contaminations of the chamber body and the pipe are negligible at these activities. The muons of CRY (1948
+The environmental gammas are a third of the background of the data in the readout and a fifth in r < 2 cm:
+7.2e-8 c/keV/cm2/s in r < 2 cm with the log odds, 8.5e-8 with the BDT (8.8e-8 and 9.7e-8 in the readout; the
+data 3.9e-7 and 2.7e-7), almost flat (3.1 per cm2 in r < 10 mm, 2.3 in 10-25 mm): a third to a half of the
+flat rest of the cathode above (6 to 7 per cm2). They come through the opening of the shielding: the shaft of
+the lead (200 x 200 mm) and the copper box are open towards the pipe (+z), as in the IAXOLab, and 99 % of the
+events saved enter the cube of 160 mm through that face, falling almost straight on the chamber with the
+energies of the lines of the laboratory (40K, 208Tl...). In the events selected (log odds, 1-10 keV; readout /
+r < 2 cm) the energy in the gas is: the fluorescence of copper (8.0 and 8.9 keV) absorbed in the gas, 38 % /
+57 % (from the copper disk of the cathode, the copper of the readout, the backplate and the pipe); a Compton
+electron made in the gas, 34 % / 35 % (gammas of 0.1-1 MeV, irreducible by a topological selection); an
+electron entering from the walls (Teflon, copper), 24 % / 1 % (at the edge of the readout); primary electrons
+through the window of the cathode, 1.4 % / 5 %. In 7.5-8.5 keV they give 4.9 in r < 10 mm, 12 in 10-25 mm and
+28 in the readout (the data 18, 38 and 70, also denser in the centre): 30 to 40 % of the copper peak of the
+data. The centre is the least certain: 20 of the 46 events in r < 10 mm are a single X-ray of 8 keV of the
+pipe crossing the window, replayed by the biasing. Their uncertainty is at least 12 %: the biasing replays
+each gamma reaching a cube, and of the 29038 events saved those sharing the energy of their primary in the
+last stage (the same gamma, not interacting between the cubes) give about 73 independent histories. With 2e7
+gammas (about 10 histories, a single gamma of 2.1 MeV gave 296 of 1000 events) three simulations gave 0.6 to
+1.4e-3 events in the gas per second (rest-for-physics-toolkit 3.0.0 to 3.4.1, Geant4 11.0.3 and 11.5), against
+1.7e-3 with 4e8: a small simulation misses the rare gammas of many events and underestimates the background.
+The contaminations of the chamber body and the pipe are negligible at these activities. The muons of CRY (1948
 s): 5 X-ray-like events in the readout, all rejected by the veto cut (too short a simulation to bound what
 passes it).
 
