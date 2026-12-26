@@ -48,35 +48,42 @@ restRoot -l -b -q -e '.x ../IAXO/analysis/datasets/CompareSimData.C("Dataset_Fin
 `TuneResponse.sh` with options of `Geant4ToRaw.yaml` (e.g. `--set transDiff=0.06`) gives another point of
 the tuning in `tuning/<name>/`.
 
-## Comparison (2026-12-11)
+## Comparison (2026-12-26)
 
-The default response against the run 344 with the shifts: 44000 simulated events and 5559 of the data in
-4-8 keV and r < 1 cm. Means (quantiles 1 % and 99 %) and Kolmogorov-Smirnov probability:
+The default response against the run 344 with the shifts, both with the strips centred
+(rest-for-physics-toolkit 3.4): 44342 simulated events and 5527 of the data in 4-8 keV and r < 1 cm. Means
+and Kolmogorov-Smirnov probability:
 
 | Observable | Run 344 | Simulation | KS |
 |---|---|---|---|
-| Calibrated energy (keV) | 5.759 | 5.743 | 0.84 |
-| FWHM of the 55Fe peak, of the escape peak | 24.2 %, 46 % | 24.2 %, 44 % | |
-| `MaxTrack_XZ_SigmaX` (mm) | 0.795 (0.352, 1.130) | 0.794 (0.342, 1.125) | 0.73 |
-| `MaxTrack_YZ_SigmaY` (mm) | 0.789 (0.315, 1.168) | 0.792 (0.335, 1.165) | 0.04 |
-| `MaxTrack_XZ_SigmaZ` (mm) | 0.436 (0.116, 0.892) | 0.430 (0.095, 0.903) | 0.007 |
-| `MaxTrack_YZ_SigmaZ` (mm) | 0.445 (0.100, 0.929) | 0.429 (0.086, 0.916) | 2e-7 |
-| `SigmaBalance_XZ_YZ` | 0.006 | 0.002 | 2e-8 |
-| `EnergyBalance_XZ_YZ` | 0.059 | 0.037 | 0 |
-| `MaxTrackSigmaZ` (mm, not in the selections) | 0.506 | 0.462 | 0 |
-| Strips of the main XZ / YZ track | 6.73 / 6.19 | 6.69 / 6.28 | |
-| Length of the main XZ / YZ track (mm) | 6.72 / 6.37 | 6.60 / 6.32 | |
-| `MaxTrackSkewZ` | 0.58 | 0.01 | |
-| Noise of the strips (rms, samples 20-140) | 5.53 ADC | 5.54 ADC | |
+| Calibrated energy (keV) | 5.743 | 5.763 | 6e-4 |
+| FWHM of the 55Fe peak (gaussian, -1.5 to +2 sigmas) | 24.7 % | 24.7 % | |
+| `MaxTrack_XZ_SigmaX` (mm) | 0.798 | 0.796 | 0.60 |
+| `MaxTrack_YZ_SigmaY` (mm) | 0.791 | 0.793 | 0.03 |
+| `MaxTrack_XZ_SigmaZ` (mm; quantiles 1 %, 50 %, 90 %) | 0.437 (0.116, 0.423, 0.649) | 0.441 (0.092, 0.426, 0.669) | 0.013 |
+| `MaxTrack_YZ_SigmaZ` (mm; quantiles 1 %, 50 %, 90 %) | 0.446 (0.100, 0.430, 0.680) | 0.441 (0.084, 0.425, 0.677) | 0.59 |
+| `SigmaBalance_XZ_YZ` | 0.007 | 0.003 | 7e-9 |
+| `EnergyBalance_XZ_YZ` | 0.058 | 0.035 | 0 |
+| `MaxTrackSigmaZ` (mm, not in the selections) | 0.506 | 0.475 | 3e-20 |
+| Strips of the main XZ / YZ track | 6.73 / 6.20 | 6.70 / 6.30 | |
+| Length of the main XZ / YZ track (mm) | 6.77 / 6.40 | 6.71 / 6.41 | |
+| `MaxTrackSkewZ` | 0.57 | 0.02 | |
+| Noise of the strips (`rawAna_BaselineSigmaAvg`, samples 20-140) | 4.41 ADC | 4.25 ADC | |
 
 The log odds of the data (`LogOdds.yaml` with the run 344 as reference, the 80 % of its 55Fe with the
 lowest total log odds) selects the same fraction of the simulated 55Fe (with the energy ratio of the main
-track below 4 %):
+track below 4 %; the data out of the reference region with the range of log odds of the selection):
 
 | Sample | 4-8 keV, r < 1 cm | 2.5-3.5 keV (escape), r < 1 cm | 4-8 keV, whole readout |
 |---|---|---|---|
-| Run 344 | 0.810 +- 0.005 | 0.40 +- 0.04 | 0.773 +- 0.005 |
-| Simulation | 0.818 +- 0.002 | 0.37 +- 0.014 | 0.802 +- 0.002 |
+| Run 344 | 0.800 +- 0.005 | 0.26 +- 0.03 | 0.756 +- 0.005 |
+| Simulation | 0.803 +- 0.002 | 0.25 +- 0.01 | 0.785 +- 0.002 |
+
+Since the comparison of 2026-12-11 (0.818 against 0.810 with the response then): the simulated noise is
+rounded instead of truncated toward zero (9.6 % more noise with the same amplitudes: fewer strips, shorter
+and narrower tracks, a worse resolution), so `noise` and `whiteNoise` were scaled by 0.912 (5.84 and 2.01
+ADC, the noise of the tuning again), and `longDiff` 0.058 to 0.073 (`SigmaZ` 2 % lower than then with the
+same noise). The points of the scans in `tuning-centred/` (N089, N0912, N0935; L064, L070, L076; Retuned).
 
 The simulated events have the transverse widths, the longitudinal widths (from the 10 % quantile up), the
 number of strips and the energy spectrum of the data. The differences left (Response.md):
@@ -85,7 +92,7 @@ number of strips and the energy spectrum of the data. The differences left (Resp
   mm along z at 1-4 strips from it; the less charge relative to it, the earlier), so the charge of the
   tracks is skewed to early times (`MaxTrackSkewZ`); not simulated (maybe the signal induced on the
   neighbouring strips by the avalanche). It may be the rest of the low tail of the longitudinal widths
-  (quantile 1 %) and the 4 % lower `YZ_SigmaZ`.
+  (quantile 1 %).
 - `EnergyBalance`: the X strips collect more charge in the data than in the simulation (the dead strips are
   simulated, `deadChannels`); the rest are the gains of the strips (Y > 2 mm ~7 % lower), which can be
   given to the simulation (`channelGains`) once measured with more calibration events.

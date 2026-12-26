@@ -26,7 +26,7 @@ parameters:
   driftVelocity: 32.73 mm/us           # that of the table at 158.33 V/cm (Ar + 2% iC4H10, 1.4 bar)
   transDiff: 0.065                     # sqrt(cm) (sigma = coefficient * sqrt(drift distance)) and constant
   transSpread: 0.29 mm                 # spreads of each electron (hitsDrift; sigma^2 = spread^2 +
-  longDiff: 0.058                      # D^2 * distance), tuned to the widths of the 55Fe events of the run
+  longDiff: 0.073                      # D^2 * distance), tuned to the widths of the 55Fe events of the run
   longSpread: 0 mm                     # 344 (SigmaX/Y, SigmaZ of XZ/YZ: means and tails, log odds
                                        # efficiency; simulations/TuneResponse.sh) with the pulse and the
                                        # noise below; the table gives 0.0589 and 0.0353; at another field,
@@ -42,9 +42,9 @@ parameters:
                                        # as the run 344 (5.76 keV; 1050 with the transport table, Run00229)
   resolution: 18                       # % FWHM at 5.9 keV of the amplification (hitsSmearing): the 55Fe
                                        # peak 24.2% FWHM, as the run 344 (24.2%)
-  noise: 6.4                           # ADC, rms of the noise shaped by the electronics (shaperSin of
+  noise: 5.84                          # ADC, rms of the noise shaped by the electronics (shaperSin of
   noiseShapingTime: 18                 # noiseShapingTime samples) and of a white noise: as the strips of
-  whiteNoise: 2.2                      # the run 344 (samples 20-140, mean removed: rms 5.53 ADC,
+  whiteNoise: 2.01                     # the run 344 (samples 20-140, mean removed: rms 5.53 ADC,
                                        # autocorrelation 0.89, 0.82, 0.66, 0.46, 0.26 at 1, 4, 8, 12, 16
                                        # samples); the noise spreads the times of the strips (SigmaZ) and
                                        # sets the thresholds of the zero suppression (number of strips)

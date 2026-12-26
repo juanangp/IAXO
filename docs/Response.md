@@ -36,11 +36,11 @@ selection of `analysis/datasets/CompareSimData.C`, the data with `chipTimeShift`
 | `transport` | `fixed` | the diffusion of the transport table (`transport: table`) gives narrower events |
 | `driftVelocity` | 32.73 mm/us | transport table at 158.33 V/cm (not tuned) |
 | `shapingType`, `shapingTime` | `shaper`, 1150 ns | mean raw pulse of the strips (fit 1156 / 1151 ns; `shaperSin` 1014 ns, the AGET setting, is narrower with a shorter tail) |
-| `noise`, `noiseShapingTime`, `whiteNoise` | 6.4 ADC, 18 samples, 2.2 ADC | noise of the strips, samples 20-140 with the mean removed: rms 5.54 / 5.53 ADC, autocorrelation 0.88 / 0.89 (1 sample), 0.67 / 0.66 (8), 0.25 / 0.26 (16) |
-| `transDiff`, `transSpread` | 0.065 sqrt(cm), 0.29 mm | `SigmaX`/`SigmaY` of the tracks (0.794 / 0.796 mm, 0.792 / 0.789 mm) and their tails, strips per track (6.69 / 6.73, 6.28 / 6.19); table 0.0589 |
-| `longDiff`, `longSpread` | 0.058 sqrt(cm), 0 | `SigmaZ` of the XZ/YZ tracks (0.430 / 0.436 mm, 0.429 / 0.445 mm); table 0.0353 |
+| `noise`, `noiseShapingTime`, `whiteNoise` | 5.84 ADC, 18 samples, 2.01 ADC | noise of the strips, samples 20-140 with the mean removed: rms 5.54 / 5.53 ADC, autocorrelation 0.88 / 0.89 (1 sample), 0.67 / 0.66 (8), 0.25 / 0.26 (16); 6.4 and 2.2 before the noise was rounded instead of truncated (rest-for-physics-toolkit 3.3.0: 9.6 % more noise), scaled by 0.912 to the same noise (`rawAna_BaselineSigmaAvg` 4.25 ADC; scan 0.89 / 0.912 / 0.935) |
+| `transDiff`, `transSpread` | 0.065 sqrt(cm), 0.29 mm | `SigmaX`/`SigmaY` of the tracks (0.796 / 0.798 mm, 0.793 / 0.791 mm) and their tails, strips per track (6.70 / 6.73, 6.30 / 6.20); table 0.0589 |
+| `longDiff`, `longSpread` | 0.073 sqrt(cm), 0 | `SigmaZ` of the XZ/YZ tracks (0.441 / 0.437 mm, 0.441 / 0.446 mm: XZ fits 0.070, YZ 0.076; scan 0.064 / 0.070 / 0.076); table 0.0353 |
 | `gain` | 1020 ADC/keV | 55Fe peak of `trackAnalysis_MaxTrackEnergy` (5.74 / 5.76 keV) |
-| `resolution` (`hitsSmearing`) | 18% FWHM | FWHM of the calibrated 55Fe peak, gaussian fit (24.2% / 24.2%), and of the escape peak (44% / 46%); spectrum KS probability 0.84 |
+| `resolution` (`hitsSmearing`) | 18% FWHM | FWHM of the calibrated 55Fe peak, gaussian fit (24.2% / 24.2%, 2026-12-11; 24.7 % / 24.7 % fitted from -1.5 to +2 sigmas, 2026-12-26), and of the escape peak (44% / 46%) |
 
 The pulse and the noise are measured on the raw signals of the run 344 (the mean pulse of the strips aligned
 to the peak of the strip of maximum amplitude; the baseline before the pulses) and fix the widths along
@@ -57,7 +57,8 @@ on the simulated 55Fe:
 | Data (run 344) | 0.810 +- 0.005 | 0.40 +- 0.04 |
 | Diffusion alone (0.0725, 0.088), former pulse and noise | 0.755 | 0.30 |
 | Diffusion and spreads (0.070 + 0.26 mm, 0.078 + 0.25 mm), former pulse and noise | 0.786 +- 0.002 | 0.34 +- 0.015 |
-| Default (pulse and noise of the data) | 0.818 +- 0.002 | 0.37 +- 0.014 |
+| Default (pulse and noise of the data), 2026-12-11 | 0.818 +- 0.002 | 0.37 +- 0.014 |
+| Default with the noise rounded and `longDiff` 0.073, 2026-12-26 (data 0.800 +- 0.005, 0.26 +- 0.03) | 0.803 +- 0.002 | 0.25 +- 0.01 |
 
 Differences left:
 
@@ -66,8 +67,8 @@ Differences left:
   their amplitude), so the charge of the tracks is skewed to early times (`MaxTrackSkewZ` 0.58, simulation
   0.01). Not a time walk nor the pulse shape (simulated, no shift): maybe the signal induced on the
   neighbouring strips by the avalanche, not simulated. It may be the rest of the low tail of `SigmaZ`
-  (quantile 1 % 0.095 / 0.116 mm) and of `YZ_SigmaZ` (3.5 % lower).
-- `MaxTrackSigmaZ` is 9 % lower (0.462 / 0.506 mm): it combines the Z of the XZ and YZ projections, and in
+  (quantile 1 % 0.092 / 0.116 mm XZ, 0.084 / 0.100 YZ).
+- `MaxTrackSigmaZ` is 6 % lower (0.475 / 0.506 mm): it combines the Z of the XZ and YZ projections, and in
   the data a relative Z offset of ~0.13 mm remains between them in two quadrants after the shifts of whole
   samples of `chipTimeShift`.
 - `EnergyBalance` (X/Y charge, 0.037 / 0.059) does not depend on the diffusion: the rest are gains of the
