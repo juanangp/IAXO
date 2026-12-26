@@ -789,15 +789,22 @@ electron entering from the walls (Teflon, copper), 24 % / 1 % (at the edge of th
 through the window of the cathode, 1.4 % / 5 %. In 7.5-8.5 keV they give 4.9 in r < 10 mm, 12 in 10-25 mm and
 28 in the readout (the data 18, 38 and 70, also denser in the centre): 30 to 40 % of the copper peak of the
 data. The centre is the least certain: 20 of the 46 events in r < 10 mm are a single X-ray of 8 keV of the
-pipe crossing the window, replayed by the biasing. Their uncertainty is at least 12 %: the biasing replays
-each gamma reaching a cube, and of the 29038 events saved those sharing the energy of their primary in the
-last stage (the same gamma, not interacting between the cubes) give about 73 independent histories. With 2e7
-gammas (about 10 histories, a single gamma of 2.1 MeV gave 296 of 1000 events) three simulations gave 0.6 to
-1.4e-3 events in the gas per second (rest-for-physics-toolkit 3.0.0 to 3.4.1, Geant4 11.0.3 and 11.5), against
-1.7e-3 with 4e8: a small simulation misses the rare gammas of many events and underestimates the background.
-The contaminations of the chamber body and the pipe are negligible at these activities. The muons of CRY (1948
-s): 5 X-ray-like events in the readout, all rejected by the veto cut (too short a simulation to bound what
-passes it).
+pipe crossing the window, replayed by the biasing. In the region of interest of 1-7 keV (log odds; the BDT
+gives the same): 3.3e-8 c/keV/cm2/s in r < 2 cm (9.2 events, 15 % of the 63 of the data), 3.7e-8 in r < 1 cm
+(11 %) and 5.9e-8 in the readout (47 events, 28 % of 169). There the copper fluorescence is only 6 % (its
+escape peak at 5 keV; the 8 keV peak is out of it): the Compton electrons in the gas are 46 % in the readout
+and 72 % in r < 2 cm, the electrons of the walls 42 % (at the edge). Changing the copper would only reduce the
+8 keV peak; the Compton electrons need fewer gammas on the chamber. They enter the cube of 160 mm through the
+gap between the pipe and the shaft (r > 54 mm from the axis, 47 % of the events of 1-7 keV), the wall and the
+flange of the pipe (31 %) and its bore, open towards the magnet (19 %; 18 of the 43 events in r < 2 cm). Their
+uncertainty is at least 12 %: the biasing replays each gamma reaching a cube, and of the 29038 events saved
+those sharing the energy of their primary in the last stage (the same gamma, not interacting between the
+cubes) give about 73 independent histories. With 2e7 gammas (about 10 histories, a single gamma of 2.1 MeV
+gave 296 of 1000 events) three simulations gave 0.6 to 1.4e-3 events in the gas per second
+(rest-for-physics-toolkit 3.0.0 to 3.4.1, Geant4 11.0.3 and 11.5), against 1.7e-3 with 4e8: a small simulation
+misses the rare gammas of many events and underestimates the background. The contaminations of the chamber
+body and the pipe are negligible at these activities. The muons of CRY (1948 s): 5 X-ray-like events in the
+readout, all rejected by the veto cut (too short a simulation to bound what passes it).
 
 Not simulated: the building over the laboratory for CRY (the spectrum of HENSA, measured in the IAXOLab,
 includes it), and the accidental peaks of the vetoes, their gains and inefficiencies.
